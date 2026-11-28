@@ -1,4 +1,4 @@
-import { fmt, shortFmt, date, calendarEntries, calendarKind, buildCalendarCounts, plural, emptyScheduleCopy } from './domain.mjs';
+import { fmt, shortFmt, date, longNames, capitalize, calendarEntries, calendarKind, buildCalendarCounts, plural, emptyScheduleCopy } from './domain.mjs';
 import { usableSchedule, fullCheckTime } from './data.mjs';
 const $=id=>document.getElementById(id);
 const h=s=>String(s??'').replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
@@ -10,6 +10,7 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
   document.querySelectorAll('[data-source-link]').forEach(link=>{link.href=schedule.source});
  }
  const d=date(selected);
+ $('agendaWeekday').textContent=capitalize(longNames[d.getUTCDay()]);
  $('dateTitle').textContent=`${fmt.format(d)}`;
  const lessons=calendarEntries(schedule?.entries||[],calendarSubject).filter(x=>x.date===selected).sort((a,b)=>a.time.localeCompare(b.time));
  const semesterStart=schedule?.semester_start||'';

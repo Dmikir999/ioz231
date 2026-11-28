@@ -1011,8 +1011,7 @@ header .subject-hint button:active{background:#FFFFFF20}
 :root{--status-bar-safe-top:env(safe-area-inset-top,0px)}
 html{scroll-padding-top:var(--status-bar-safe-top)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:var(--status-bar-safe-top);background:var(--app-bg);z-index:1000;pointer-events:none}
-/* Reserve a compact weekday slot in every month cell, but show only the selected day. */
-.calendar-section .month-panel .day,.calendar-section .month-panel .day.active,.calendar-section .month-panel .day.today:not(.active),.calendar-fold-layer .month-panel .day{padding:4px 0;gap:2px;justify-content:space-between}
-.month-panel .month-day-label{font-size:.6875rem;line-height:1.2;font-weight:var(--weight-medium);color:var(--selected-date);visibility:hidden;flex:none}
-.month-panel .day.active .month-day-label{visibility:visible}
-.month-panel .day.active.today .month-day-label{color:var(--red)}
+/* The weekday describes the selected agenda date, not a cell in the month grid. */
+.section-top .agenda-date{min-width:0;display:flex;flex-direction:column;gap:3px}
+.section-top .agenda-weekday{font-size:var(--type-meta);line-height:var(--lh-meta);font-weight:var(--weight-medium);color:var(--muted)}
+.section-top #count{align-self:flex-end;margin-bottom:2px}

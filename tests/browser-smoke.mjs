@@ -24,11 +24,17 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),day);
   await page.locator('#monthToggle').click();
   await page.waitForFunction(()=>document.getElementById('monthToggle').getAttribute('aria-expanded')==='true');
-  const chosen=page.locator('#monthScroll .day.active .month-day-label');
-  assert.equal(await chosen.count(),1);
-  assert.ok(await chosen.isVisible());
-  const other=page.locator('#monthScroll .day:not(.active) .month-day-label').first();
-  assert.equal(await other.isVisible(),false);
+  assert.equal(await page.locator('#monthScroll .month-day-label').count(),0);
+  const expectedWeekday=dt=>new Intl.DateTimeFormat('ru-RU',{weekday:'long',timeZone:'UTC'}).format(new Date(dt+'T12:00:00Z')).replace(/^./,c=>c.toUpperCase());
+  assert.equal(await page.locator('#agendaWeekday').textContent(),expectedWeekday(day));
+  const weekdayBox=await page.locator('#agendaWeekday').boundingBox(),dateBox=await page.locator('#dateTitle').boundingBox();
+  assert.ok(weekdayBox.y+weekdayBox.height<=dateBox.y+1);
+  const nextDay=page.locator('#monthScroll .day.active').locator('xpath=following-sibling::button[1]');
+  if(await nextDay.count()){
+   const nextDate=await nextDay.getAttribute('data-date');
+   await nextDay.click();
+   assert.equal(await page.locator('#agendaWeekday').textContent(),expectedWeekday(nextDate));
+  }
   assert.equal(await page.locator('#monthScroll .month-panel').first().evaluate(el=>getComputedStyle(el).borderBottomWidth),'0px');
   assert.equal(await page.locator('#monthScroll .month-week-row').first().evaluate(el=>getComputedStyle(el).borderTopWidth),'1px');
   await page.evaluate(()=>document.documentElement.style.setProperty('--status-bar-safe-top','44px'));
