@@ -420,8 +420,8 @@ html,body,button,a,summary{touch-action:manipulation}
 .month-scroll{position:relative;max-height:min(440px,52vh);max-height:min(440px,52dvh);overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;overflow-anchor:none;-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom;scrollbar-width:none;padding:0 0 2px}
 @supports(height:1dvh){.month-scroll{max-height:min(440px,52dvh)}}
 .month-scroll::-webkit-scrollbar{display:none}
-.month-panel{padding:0 0 14px;margin:0 0 12px;border-bottom:1px solid var(--line)}
-.month-panel:last-child{border-bottom:0;margin-bottom:0}
+.month-panel{padding:0 0 14px;margin:0 0 12px;border:0}
+.month-panel:last-child{margin-bottom:0}
 .month-panel-title{font-size:15px;font-weight:650;color:var(--muted);margin:0 0 9px;padding:0 4px}
 .month-panel .days.month-view{margin:0;row-gap:5px}
 .month-panel .day,.month-panel .day.active,.month-panel .day.today:not(.active){min-height:44px}
@@ -805,7 +805,6 @@ main.app-shell:before{border-color:transparent}
 .calendar-section .week-nav button{color:var(--ink)}
 .month-toggle:active::before,.week-nav button:active::before,footer .refresh:active{background:var(--control-pressed)}
 @media(hover:hover) and (pointer:fine){.month-toggle:hover::before,.week-nav button:hover::before,footer .refresh:hover{background:var(--control-hover)}}
-.month-panel{border-color:var(--line)}
 #monthScroll .month-week-row,.calendar-fold-layer .month-week-row{border-color:var(--line)}
 .calendar-section .day.active:not(.today) strong,.calendar-fold-layer .day.active:not(.today) strong,.calendar-open-layer .day.active:not(.today) strong{background:var(--selected-date)}
 .calendar-section :is(#days,.week-swipe-preview) .day:nth-child(n+6):not(.active):not(.today) strong,.calendar-open-layer .day:nth-child(n+6):not(.active):not(.today) strong,.month-week-row>.day:nth-child(n+6):not(.active):not(.today) strong{color:var(--muted)}
@@ -1007,3 +1006,13 @@ header .subject-hint button:active{background:#FFFFFF20}
 #count .filter-reset:hover{text-decoration:underline}
 #count .filter-reset:active{opacity:.75}
 @media(max-width:375px){#count .filter-reset{font-size:.75rem}}
+
+/* Keep the translucent iOS status bar visually separate from scrolling content. */
+:root{--status-bar-safe-top:env(safe-area-inset-top,0px)}
+html{scroll-padding-top:var(--status-bar-safe-top)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:var(--status-bar-safe-top);background:var(--app-bg);z-index:1000;pointer-events:none}
+/* Reserve a compact weekday slot in every month cell, but show only the selected day. */
+.calendar-section .month-panel .day,.calendar-section .month-panel .day.active,.calendar-section .month-panel .day.today:not(.active),.calendar-fold-layer .month-panel .day{padding:4px 0;gap:2px;justify-content:space-between}
+.month-panel .month-day-label{font-size:.6875rem;line-height:1.2;font-weight:var(--weight-medium);color:var(--selected-date);visibility:hidden;flex:none}
+.month-panel .day.active .month-day-label{visibility:visible}
+.month-panel .day.active.today .month-day-label{color:var(--red)}
