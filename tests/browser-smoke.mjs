@@ -31,6 +31,41 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await shell.evaluate(el=>getComputedStyle(el).transform),'none');
   await page.evaluate(()=>document.documentElement.style.removeProperty('--refresh-space'));
   assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),day);
+  // Exercise gesture arbitration after a real refresh and a full page reload.
+  await page.locator('#refresh').click();
+  await page.waitForFunction(()=>!document.getElementById('pullRefresh').classList.contains('is-loading'));
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('.lesson').first().waitFor();
+  const viewport=page.viewportSize();
+  await page.setViewportSize({width:viewport.width,height:500});
+  await page.evaluate(()=>window.scrollTo(0,0));
+  assert.ok(await page.evaluate(()=>document.scrollingElement.scrollHeight>innerHeight));
+  const direction=await page.evaluate(()=>{
+   const el=document.querySelector('header');
+   const send=(type,y,ended=false)=>{
+    const event=new Event(type,{bubbles:true,cancelable:true});
+    Object.defineProperty(event,'touches',{value:ended?[]:[{clientX:100,clientY:y}]});
+    el.dispatchEvent(event);return event.defaultPrevented;
+   };
+   send('touchstart',180);
+   const upward=send('touchmove',100);
+   send('touchend',100,true);
+   send('touchstart',100);
+   const downward=send('touchmove',140);
+   const reversal=send('touchmove',80);
+   send('touchend',80,true);
+   send('touchstart',180);
+   const nextUpward=send('touchmove',100);
+   send('touchend',100,true);
+   return {upward,downward,reversal,nextUpward};
+  });
+  assert.deepEqual(direction,{upward:false,downward:true,reversal:false,nextUpward:false});
+  await page.mouse.move(180,300);
+  await page.mouse.wheel(0,350);
+  await page.waitForFunction(()=>window.scrollY>30);
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await page.setViewportSize(viewport);
+
   await page.locator('#monthToggle').click();
   await page.waitForFunction(()=>document.getElementById('monthToggle').getAttribute('aria-expanded')==='true');
   assert.equal(await page.locator('#monthScroll .month-day-label').count(),0);

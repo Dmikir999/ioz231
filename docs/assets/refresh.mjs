@@ -54,7 +54,7 @@ function checkForUpdate(){
 }
 async function startRefresh(showRing=true,checkInterface=false){
  if(refreshBusy)return;
- refreshBusy=true;pullGesture=null;clearTimeout(refreshCollapseTimer);
+ refreshBusy=true;releasePull(false);clearTimeout(refreshCollapseTimer);
  const began=performance.now();
  if(showRing){
   refreshIndicator.classList.remove('is-tracking','is-finishing');
@@ -82,37 +82,52 @@ function canPull(target){
  if(document.querySelector('.m5-dialog[open]')||target.closest('.m5-dialog'))return false;
  return window.scrollY<=1&&!target.closest('input,textarea,select,[contenteditable],#monthScroll,#calendarSubjectStrip,#calendarSubjectToggle,#monthToggle');
 }
-document.addEventListener('touchstart',event=>{
- if(refreshBusy)return;
- if(event.touches.length!==1){if(pullGesture?.active)resetPull();pullGesture=null;return}
- pullSuppressUntil=0;pullGesture=null;
- if(!canPull(event.target))return;
- const t=event.touches[0];pullGesture={x:t.clientX,y:t.clientY,active:false,distance:0};
-},{passive:true});
-document.addEventListener('touchmove',event=>{
- if(!pullGesture||refreshBusy)return;
- if(event.touches.length!==1){pullGesture=null;resetPull();return}
+// Only attach a non-passive move listener for an eligible gesture at the top.
+function releasePull(restore=true){
+ const gesture=pullGesture;pullGesture=null;
+ document.removeEventListener('touchmove',onPullMove);
+ if(restore&&gesture?.active)resetPull();
+ return gesture;
+}
+function onPullMove(event){
+ if(!pullGesture||refreshBusy){releasePull();return}
+ if(event.touches.length!==1){releasePull();return}
  const t=event.touches[0],dx=t.clientX-pullGesture.x,dy=t.clientY-pullGesture.y;
+ // Upward motion or actual page scrolling must never be captured.
+ if(window.scrollY>1||dy<0){releasePull();return}
  if(!pullGesture.active){
-  if(window.scrollY>1||dy<0||(Math.abs(dx)>12&&Math.abs(dx)>=dy)){pullGesture=null;return}
+  if(Math.abs(dx)>12&&Math.abs(dx)>=dy){releasePull();return}
   if(dy<10||dy<Math.abs(dx)*1.25)return;
-  if(!event.cancelable){pullGesture=null;return}
+  if(!event.cancelable){releasePull();return}
   pullGesture.active=true;clearTimeout(refreshCollapseTimer);
   refreshIndicator.classList.remove('is-finishing');refreshIndicator.classList.add('is-tracking');
  }
- if(event.cancelable)event.preventDefault();
+ if(!event.cancelable){releasePull();return}
+ event.preventDefault();
  const distance=Math.max(0,dy),p=Math.min(1,distance/REFRESH_THRESHOLD);
  pullGesture.distance=distance;setRefreshProgress(p);
  const offset=distance<=REFRESH_THRESHOLD?distance*.60:48+Math.min(12,(distance-REFRESH_THRESHOLD)*.12);
  setRefreshSpace(reducedMotion()?(distance>12?REFRESH_HOLD:0):offset,false);
-},{passive:false});
+}
+document.addEventListener('touchstart',event=>{
+ releasePull();
+ if(refreshBusy||event.touches.length!==1)return;
+ pullSuppressUntil=0;
+ if(!canPull(event.target))return;
+ const t=event.touches[0];pullGesture={x:t.clientX,y:t.clientY,active:false,distance:0};
+ document.addEventListener('touchmove',onPullMove,{passive:false});
+},{passive:true});
 document.addEventListener('touchend',event=>{
- if(event.touches.length||!pullGesture)return;
- const g=pullGesture;pullGesture=null;if(!g.active)return;
+ if(!pullGesture)return;
+ if(event.touches.length){releasePull();return}
+ const g=releasePull(false);if(!g?.active)return;
  pullSuppressUntil=Date.now()+350;
  if(g.distance>=REFRESH_THRESHOLD)startRefresh(true,true);else resetPull();
 },{passive:true});
-document.addEventListener('touchcancel',()=>{if(pullGesture?.active)resetPull();pullGesture=null},{passive:true});
+document.addEventListener('touchcancel',()=>releasePull(),{passive:true});
+window.addEventListener('scroll',()=>{if(pullGesture&&window.scrollY>1)releasePull()},{passive:true});
+window.addEventListener('pagehide',()=>releasePull());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePull()});
 document.addEventListener('click',event=>{
  if(event.detail!==0&&Date.now()<pullSuppressUntil){event.preventDefault();event.stopPropagation()}
 },true);
