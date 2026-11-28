@@ -44,6 +44,15 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
    await page.waitForFunction(()=>document.getElementById('banner').textContent.includes('Не удалось обновить расписание'));
    await context.setOffline(false);
   }
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.locator('#monthToggle').click();
+  await page.waitForFunction(()=>document.getElementById('monthToggle').getAttribute('aria-expanded')==='true');
+  await page.locator('#monthToggle').click();
+  await page.waitForFunction(()=>document.getElementById('monthToggle').getAttribute('aria-expanded')==='false');
+  await page.locator('#next').click();
+  await page.locator('#prev').click();
+  await page.waitForFunction(()=>!document.querySelector('.calendar-fold-layer,.calendar-open-layer,.week-swipe-preview'));
+  assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),today);
   assert.deepEqual(errors,[]);
   await context.close();
   console.log(name+' browser smoke passed');

@@ -14,6 +14,7 @@ from scripts.domain import (GROUP, TZ, MAIL, VK, GROUP_RE, ANY_GROUP_RE, DATE_RE
 from scripts.legacy_vk import detect_change, apply_changes, apply_numbered_transfer, teacher_room_change
 from scripts.validation import validate_entries, check_import_size, check_times
 from scripts.storage import read_json, write_json
+from scripts.publication import should_publish
 from scripts.vk_source import fetch_vk_posts, fetch_known_posts, sync_history, active_posts
 
 ROOT=Path(__file__).resolve().parent.parent
@@ -62,8 +63,8 @@ def run():
         checksum=hashlib.sha256(blob).hexdigest()
         # Save a GROUP-ONLY cached version, never the entire XLSX of other students.
         new_base={'group':GROUP,'source':source,'source_sheet':config['sheet'],'semester':config,'sha256':checksum,
-                  'imported_at':now.isoformat(),'entries':entries,'warnings':warnings}
-        if switching or base.get('sha256')!=checksum or base.get('entries') != entries:
+                  'imported_at':now.isoformat(),'entries':entries,'warnings':list(parse_warnings)}
+        if switching or base.get('entries') != entries or base.get('warnings',[]) != parse_warnings:
             pending_base=new_base
             LOG.info('Updated source XLSX from Cloud Mail: %d lessons',len(entries))
     except Exception as exc:
@@ -109,7 +110,11 @@ def run():
     # Do not advance source snapshots until the entire candidate passed validation.
     if pending_base is not None:write_json(DATA/'base.json', pending_base)
     if pending_history is not None and pending_history!=posts_history:write_json(DATA/'posts.json', pending_history)
-    write_json(destination, payload)
+    if should_publish(old, payload, now, force=os.getenv('FORCE_SNAPSHOT')=='1'):
+        write_json(destination, payload)
+    else:
+        LOG.info('Unchanged schedule; timestamp-only publication deferred until hourly heartbeat')
+    LOG.info('Source check completed at %s: Excel=%s VK=%s', now.isoformat(), source_live, vk_ok)
     LOG.info('Loaded %d ИОЗ-231 lessons, %d applied changes, %d review notices',len(entries),len(applied),len(notices))
     if not entries:raise SystemExit('Не найдено безопасного расписания ИОЗ-231')
 

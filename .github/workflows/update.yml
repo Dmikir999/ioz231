@@ -57,6 +57,7 @@ jobs:
         env:
           VK_TOKEN: ${{ secrets.VK_TOKEN }}
           XLSX_DIRECT_URL: ${{ secrets.XLSX_DIRECT_URL }}
+          FORCE_SNAPSHOT: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
         run: python -m scripts.engine
       - name: Проверить полученные данные
         run: node --test tests/frontend.test.mjs
@@ -124,17 +125,28 @@ jobs:
       - name: Собрать сайт
         if: steps.guard.outputs.current == 'true'
         run: python -m scripts.build_site
-      - name: Подготовить GitHub Pages
+      - name: Проверить, нужна ли публикация
+        id: publish
         if: steps.guard.outputs.current == 'true'
+        shell: bash
+        run: |
+          # A failed deployment must not be mistaken for an unchanged published site.
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] && python -m scripts.compare_published; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Подготовить GitHub Pages
+        if: steps.publish.outputs.needed == 'true'
         uses: actions/configure-pages@v5
       - name: Загрузить сайт для публикации
-        if: steps.guard.outputs.current == 'true'
+        if: steps.publish.outputs.needed == 'true'
         uses: actions/upload-pages-artifact@v4
         with:
           path: _site
           name: ${{ env.PAGES_ARTIFACT }}
       - name: Дождаться доступности архива GitHub Pages
-        if: steps.guard.outputs.current == 'true'
+        if: steps.publish.outputs.needed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -154,7 +166,7 @@ jobs:
           exit 1
 
       - name: Опубликовать обновлённый сайт
-        if: steps.guard.outputs.current == 'true'
+        if: steps.publish.outputs.needed == 'true'
         id: deployment
         continue-on-error: true
         uses: actions/deploy-pages@v4
