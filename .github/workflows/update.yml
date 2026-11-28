@@ -1,74 +1,140 @@
 name: Обновление и публикация ИОЗ-231
-
 on:
   workflow_dispatch:
   schedule:
     - cron: '7,22,37,52 * * * *'
   push:
-    branches:
-      - main
+    branches: [main]
 
 permissions:
-  contents: write
-  actions: read
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: io231-schedule
   cancel-in-progress: false
 
 jobs:
-  update_and_publish:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      PAGES_ARTIFACT: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url || steps.deployment_final.outputs.page_url }}
+    timeout-minutes: 5
     steps:
-      - name: Загрузить исходники
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          persist-credentials: true
-
-      - name: Подготовить Python
-        uses: actions/setup-python@v5
+          persist-credentials: false
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-
-      - name: Проверить алгоритм на тестах
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Проверить Python
         run: python -m unittest discover -s tests -q
+      - name: Проверить JavaScript и контракт данных
+        run: |
+          for file in docs/assets/*.mjs; do node --check "$file" || exit 1; done
+          node --test tests/frontend.test.mjs
 
-      - name: Проверить таблицу и публикации VK
+  update:
+    needs: check
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Проверить источники
         env:
           VK_TOKEN: ${{ secrets.VK_TOKEN }}
           XLSX_DIRECT_URL: ${{ secrets.XLSX_DIRECT_URL }}
         run: python -m scripts.engine
-
-      - name: Сохранить актуальные данные в репозитории
+      - name: Проверить полученные данные
+        run: node --test tests/frontend.test.mjs
+      - name: Сохранить согласованный снимок
+        id: commit
+        shell: bash
         run: |
           git config user.name "ioz231-bot"
           git config user.email "ioz231-bot@users.noreply.github.com"
           git add docs/schedule.json data/base.json data/posts.json
           if ! git diff --cached --quiet; then
             git commit -m "Автообновление расписания ИОЗ-231"
-            git push
+            git push origin HEAD:refs/heads/main
           fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Отчёт о свежести источников
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          data=json.loads(Path('docs/schedule.json').read_text())
+          excel=data.get('source_live') is True
+          vk=data.get('vk_ok') is True
+          text=f"Excel: {'OK' if excel else 'fallback'}; VK: {'OK' if vk else 'fallback'}; last full check: {data.get('sources_checked_at')}"
+          if not (excel and vk): print('::warning::'+text)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as summary: summary.write(text+'\n')
+          PY
 
-      # An automatic commit using GITHUB_TOKEN does NOT trigger a new Pages build.
-      # Explicit deployment below ensures the updated JSON becomes visible online.
+  deploy:
+    needs: [check, update]
+    if: always() && !cancelled() && needs.check.result == 'success' && (needs.update.result == 'success' || github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    env:
+      PAGES_ARTIFACT: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url || steps.deployment_final.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.update.outputs.sha || github.sha }}
+          persist-credentials: false
+      - name: Убедиться, что сборка не устарела
+        id: guard
+        shell: bash
+        run: |
+          remote=$(git ls-remote origin refs/heads/main | cut -f1)
+          test -n "$remote"
+          if [ "$remote" != "$(git rev-parse HEAD)" ]; then
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::В main уже есть более новая версия; публикация этой сборки пропущена"
+          else
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@v5
+        if: steps.guard.outputs.current == 'true'
+        with:
+          python-version: '3.12'
+      - name: Собрать сайт
+        if: steps.guard.outputs.current == 'true'
+        run: python -m scripts.build_site
       - name: Подготовить GitHub Pages
+        if: steps.guard.outputs.current == 'true'
         uses: actions/configure-pages@v5
-
       - name: Загрузить сайт для публикации
+        if: steps.guard.outputs.current == 'true'
         uses: actions/upload-pages-artifact@v4
         with:
-          path: docs
+          path: _site
           name: ${{ env.PAGES_ARTIFACT }}
-
       - name: Дождаться доступности архива GitHub Pages
+        if: steps.guard.outputs.current == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -88,6 +154,7 @@ jobs:
           exit 1
 
       - name: Опубликовать обновлённый сайт
+        if: steps.guard.outputs.current == 'true'
         id: deployment
         continue-on-error: true
         uses: actions/deploy-pages@v4
