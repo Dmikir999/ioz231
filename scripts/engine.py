@@ -319,6 +319,67 @@ def read_json(path,default):
     except (OSError,ValueError):return default
 
 
+def validate_entries(entries, periods):
+    """Reject malformed or conflicting rows without losing valid parallel lessons."""
+    if not isinstance(entries, list) or not entries:
+        raise ValueError('Расписание не содержит занятий')
+    result = []
+    seen = {}
+    def valid_time(value):
+        return isinstance(value, str) and re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d', value)
+    for row in entries:
+        if not isinstance(row, dict) or row.get('group') != GROUP:
+            raise ValueError('Некорректная группа занятия')
+        try:
+            day = date.fromisoformat(row['date'])
+            if day.isoformat() != row['date'] or not any(a <= day <= b for a, b in periods):
+                raise ValueError()
+        except (KeyError, TypeError, ValueError):
+            raise ValueError('Некорректная дата занятия') from None
+        start, end = row.get('time'), row.get('end')
+        if not valid_time(start) or not (end == '' or valid_time(end) and end > start):
+            raise ValueError('Некорректное время занятия')
+        subject, ident = row.get('subject'), row.get('id')
+        if not isinstance(subject, str) or not subject.strip() or not isinstance(ident, str) or not ident.strip():
+            raise ValueError('Нет названия или идентификатора занятия')
+        for key in ('kind', 'teacher', 'room', 'parallel_id', 'previous_room', 'previous_time', 'previous_date', 'change_url'):
+            if row.get(key) is not None and not isinstance(row[key], str):
+                raise ValueError('Некорректное поле занятия: ' + key)
+        if 'cancelled' in row and not isinstance(row['cancelled'], bool):
+            raise ValueError('Некорректный статус отмены')
+        if row.get('previous_time') and not valid_time(row['previous_time']):
+            raise ValueError('Некорректное исходное время')
+        if row.get('previous_date'):
+            try:
+                if date.fromisoformat(row['previous_date']).isoformat() != row['previous_date']:
+                    raise ValueError()
+            except ValueError:
+                raise ValueError('Некорректная исходная дата') from None
+        if ident in seen:
+            if row != seen[ident]:
+                raise ValueError('Конфликт идентификаторов занятий')
+            continue
+        seen[ident] = row
+        result.append(row)
+    return result
+
+
+def check_import_size(previous, current):
+    # A new semester is checked separately; only a sudden loss within the same semester is suspicious.
+    if len(previous) - len(current) >= 10 and len(current) < len(previous) * 0.7:
+        raise ValueError('Резкое сокращение расписания: требуется ручная проверка таблицы')
+
+
+def check_times(old, now, source_live, vk_ok):
+    stamp = now.isoformat()
+    return {
+        'checked_at': stamp,
+        'excel_checked_at': stamp if source_live else old.get('excel_checked_at'),
+        'vk_checked_at': stamp if vk_ok else old.get('vk_checked_at'),
+        'sources_checked_at': stamp if source_live and vk_ok else old.get('sources_checked_at'),
+    }
+
+
 def run():
     DATA.mkdir(parents=True,exist_ok=True);DOCS.mkdir(parents=True,exist_ok=True)
     now=datetime.now(TZ)
@@ -339,7 +400,9 @@ def run():
     try:
         def validate(blob):
             live,parse_warnings=parse_xlsx(blob, config['sheet'], periods)
-            if not live:raise ValueError('Новый файл не содержит занятий')
+            live = validate_entries(live, periods)
+            if not switching:
+                check_import_size(entries, live)
             if switching and parse_warnings:
                 raise ValueError('Проверьте новую таблицу: ' + '; '.join(parse_warnings[:3]))
             return live,parse_warnings
@@ -385,12 +448,13 @@ def run():
     # Only the verified production adapter can modify published VK lesson rows.
     from scripts.vk_production import apply_verified_changes
     processed,notices,applied=apply_verified_changes(entries,relevant,periods)
-    # Allow the site to see a fresh check at least once/day, without 96 commits/day.
+    processed=validate_entries(processed,periods)
+    # Preserve the daily legacy version stamp, while publishing exact source check times.
     old=read_json(DOCS/'schedule.json',{})
     day=now.date().isoformat()
     stamp=old.get('updated_at') or now.isoformat()
     if not stamp.startswith(day):stamp=now.isoformat()
-    payload={'group':GROUP,'updated_at':stamp,'source':source,'vk':VK,
+    payload={'group':GROUP,'updated_at':stamp,**check_times({} if switching else old,now,source_live,vk_ok),'source':source,'vk':VK,
              'semester_start':periods[0][0].isoformat(),'semester_end':periods[-1][1].isoformat(),
              'periods':config['periods'],
              'status':'ok' if entries else 'unavailable',
@@ -399,7 +463,9 @@ def run():
              'applied_change_links':sorted(set(applied)),
              'warnings':warnings,'errors':errors}
     destination=DOCS/'schedule.json'
-    destination.write_text(json.dumps(payload,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    temporary=destination.with_suffix('.json.tmp')
+    temporary.write_text(json.dumps(payload,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    temporary.replace(destination)
     LOG.info('Loaded %d ИОЗ-231 lessons, %d applied changes, %d review notices',len(entries),len(applied),len(notices))
     if not entries:raise SystemExit('Не найдено безопасного расписания ИОЗ-231')
 
