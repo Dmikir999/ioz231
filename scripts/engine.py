@@ -63,7 +63,7 @@ def run():
         checksum=hashlib.sha256(blob).hexdigest()
         # Save a GROUP-ONLY cached version, never the entire XLSX of other students.
         new_base={'group':GROUP,'source':source,'source_sheet':config['sheet'],'semester':config,'sha256':checksum,
-                  'imported_at':now.isoformat(),'entries':entries,'warnings':warnings}
+                  'imported_at':now.isoformat(),'entries':entries,'warnings':list(parse_warnings)}
         if switching or base.get('entries') != entries or base.get('warnings',[]) != parse_warnings:
             pending_base=new_base
             LOG.info('Updated source XLSX from Cloud Mail: %d lessons',len(entries))
