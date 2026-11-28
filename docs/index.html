@@ -1430,7 +1430,7 @@ function clearSelectionMotion(){
 function animateSelection(){
  clearSelectionMotion();
  if(reducedMotion())return;
- const number=$('days').querySelector('.day.active strong');
+ const number=$(expanded?'monthScroll':'days').querySelector('.day.active strong');
  if(!number||typeof number.animate!=='function')return;
  const a=number.animate([{transform:'scale(.92)'},{transform:'scale(1)'}],{duration:MOTION.selection,easing:MOTION.ease});
  selectionMotion=a;a.onfinish=()=>{if(selectionMotion===a)selectionMotion=null};
@@ -1586,16 +1586,28 @@ function animateLessons(oldHeight){
  height.onfinish=finish;height.oncancel=finish;
 }
 function selectDate(dt,restoreFocus=false){
- if(dt===selected&&!expanded)return;
- const wasExpanded=expanded,changed=dt!==selected,oldLessonHeight=measureLessonHeight();
- const height=prepareCalendarAnimation(),fold=wasExpanded?captureMonthFold(dt):null;
- selected=dt;expanded=false;viewMonth=selected.slice(0,7)+'-01';saveSelectedDate();if(changed)haptic();const contentChanged=render();
- if(fold)playMonthFold(fold,height,contentChanged,oldLessonHeight);
- else{
-  if(wasExpanded)animateCalendar(0,height);
-  if(changed){animateSelection();if(contentChanged)animateLessons(oldLessonHeight)}
+ if(dt===selected)return;
+ const oldLessonHeight=measureLessonHeight();
+ prepareCalendarAnimation();
+ selected=dt;if(!expanded)viewMonth=selected.slice(0,7)+'-01';
+ saveSelectedDate();haptic();const contentChanged=render();
+ animateSelection();if(contentChanged)animateLessons(oldLessonHeight);
+ if(restoreFocus)$(expanded?'monthScroll':'days').querySelector('[data-date="'+selected+'"]')?.focus({preventScroll:true});
+}
+function returnToday(){
+ const dt=todayMoscow();
+ if(!expanded){selectDate(dt);return}
+ cancelMonthMotion();
+ const month=dt.slice(0,7)+'-01';
+ if(!findMonthPanel(month)){viewMonth=month;renderCalendar()}
+ selectDate(dt);
+ const scroller=$('monthScroll'),row=findMonthPanel(month)?.querySelector('[data-date="'+dt+'"]')?.closest('.month-week-row');
+ if(!row)return;
+ const bounds=scroller.getBoundingClientRect(),rect=row.getBoundingClientRect(),top=monthViewportInset();
+ const bottom=parseFloat(getComputedStyle(scroller).scrollPaddingBottom)||0;
+ if(rect.top<bounds.top+top||rect.bottom>bounds.bottom-bottom){
+  animateMonthScroll(scroller.scrollTop+rect.top-bounds.top-top,MOTION.month);
  }
- if(restoreFocus)$('days').querySelector('[data-date="'+selected+'"]')?.focus({preventScroll:true});
 }
 function weekSettleDuration(distance,width,velocity=0){
  if(!width)return MOTION.week;
@@ -1623,7 +1635,7 @@ function navigateMonth(delta){
 }
 $('prev').onclick=()=>navigateWeek(-1);
 $('next').onclick=()=>navigateWeek(1);
-$('today').onclick=()=>selectDate(todayMoscow());
+$('today').onclick=returnToday;
 $('monthPrev').onclick=()=>navigateMonth(-1);
 $('monthNext').onclick=()=>navigateMonth(1);
 function captureWeekOpen(){
@@ -1666,7 +1678,12 @@ function playMonthOpen(fold,oldHeight){
 }
 function setMonthExpanded(value){
  if(expanded===value)return;
- if(!value){selectDate(selected);return}
+ if(!value){
+  const height=prepareCalendarAnimation(),fold=captureMonthFold(selected);
+  expanded=false;viewMonth=selected.slice(0,7)+'-01';renderCalendar();
+  if(fold)playMonthFold(fold,height,false,0);else animateCalendar(0,height);
+  return;
+ }
  const height=prepareCalendarAnimation(),fold=captureWeekOpen();
  expanded=value;viewMonth=selected.slice(0,7)+'-01';
  renderCalendar();if(fold)playMonthOpen(fold,height);else animateCalendar(0,height);
