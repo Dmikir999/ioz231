@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -21,7 +21,7 @@ jobs:
         run: python -m unittest discover -s tests -q
       - name: Frontend syntax and domain tests
         run: |
-          for file in docs/assets/*.mjs; do node --check "$file"; done
+          for file in docs/assets/*.mjs; do node --check "$file" || exit 1; done
           node --test tests/frontend.test.mjs
       - name: Build site
         run: python -m scripts.build_site
