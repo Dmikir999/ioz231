@@ -588,8 +588,10 @@ html,body,button,a,summary{-webkit-tap-highlight-color:transparent}
 /* Minimal pull to refresh: one red ring, no plate or success decoration. */
 :root{--refresh-space:0px;--refresh-top:calc(env(safe-area-inset-top,0px) + 7px)}
 @media(min-width:851px){:root{--refresh-top:28px}}
-main.app-shell{padding-top:var(--refresh-top);transform:translate3d(0,var(--refresh-space),0)}
-html.refresh-settling main.app-shell{transition:transform 210ms var(--motion-ease)}
+/* Keep the document in normal layout: a transformed root breaks WebKit scrolling/hit testing. */
+main.app-shell{padding-top:calc(var(--refresh-top) + var(--refresh-space));transform:none}
+html.refresh-active{overflow-anchor:none}
+html.refresh-settling main.app-shell{transition:padding-top 210ms var(--motion-ease)}
 #pullRefresh{position:fixed;top:var(--refresh-top);left:0;right:0;transform:none;max-width:none;width:auto;height:var(--refresh-space);padding:0;margin:0;border:0;border-radius:0;box-shadow:none;background:transparent;display:grid;place-items:center;overflow:hidden;color:var(--red);opacity:1;pointer-events:none;transition:none}
 html.refresh-settling #pullRefresh{transition:height 210ms var(--motion-ease)}
 #pullRefresh .refresh-ring{display:block;width:28px;height:28px;opacity:0;transform:scale(.85);transition:opacity 150ms ease,transform 150ms var(--motion-ease)}
