@@ -1,0 +1,51 @@
+import { chromium, webkit, devices } from 'playwright';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const fixture=JSON.parse(fs.readFileSync(new URL('../docs/schedule.json',import.meta.url),'utf8'));
+const day=fixture.entries.find(e=>!e.cancelled).date;
+const url='http://127.0.0.1:8000/';
+for(let attempt=0;attempt<20;attempt++){
+ try{if((await fetch(url)).ok)break}catch{}
+ await new Promise(r=>setTimeout(r,250));
+}
+for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
+ const browser=await engine.launch();
+ try{
+  const context=await browser.newContext({...devices['iPhone 13'],reducedMotion:'reduce'});
+  await context.addInitScript(d=>{
+   if(!sessionStorage.getItem('ioz231:selectedDate'))sessionStorage.setItem('ioz231:selectedDate',d);
+   localStorage.setItem('mgpu-install-opt-out-v1','1');
+   localStorage.setItem('ioz231:subjectFilterCoachSeen:v1','1');
+  },day);
+  const page=await context.newPage();
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(url,{waitUntil:'domcontentloaded'});
+  await page.locator('.lesson').first().waitFor();
+  assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),day);
+  await page.locator('#monthToggle').click();
+  await page.waitForFunction(()=>document.getElementById('monthToggle').getAttribute('aria-expanded')==='true');
+  await page.locator('#monthToggle').click();
+  await page.locator('#days .day.active').waitFor();
+  await page.locator('#calendarSubjectToggle').click();
+  await page.locator('.subject-chip').first().click();
+  await page.locator('#count .filter-reset').waitFor();
+  await page.locator('#count .filter-reset').click();
+  assert.equal(await page.locator('#count .filter-reset').count(),0);
+  await page.locator('#today').click();
+  const today=await page.locator('#days .day.active').getAttribute('data-date');
+  await page.locator('#next').click();
+  await page.locator('#prev').click();
+  assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),today);
+  if(name==='chromium'){
+   await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
+   await context.setOffline(true);
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.locator('#days .day.active').waitFor();
+   await page.waitForFunction(()=>document.getElementById('banner').textContent.includes('Не удалось обновить расписание'));
+   await context.setOffline(false);
+  }
+  assert.deepEqual(errors,[]);
+  await context.close();
+  console.log(name+' browser smoke passed');
+ }finally{await browser.close()}
+}

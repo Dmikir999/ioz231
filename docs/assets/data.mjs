@@ -13,10 +13,16 @@ function usableSchedule(value){
  if(![...(value.errors||[]),...(value.warnings||[])].every(x=>typeof x==='string'))return false;
  if(!(value.notices||[]).every(n=>n&&typeof n==='object'&&(n.lesson_dates==null||Array.isArray(n.lesson_dates)&&n.lesson_dates.every(validDate))))return false;
  const ids=new Set();
+ const byDay=new Map();
  return value.entries.every(e=>{
   if(!e||e.group!=='ИОЗ-231'||!validDate(e.date)||!value.periods.some(([a,b])=>a<=e.date&&e.date<=b)||!validTime(e.time)||!(e.end===''||validTime(e.end)&&e.end>e.time)||typeof e.subject!=='string'||!e.subject.trim()||typeof e.id!=='string'||!e.id||ids.has(e.id))return false;
   if(['kind','teacher','room','parallel_id','previous_room','previous_time','previous_date','change_url'].some(k=>e[k]!=null&&typeof e[k]!=='string'))return false;
   if(e.previous_date&&!validDate(e.previous_date)||e.previous_time&&!validTime(e.previous_time)||e.cancelled!=null&&typeof e.cancelled!=='boolean')return false;
+  if(!e.cancelled&&e.end){
+   const rows=byDay.get(e.date)||[];
+   if(rows.some(o=>e.time<o.end&&o.time<e.end&&!(e.parallel_id&&e.parallel_id===o.parallel_id&&e.time===o.time&&e.end===o.end)))return false;
+   rows.push(e);byDay.set(e.date,rows);
+  }
   ids.add(e.id);return true;
  });
 }

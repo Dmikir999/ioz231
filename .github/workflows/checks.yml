@@ -1,0 +1,35 @@
+name: Architecture checks
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Backend regression suite
+        run: python -m unittest discover -s tests -q
+      - name: Frontend syntax and domain tests
+        run: |
+          for file in docs/assets/*.mjs; do node --check "$file"; done
+          node --test tests/frontend.test.mjs
+      - name: Build site
+        run: python -m scripts.build_site
+      - name: Install pinned browser test runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+      - name: Browser regression tests
+        run: |
+          python -m http.server 8000 --directory _site > /tmp/ioz231-http.log 2>&1 &
+          node tests/browser-smoke.mjs
