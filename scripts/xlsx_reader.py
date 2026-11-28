@@ -128,27 +128,45 @@ def _expand_segment(segment, day_number, start, end, source_row, warnings, perio
     return result
 
 
-def parse_xlsx(blob:bytes, sheet, periods):
+DEFAULT_LAYOUT = {
+    'header_row': 7, 'day_column': 'A', 'time_column': 'B',
+    'group_column': 'C', 'neighbor_column': 'D', 'neighbor_group': 'ИОЗ-232',
+    'elective_pairs': [['кв образовательное пространство столичного мегаполиса',
+                        'кв организация проектной деятельности обучающихся при изучении обществознания']],
+    'minimum_lessons': 40,
+}
+
+
+def parse_xlsx(blob:bytes, sheet, periods, layout=None):
+    layout={**DEFAULT_LAYOUT, **(layout or {})}
+    header=layout['header_row']
+    day_col,time_col,group_col,neighbor_col=(layout[k] for k in ('day_column','time_column','group_column','neighbor_column'))
+    if type(header) is not int or header<1 or len({day_col,time_col,group_col,neighbor_col})!=4 or not all(isinstance(c,str) and re.fullmatch(r'[A-Z]{1,3}',c) for c in (day_col,time_col,group_col,neighbor_col)):
+        raise ValueError('Некорректная конфигурация колонок Excel')
+    if type(layout['minimum_lessons']) is not int or layout['minimum_lessons']<1:
+        raise ValueError('Некорректный минимальный размер расписания')
+    elective_pairs={a.casefold():b.casefold() for a,b in layout['elective_pairs']}
+
     rows=_sheet_rows(blob, sheet)
-    if _norm(rows.get(7,{}).get('C','')).upper().replace(' ','') != GROUP:
+    if _norm(rows.get(header,{}).get(group_col,'')).upper().replace(' ','') != GROUP:
         raise ValueError('Ожидаемая группа ИОЗ-231 не обнаружена в колонке C листа 4иоз')
-    if _norm(rows.get(7,{}).get('D','')).upper()!='ИОЗ-232':
+    if _norm(rows.get(header,{}).get(neighbor_col,'')).upper()!=layout['neighbor_group']:
         raise ValueError('Соседняя группа ИОЗ-232 не найдена в колонке D: формат таблицы изменился')
     day=None;start=end=''
     lessons=[];warnings=[]
     for rowno in sorted(rows):
-        if rowno<8:continue
+        if rowno<=header:continue
         row=rows[rowno]
-        day_text=_norm(row.get('A','')).rstrip('.')
+        day_text=_norm(row.get(day_col,'')).rstrip('.')
         if day_text in DAYS:
             day=DAYS[day_text]; start=end=''
-        time_text=_norm(row.get('B',''))
+        time_text=_norm(row.get(time_col,''))
         m=TIME_RX.search(time_text)
         if m:
             sh,sm,eh,em=map(int,m.groups())
             if sh>23 or eh>23 or sm>59 or em>59:raise ValueError(f'Неизвестный формат времени в строке {rowno}')
             start=f'{sh:02d}:{sm:02d}';end=f'{eh:02d}:{em:02d}'
-        content=_norm(row.get('C',''))
+        content=_norm(row.get(group_col,''))
         if not content or content in ('УЧЕБНЫЕ ГРУППЫ','ИОЗ-231'):
             continue
         if day is None or not start:
@@ -162,15 +180,15 @@ def parse_xlsx(blob:bytes, sheet, periods):
             row_lessons.extend(items)
         lessons.extend(row_lessons)
         # Only this confirmed elective is shared with the neighbouring column.
-        shared = {(e['date'], e['kind']): e for e in row_lessons
-                  if e['subject'].casefold() == 'кв образовательное пространство столичного мегаполиса'}
+        shared = {(e['date'], e['kind'], elective_pairs[e['subject'].casefold()]): e for e in row_lessons
+                  if e['subject'].casefold() in elective_pairs}
         if shared:
-            for seg in _segments(row.get('D', '')):
+            for seg in _segments(row.get(neighbor_col, '')):
                 title = TYPE_RX.split(seg, maxsplit=1)[0].strip(' ,.;')
-                if title.casefold() != 'кв организация проектной деятельности обучающихся при изучении обществознания':
+                if title.casefold() not in elective_pairs.values():
                     continue
                 for other in _expand_segment(seg, day, start, end, rowno, warnings, periods):
-                    first = shared.get((other['date'], other['kind']))
+                    first = shared.get((other['date'], other['kind'], title.casefold()))
                     if first:
                         other['source_sheet'] = sheet
                         other['parallel_id'] = first['parallel_id'] = first['id']
@@ -185,5 +203,5 @@ def parse_xlsx(blob:bytes, sheet, periods):
             continue
         unique[key]=e
     output=sorted(unique.values(),key=lambda e:(e['date'],e['time'],e['subject']))
-    if len(output)<40:raise ValueError(f'Найдено слишком мало занятий ({len(output)}); импорт остановлен для безопасности')
+    if len(output)<layout['minimum_lessons']:raise ValueError(f'Найдено слишком мало занятий ({len(output)}); импорт остановлен для безопасности')
     return output,warnings

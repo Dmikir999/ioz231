@@ -1,0 +1,105 @@
+"""VK transport and reversible cache reconciliation. Network failures never imply deletion."""
+import json
+import os
+from datetime import datetime, timedelta, date
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+from scripts.domain import GROUP, TZ, _target, parse_dates
+
+OWNER=-70091881
+
+
+def request(method, params):
+    token=os.getenv('VK_TOKEN','').strip()
+    if not token:
+        raise RuntimeError('Не задан VK_TOKEN')
+    body=urlencode({**params,'access_token':token,'v':'5.199'}).encode()
+    req=Request('https://api.vk.com/method/'+method, data=body,
+                headers={'User-Agent':'IOZ231Schedule/3.0','Accept':'application/json'})
+    try:
+        with urlopen(req,timeout=28) as response:
+            blob=response.read(4_000_001)
+            if len(blob)>4_000_000:raise ValueError('Ответ VK слишком большой')
+            doc=json.loads(blob)
+    except (OSError, ValueError) as exc:
+        raise RuntimeError('Ошибка получения VK: '+type(exc).__name__) from None
+    if not isinstance(doc,dict) or 'error' in doc or 'response' not in doc:
+        raise RuntimeError('VK не подтвердил запрос')
+    return doc['response']
+
+
+def checked_items(value):
+    items=value.get('items') if isinstance(value,dict) else value
+    if not isinstance(items,list):
+        raise ValueError('Некорректный список публикаций VK')
+    for item in items:
+        if not isinstance(item,dict) or type(item.get('id')) is not int or item.get('owner_id')!=OWNER:
+            raise ValueError('Некорректный источник публикации VK')
+        if not item.get('is_deleted') and (not isinstance(item.get('text'),str) or type(item.get('date')) is not int or item['date']<=0):
+            raise ValueError('Некорректная публикация VK')
+        if not isinstance(item.get('attachments',[]),list):
+            raise ValueError('Некорректные вложения VK')
+    return items
+
+
+def fetch_vk_posts():
+    result=request('wall.get',{'owner_id':OWNER,'count':100})
+    if not isinstance(result,dict) or type(result.get('count')) is not int:
+        raise ValueError('Некорректный ответ стены VK')
+    return checked_items(result)
+
+
+def fetch_known_posts(ids):
+    rows=[]
+    for offset in range(0,len(ids),50):
+        batch=ids[offset:offset+50]
+        result=checked_items(request('wall.getById',{'posts':','.join(f'{OWNER}_{i}' for i in batch)}))
+        if any(p['id'] not in batch for p in result):
+            raise ValueError('Неожиданная публикация VK')
+        rows.extend(result)
+    return rows
+
+
+def in_semester(post, periods):
+    try:
+        stamp=datetime.fromtimestamp(post['date'],TZ).date()
+        mentioned=[date.fromisoformat(d) for d in parse_dates(post.get('text',''),stamp.year)]
+    except (ValueError, TypeError, KeyError, OverflowError, OSError):
+        return False
+    return any(a<=d<=b for a,b in periods for d in mentioned) or periods[0][0]-timedelta(days=30)<=stamp<=periods[-1][1]
+
+
+def active_posts(history, periods):
+    return [p for p in history if isinstance(p,dict) and p.get('owner_id')==OWNER
+            and p.get('state','active')=='active' and _target(p.get('text','')) and in_semester(p,periods)]
+
+
+def snapshot(post):
+    return {'id':post['id'],'owner_id':OWNER,'date':post['date'],'edited':post.get('edited',0),
+            'text':post['text'],'attachments':[{'type':a.get('type','')} for a in post.get('attachments',[]) if isinstance(a,dict)]}
+
+
+def sync_history(previous, recent, lookup, periods):
+    known={p['id']:dict(p) for p in previous if isinstance(p,dict) and type(p.get('id')) is int and p.get('owner_id')==OWNER}
+    visible={p['id']:p for p in checked_items(recent)}
+    missing=sorted(i for i,p in known.items() if i not in visible and in_semester(p,periods))
+    if missing:
+        found=checked_items(lookup(missing))
+        if any(p['id'] not in missing for p in found):
+            raise ValueError('Неожиданная публикация VK')
+        visible.update((p['id'],p) for p in found)
+    for ident in set(visible)|set(missing):
+        post=visible.get(ident)
+        old=known.get(ident)
+        if post is None or post.get('is_deleted'):
+            if old:
+                known[ident]={**old,'state':'unavailable'}
+            continue
+        if not _target(post['text']):
+            if old:
+                known[ident]={**snapshot(post),'state':'irrelevant'}
+            continue
+        known[ident]=snapshot(post)
+    warnings=[f'Публикация VK №{p["id"]} больше не доступна; ранее применённое изменение требует сверки.'
+              for p in known.values() if p.get('state')=='unavailable' and in_semester(p,periods)]
+    return sorted(known.values(),key=lambda p:p['id']),warnings

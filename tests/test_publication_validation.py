@@ -26,7 +26,9 @@ class PublicationValidationTests(unittest.TestCase):
         self.assertEqual(len(validate_entries([self.row, dict(self.row)], self.periods)), 1)
         with self.assertRaises(ValueError):
             validate_entries([self.row, {**self.row, 'subject': 'Логика'}], self.periods)
-        self.assertEqual(len(validate_entries([self.row, {**self.row, 'id': 'test-2'}], self.periods)), 2)
+        with self.assertRaises(ValueError):
+            validate_entries([self.row, {**self.row, 'id': 'test-2'}], self.periods)
+        self.assertEqual(len(validate_entries([{**self.row, 'parallel_id': 'p'}, {**self.row, 'id': 'test-2', 'parallel_id': 'p'}], self.periods)), 2)
 
     def test_sudden_loss(self):
         check_import_size([0] * 100, [0] * 90)

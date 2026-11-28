@@ -45,6 +45,16 @@ def validate_entries(entries, periods):
             continue
         seen[ident] = row
         result.append(row)
+    by_day={}
+    for row in result:
+        if row.get('cancelled') or not row['end']:
+            continue
+        for other in by_day.setdefault(row['date'],[]):
+            overlap=row['time']<other['end'] and other['time']<row['end']
+            parallel=row.get('parallel_id') and row.get('parallel_id')==other.get('parallel_id') and row['time']==other['time'] and row['end']==other['end']
+            if overlap and not parallel:
+                raise ValueError('Пересекающиеся занятия без подтверждённой подгруппы')
+        by_day[row['date']].append(row)
     return result
 
 

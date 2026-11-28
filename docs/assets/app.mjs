@@ -337,7 +337,7 @@ function render(){
  if(!schedule||schedule.status==='unavailable'){
   banner='<div class="alert danger"><strong>Не удалось загрузить расписание</strong>Проверь интернет и обнови страницу.</div>';
  }else if(!schedule.vk_ok){
-  banner='<div class="alert"><strong>Изменения ВКонтакте пока не подключены</strong>Показано основное расписание из Excel. Переносы и отмены из постов пока не учитываются.</div>';
+  banner='<div class="alert"><strong>Изменения ВКонтакте пока не подключены</strong>Показана последняя доступная информация. Новые переносы и отмены могут отсутствовать.</div>';
  }else if(schedule.source_live===false && (schedule.errors||[]).some(x=>x.startsWith('Источник Excel:'))){
   banner='<div class="alert"><strong>Excel пока не удалось перепроверить</strong>Показана последняя сохранённая версия исходного расписания. Новые правки самой таблицы могут отсутствовать.</div>';
  }else if(schedule.warnings?.length){
