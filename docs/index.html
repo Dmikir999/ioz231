@@ -814,8 +814,6 @@ footer .footer-links a:active,.lesson a.change-badge:active{opacity:.65;transiti
 .calendar-section .day.filtered-empty:not(.active):not(.today) strong{color:var(--muted)}
 .lesson .chip.calendar-kind-lecture{background:transparent;color:var(--lecture-ink);border-radius:0;padding:0}
 .lesson .chip.calendar-kind-practice{background:transparent;color:var(--practice-ink);border-radius:0;padding:0}
-.lesson .subject.calendar-subject-link{display:block;width:100%;text-align:left;font-family:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
-.lesson .subject.calendar-subject-link:focus-visible{outline:2px solid var(--red);outline-offset:3px;border-radius:4px}
 
 /* Approved neutral color system. Geometry, layout and motion remain unchanged. */
 :root{--control-fill:var(--surface)}
@@ -879,21 +877,16 @@ footer .footer-links a{color:var(--link-ink)}
 .more summary{color:var(--warning-ink)}
 .calendar-subject-filter select{border-color:var(--control-outline);min-height:44px}
 .lesson .chip.room{font-weight:600}
-.lesson .subject.calendar-subject-link{text-decoration:none}
-.lesson.cancelled .subject.calendar-subject-link{text-decoration-line:line-through;text-decoration-style:solid;text-decoration-color:var(--muted)}
-.lesson .subject.calendar-subject-link:focus-visible{outline-color:var(--focus-ink)}
 @media(hover:hover) and (pointer:fine){
  .calendar-section .month-toggle:hover::before,.calendar-section .week-nav :is(.icon-button,.month-step):hover::before,footer .refresh:hover{background:var(--control-hover)}
  .calendar-section .month-toggle[aria-expanded="true"]:hover::before{background:var(--selection-hover)}
  .calendar-section .week-nav .today-button:hover::before{background:var(--action-hover)}
- .lesson:not(.cancelled) .subject.calendar-subject-link:hover{text-decoration:underline;text-decoration-color:var(--control-outline);text-underline-offset:3px}
  .calendar-section .week-nav .today-button[data-return-needed="false"]:hover::before{background:var(--control-hover)}
 }
 .calendar-section .month-toggle:active::before,.calendar-section .week-nav :is(.icon-button,.month-step):active::before,footer .refresh:active{background:var(--control-pressed)}
 .calendar-section .month-toggle[aria-expanded="true"]:active::before{background:var(--selection-pressed)}
 .calendar-section .week-nav .today-button:active::before{background:var(--action-pressed)}
 .calendar-section .week-nav .today-button[data-return-needed="false"]:active::before{background:var(--control-pressed)}
-.lesson:not(.cancelled) .subject.calendar-subject-link:active{color:var(--selected-date)}
 .calendar-section button:focus-visible,.calendar-section select:focus-visible,footer button:focus-visible,footer a:focus-visible,.more summary:focus-visible{outline-color:var(--focus-ink)}
 
 /* Typography and proportion system. No color, markup or interaction changes. */
@@ -1025,8 +1018,7 @@ header .calendar-subject-filter[data-active="false"] .calendar-subject-picker[ar
 header .calendar-subject-filter[data-active="true"] .calendar-subject-picker{background:var(--action-fill);color:var(--action-ink)}
 @media(hover:hover){header .calendar-subject-filter[data-active="false"] .calendar-subject-picker[aria-expanded="true"]:hover{background:var(--selection-hover)}}
 header .calendar-subject-filter[data-active="false"] .calendar-subject-picker[aria-expanded="true"]:active{background:var(--selection-pressed)}
-header .subject-strip-inner{display:flex;align-items:center;gap:8px;padding:0 3px}
-header .subject-chip-all{margin:10px 0 4px;flex:none}
+header .subject-strip-inner{display:flex;align-items:center;gap:0;padding:0}
 header .subject-strip-track{position:relative;flex:1 1 0;min-width:0}
 header .subject-strip-scroll{padding-inline:3px;scroll-padding-inline:20px}
 header .subject-strip-track::before,header .subject-strip-track::after{content:"";position:absolute;z-index:1;top:5px;bottom:0;width:18px;pointer-events:none;opacity:0;transition:opacity .14s ease}
@@ -1052,9 +1044,9 @@ header .subject-strip-track[data-left="true"]::before,header .subject-strip-trac
 <body>
 <noscript><div><img src="https://mc.yandex.ru/watch/114487182" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
 <main class="app-shell"><aside class="sidebar"><div class="sidebar-brand">ИНСТИТУТ<br>ГУМАНИТАРНЫХ<br>НАУК</div><nav aria-label="Разделы сайта"><a class="nav-link active" href="./index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16M8 14h3m-3 3h3m3-3h2"/></svg>Расписание</a><a class="nav-link" data-source-link href="https://cloud.mail.ru/public/TKBt/bHWaZqMQA" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3.5h8l5 5V20a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V5a1.5 1.5 0 0 1 1-1.5Z"/><path d="M14 4v5h5M8 13h8M8 17h8"/></svg>Материалы</a></nav></aside><div class="page-content">
-  <header><div class="eyebrow">Институт гуманитарных наук</div><h1 class="appname">Расписание</h1><div class="group">ИОЗ-231</div><div class="calendar-subject-filter" id="calendarSubjectFilter" data-active="false"><button type="button" class="calendar-subject-picker" id="calendarSubjectToggle" aria-label="Показать фильтр по предметам" aria-expanded="false" aria-controls="calendarSubjectStrip"><svg class="filter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button><div class="calendar-subject-strip" id="calendarSubjectStrip" data-open="false" inert><div class="subject-strip-inner" role="group" aria-label="Выбор предмета"><button type="button" class="subject-chip subject-chip-all" id="calendarSubjectAll" aria-label="Все предметы" aria-pressed="true">Все</button><div class="subject-strip-track" id="calendarSubjectTrack"><div class="subject-strip-scroll" id="calendarSubjectList"></div></div></div></div></div></header>
+  <header><div class="eyebrow">Институт гуманитарных наук</div><h1 class="appname">Расписание</h1><div class="group">ИОЗ-231</div><div class="calendar-subject-filter" id="calendarSubjectFilter" data-active="false"><button type="button" class="calendar-subject-picker" id="calendarSubjectToggle" aria-label="Показать фильтр по предметам" aria-expanded="false" aria-controls="calendarSubjectStrip"><svg class="filter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button><div class="calendar-subject-strip" id="calendarSubjectStrip" data-open="false" inert><div class="subject-strip-inner" role="group" aria-label="Выбор предмета"><div class="subject-strip-track" id="calendarSubjectTrack"><div class="subject-strip-scroll" id="calendarSubjectList"></div></div></div></div></div></header>
   <section class="calendar-section" aria-label="Выбор даты"><div class="controls"><button type="button" class="month-toggle" id="monthToggle" aria-label="Раскрыть календарь месяца" aria-expanded="false" aria-controls="calendarBody"><strong id="weekLabel">Загрузка…</strong><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="week-nav"><button id="prev" class="icon-button" aria-label="Предыдущая неделя"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 4-8 8 8 8"/></svg></button><button type="button" class="month-step" id="monthPrev" aria-label="Предыдущий месяц" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 15 7-7 7 7"/></svg></button><button id="today" class="today-button">Сегодня</button><button id="next" class="icon-button" aria-label="Следующая неделя"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></button><button type="button" class="month-step" id="monthNext" aria-label="Следующий месяц" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button></div></div><div class="calendar-body" id="calendarBody"><nav class="days" id="days" aria-label="Дни недели"></nav><div id="monthViewport" class="month-viewport" hidden><div id="monthScroll" class="month-scroll" role="region" aria-label="Календарь по месяцам. Прокручивайте вверх и вниз" tabindex="0" hidden></div></div></div><div class="calendar-handle" id="calendarHandle" aria-hidden="true"><span></span></div></section>
-  <section class="schedule-section" aria-live="polite"><div class="section-top"><h2 id="dateTitle">Занятия</h2><small id="count"></small></div><div id="banner"></div><div class="subject-hint" id="subjectHint" hidden><span>Нажми на название пары, чтобы увидеть даты занятий по предмету. Свайп по неделе меняет неделю, а жест вниз от верхнего края обновляет расписание.</span><button type="button" id="subjectHintDismiss" aria-label="Закрыть подсказку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div><div id="lessonViewport"><div id="lessons" class="lessons"></div></div></section>
+  <section class="schedule-section" aria-live="polite"><div class="section-top"><h2 id="dateTitle">Занятия</h2><small id="count"></small></div><div id="banner"></div><div class="subject-hint" id="subjectHint" hidden><span>Чтобы сбросить фильтр, нажми на выбранный предмет ещё раз. Свайп по неделе меняет неделю, а жест вниз от верхнего края обновляет расписание.</span><button type="button" id="subjectHintDismiss" aria-label="Закрыть подсказку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div><div id="lessonViewport"><div id="lessons" class="lessons"></div></div></section>
   <details id="reviewSection" class="more" hidden><summary id="reviewLabel">Непроверенные изменения</summary><div id="reviews"></div></details>
   <footer>
     <div class="footer-version"><div class="footer-version-label">Версия расписания</div><div id="updated">Источник данных загружается…</div></div>
@@ -1226,24 +1218,20 @@ function refreshCalendarSubject(){
   list.replaceChildren(fragment);list.dataset.options=fingerprint;list.scrollLeft=scroll;
  }
  for(const chip of list.querySelectorAll('.subject-chip'))chip.setAttribute('aria-pressed',String(chip.dataset.subject===calendarSubject));
- $('calendarSubjectAll').setAttribute('aria-pressed',String(!calendarSubject));
  $('calendarSubjectFilter').dataset.active=String(Boolean(calendarSubject));
  const toggle=$('calendarSubjectToggle');toggle.title=calendarSubject?'Предмет: '+options.get(calendarSubject):'Все предметы';
  updateSubjectToggleLabel();if($('calendarSubjectStrip').dataset.open==='true')requestAnimationFrame(updateSubjectStripEdges);
 }
-function chooseCalendarSubject(value,fromCard=false){
+function chooseCalendarSubject(value){
  // Preserve selected day, month scroll and display mode when switching chips.
  dismissSubjectHint();
- if(value===calendarSubject&&!fromCard)return;
+ if(value===calendarSubject)return;
  calendarSubject=value;
- if(fromCard&&!expanded)setMonthExpanded(true);
  const oldHeight=measureLessonHeight(),changed=render();
- if(fromCard)setSubjectStripOpen(true);
  if(changed)animateLessons(oldHeight);
  revealSelectedSubject();
 }
 $('calendarSubjectToggle').addEventListener('click',()=>setSubjectStripOpen($('calendarSubjectStrip').dataset.open!=='true'));
-$('calendarSubjectAll').addEventListener('click',()=>chooseCalendarSubject(''));
 $('calendarSubjectList').addEventListener('scroll',updateSubjectStripEdges,{passive:true});
 window.addEventListener('resize',updateSubjectStripEdges,{passive:true});
 $('calendarSubjectList').addEventListener('click',e=>{
@@ -1397,7 +1385,7 @@ function emptyScheduleCopy(data,day,start,end,subject){
  if(!data||data.status==='unavailable'||!Array.isArray(data.entries))return {title:'Расписание недоступно',msg:'Проверьте подключение к интернету и обновите страницу.'};
  if((start&&day<start)||(end&&day>end))return {title:'Расписание недоступно',msg:'Эта дата за пределами загруженного семестра.'};
  if(data.periods?.length&&!data.periods.some(([a,b])=>a<=day&&day<=b))return {title:'Перерыв в занятиях',msg:'Согласно учебному календарю, в этот день занятий нет.'};
- if(subject)return {title:'Нет занятий по предмету',msg:'Выберите другую дату или «Все предметы».'};
+ if(subject)return {title:'Нет занятий по предмету',msg:'Выберите другую дату или нажмите на выбранный предмет ещё раз, чтобы сбросить фильтр.'};
  return {title:'Нет занятий',msg:'На этот день занятий нет.'};
 }
 function render(){
@@ -1468,7 +1456,7 @@ function render(){
   else if(e.changed)flag='Изменено';
   const changeIcon=e.cancelled?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7a9 9 0 0 0-15-2L2 8m0-5v5h5M4 17a9 9 0 0 0 15 2l3-3m0 5v-5h-5"/></svg>';
   const flagContent=flag?(e.change_url&&/^https:\/\/vk\.com\/wall-?\d+_\d+$/.test(e.change_url)?`<a href="${e.change_url}" class="change-badge" target="_blank" rel="noopener">${changeIcon}<span class="change-label">${h(flag)}</span><span class="change-link-arrow" aria-hidden="true">↗</span></a>`:`<span class="change-badge">${changeIcon}<span class="change-label">${h(flag)}</span></span>`):'';
-  return `<section class="lesson-option"><button type="button" class="subject calendar-subject-link" data-calendar-subject="${h(subjectKey)}" aria-label="${h(e.subject)} — показать в календаре">${h(e.subject)}</button><div class="details"><span class="chip${calendarKind(e.kind)===0?' calendar-kind-lecture':calendarKind(e.kind)===1?' calendar-kind-practice':''}">${kindIcon(e.kind)}${h(e.kind||'Занятие')}</span>${e.room?`<span class="chip room">${uiIcons.room}Ауд. ${h(e.room)}</span>`:''}</div>${e.teacher?`<div class="teacher">${uiIcons.teacher}<span>${h(e.teacher)}</span></div>`:''}${flagContent}${finalBadge}</section>`;
+  return `<section class="lesson-option"><div class="subject">${h(e.subject)}</div><div class="details"><span class="chip${calendarKind(e.kind)===0?' calendar-kind-lecture':calendarKind(e.kind)===1?' calendar-kind-practice':''}">${kindIcon(e.kind)}${h(e.kind||'Занятие')}</span>${e.room?`<span class="chip room">${uiIcons.room}Ауд. ${h(e.room)}</span>`:''}</div>${e.teacher?`<div class="teacher">${uiIcons.teacher}<span>${h(e.teacher)}</span></div>`:''}${flagContent}${finalBadge}</section>`;
   }).join('');
   el.innerHTML=`<div><div class="time-start">${h(e.time)}</div><div class="time-end">${e.end?h(e.end):'время уточняется'}</div></div><div>${sections}</div>`;
   nextList.append(el);
@@ -1800,7 +1788,6 @@ function setMonthExpanded(value){
  expanded=value;viewMonth=selected.slice(0,7)+'-01';
  renderCalendar();if(fold)playMonthOpen(fold,height);else animateCalendar(0,height);
 }
-$('lessons').addEventListener('click',e=>{const button=e.target.closest('[data-calendar-subject]');if(button&&button.dataset.calendarSubject)chooseCalendarSubject(button.dataset.calendarSubject,true)});
 const monthButton=$('monthToggle');
 monthButton.onclick=()=>setMonthExpanded(!expanded);
 const calendarHandle=$('calendarHandle');
