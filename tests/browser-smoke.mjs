@@ -97,6 +97,8 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await page.locator('#days .day').first().getAttribute('data-date'),startWeek);
   await page.waitForFunction(()=>!document.querySelector('.week-swipe-preview'));
   await page.emulateMedia({reducedMotion:'reduce'});
+  // Ignore the synthetic click guard for the just-completed swipe (350ms).
+  await page.waitForTimeout(400);
   await page.locator('#days [data-date="'+day+'"]').click();
   await page.evaluate(()=>window.scrollTo(0,0));
   assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),day);
@@ -107,11 +109,11 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   const expectedWeekday=dt=>new Intl.DateTimeFormat('ru-RU',{weekday:'long',timeZone:'UTC'}).format(new Date(dt+'T12:00:00Z')).replace(/^./,c=>c.toUpperCase());
   assert.equal(await page.locator('#agendaWeekday').textContent(),expectedWeekday(day));
   const weekdayBox=await page.locator('#agendaWeekday').boundingBox(),dateBox=await page.locator('#dateTitle').boundingBox();
-  assert.ok(dateBox.y+dateBox.height<=weekdayBox.y+1);
+  assert.ok(weekdayBox.y+weekdayBox.height<=dateBox.y+1);
   const countBox=await page.locator('#count').boundingBox();
-  assert.ok(countBox&&countBox.x>=weekdayBox.x+weekdayBox.width);
-  assert.ok(Math.abs((weekdayBox.y+weekdayBox.height/2)-(countBox.y+countBox.height/2))<=2);
-  assert.equal(await page.locator('#count').evaluate(el=>getComputedStyle(el,'::before').content),'"·"');
+  assert.ok(countBox&&countBox.x>=dateBox.x+dateBox.width);
+  assert.ok(Math.abs((dateBox.y+dateBox.height/2)-(countBox.y+countBox.height/2))<=2);
+  assert.equal(await page.locator('#count').evaluate(el=>getComputedStyle(el,'::before').content),'none');
   const nextDay=page.locator('#monthScroll .day.active').locator('xpath=following-sibling::button[1]');
   if(await nextDay.count()){
    const nextDate=await nextDay.getAttribute('data-date');
