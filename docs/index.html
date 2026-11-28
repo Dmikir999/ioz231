@@ -854,22 +854,21 @@ footer .verification .source-tag.bad{color:var(--danger-ink)}
 :root{
  --action-ink:var(--red-dark);--action-fill:#FBE9EB;--action-hover:#F9E3E6;--action-pressed:#F6DCE0;
  --selection-fill:#E8EEF7;--selection-border:#D5DDEB;--link-ink:#365D86;
- --control-outline:#D1D1D6;--nav-outline:#C4C4CC;--focus-ink:var(--selected-date);--subject-underline:#8E8E93;
+ --control-outline:#D1D1D6;--focus-ink:var(--selected-date);
  --selection-hover:#DEE6F1;--selection-pressed:#D5DDEB;
 }
-/* Date selection is the strongest signal; navigation surfaces remain subordinate. */
-.calendar-section .month-toggle::before{background:var(--surface);border-color:var(--control-outline);box-shadow:none}
+/* Date selection is the strongest signal; navigation is text/icon only at rest. */
+.calendar-section .month-toggle{padding-inline:2px;justify-content:flex-start;gap:6px;color:var(--ink)}
+.calendar-section .month-toggle::before{background:transparent;border:0;box-shadow:none}
 .calendar-section .month-toggle[aria-expanded="true"]{color:var(--selected-date)}
 .calendar-section .month-toggle[aria-expanded="true"] svg:last-child{color:var(--selected-date)}
-.calendar-section .month-toggle[aria-expanded="true"]::before{background:var(--selection-fill);border-color:var(--selection-border)}
-.calendar-section .week-nav :is(.icon-button,.month-step){color:var(--ink)}
-.calendar-section .week-nav :is(.icon-button,.month-step)::before{background:transparent;border-color:var(--nav-outline);box-shadow:none}
-.calendar-section .week-nav .today-button{color:var(--action-ink);font-weight:600}
-.calendar-section .week-nav .today-button::before{background:var(--action-fill);border-color:transparent;box-shadow:none}
-/* Quiet when the selected date and displayed month are already current and no subject filter is active. */
-.calendar-section .week-nav .today-button[data-return-needed="false"]{color:var(--ink);font-weight:500}
-.calendar-section .week-nav .today-button[data-return-needed="false"]::before{background:var(--surface);border-color:var(--control-outline)}
-.calendar-subject-filter[data-active="true"] select{color:var(--selected-date);background:var(--selection-fill);border-color:var(--selection-border)}
+.calendar-section .week-nav :is(.icon-button,.month-step){color:var(--muted)}
+.calendar-section .week-nav :is(.icon-button,.month-step)::before{background:transparent;border:0;box-shadow:none}
+.calendar-section .week-nav .today-button{color:var(--action-ink);font-weight:var(--weight-semibold,600)}
+.calendar-section .week-nav .today-button::before{background:var(--action-fill);border:0;box-shadow:none}
+/* Today is an ordinary navigation label when there is nothing to return to. */
+.calendar-section .week-nav .today-button[data-return-needed="false"]{color:var(--muted);font-weight:var(--weight-medium,500)}
+.calendar-section .week-nav .today-button[data-return-needed="false"]::before{background:transparent}
 /* Utility actions are outlined; informational links remain recognizably links. */
 footer .refresh{color:var(--ink);background:var(--surface);border-color:var(--control-outline)}
 footer .refresh[aria-busy="true"]{color:var(--muted)}
@@ -976,48 +975,42 @@ footer .footer-links .source-arrow{margin-top:calc((var(--type-support)*1.5 - 12
  .section-top{flex-wrap:wrap;gap:4px 12px}
 }
 
-/* Header subject filter: a standalone circular control with a separate active summary. */
+/* Header subject filter: neutral navigation icon, blue selection state. */
 header{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr) 44px;align-items:center;justify-content:stretch;column-gap:clamp(6px,2.5vw,18px);row-gap:0}
 header .appname{grid-column:1;grid-row:1}
 header .group{grid-column:2;grid-row:1;justify-self:start}
 header .calendar-subject-filter{display:contents;color:var(--ink)}
-header .calendar-subject-picker{grid-column:3;grid-row:1;position:relative;display:grid;place-items:center;width:44px;height:44px;min-width:44px;margin:0;padding:0;border-radius:50%;background:#EAEAEA;color:var(--ink);cursor:pointer;transition:background-color .16s ease}
+header .calendar-subject-picker{grid-column:3;grid-row:1;position:relative;display:grid;place-items:center;width:var(--control-hit);height:var(--control-hit);min-width:var(--control-hit);margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);box-shadow:none;cursor:pointer;transition:background-color var(--motion-release) ease,color var(--motion-release) ease;-webkit-tap-highlight-color:transparent}
 header .calendar-subject-picker .filter-icon{position:static;transform:none;width:22px;height:22px;pointer-events:none}
-header .calendar-subject-filter select{position:absolute;inset:0;width:100%;height:100%;min-height:44px;max-width:100%;margin:0;padding:0;opacity:0;cursor:pointer;font-size:16px}
-header .calendar-subject-picker:focus-within{outline:none;box-shadow:none}
-@media(hover:hover) and (pointer:fine){header .calendar-subject-picker:has(select:focus-visible){outline:2px solid var(--focus-ink);outline-offset:2px}}
-header .calendar-subject-filter[data-active="true"] .calendar-subject-picker{background:var(--action-fill);color:var(--action-ink)}
-header .calendar-subject-summary{grid-column:1/-1;grid-row:2;display:none;align-items:center;justify-content:flex-end;gap:4px;min-width:0;color:var(--action-ink)}
-header .calendar-subject-filter[data-active="true"] .calendar-subject-summary{display:none}
-header .calendar-subject-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:550;line-height:1.3}
-header .calendar-subject-reset{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;box-shadow:none}
-header .calendar-subject-reset[hidden]{display:none!important}
-header .calendar-subject-reset svg{width:18px;height:18px;pointer-events:none}
-header .calendar-subject-picker:active{background:#DCDCE1}
-header .calendar-subject-filter[data-active="true"] .calendar-subject-picker:active{background:var(--action-pressed)}
-@media(hover:hover){header .calendar-subject-picker:hover{background:#E2E2E5}header .calendar-subject-filter[data-active="true"] .calendar-subject-picker:hover{background:var(--action-hover)}}
+header .calendar-subject-picker:focus-visible{outline:2px solid var(--focus-ink);outline-offset:2px}
+header .calendar-subject-picker[aria-expanded="true"],
+header .calendar-subject-filter[data-active="true"] .calendar-subject-picker{background:var(--selection-fill);color:var(--selected-date)}
+header .calendar-subject-picker:active{background:var(--control-pressed)}
+header .calendar-subject-picker[aria-expanded="true"]:active,
+header .calendar-subject-filter[data-active="true"] .calendar-subject-picker:active{background:var(--selection-pressed)}
+@media(hover:hover) and (pointer:fine){
+ header .calendar-subject-picker:hover{background:var(--control-hover)}
+ header .calendar-subject-picker[aria-expanded="true"]:hover,
+ header .calendar-subject-filter[data-active="true"] .calendar-subject-picker:hover{background:var(--selection-hover)}
+}
 @media(prefers-reduced-motion:reduce){header .calendar-subject-picker{transition:none}}
 @media(max-width:340px){header{column-gap:6px}}
-/* Optional quick subject strip: no change to the closed header geometry. */
-header .calendar-subject-picker{border:0;box-shadow:none;-webkit-tap-highlight-color:transparent}
-header .calendar-subject-picker:focus-visible{outline:2px solid var(--focus-ink);outline-offset:2px}
-header .calendar-subject-picker[aria-expanded="true"]{background:var(--action-fill);color:var(--action-ink)}
+/* Quick subject strip, using the same typography and selection color. */
 header .calendar-subject-strip{grid-column:1/-1;grid-row:2;display:grid;grid-template-rows:0fr;min-width:0;opacity:0;visibility:hidden;transition:grid-template-rows .22s var(--motion-ease,ease),opacity .16s ease,visibility 0s linear .22s}
 header .calendar-subject-strip[data-open="true"]{grid-template-rows:1fr;opacity:1;visibility:visible;transition-delay:0s}
 header .subject-strip-inner{min-height:0;min-width:0;overflow:hidden}
-header .subject-strip-scroll{display:flex;align-items:center;gap:8px;min-width:0;overflow-x:auto;overflow-y:hidden;padding:10px 3px 4px;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:3px;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
+header .subject-strip-scroll{display:flex;align-items:center;gap:4px;min-width:0;overflow-x:auto;overflow-y:hidden;padding:10px 3px 4px;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:3px;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
 header .subject-strip-scroll::-webkit-scrollbar{display:none}
-header .subject-chip{flex:0 0 auto;min-height:44px;padding:0 14px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--ink);font-size:14px;font-weight:500;white-space:nowrap;transition:background-color .14s ease,color .14s ease,border-color .14s ease;-webkit-tap-highlight-color:transparent}
-header .subject-chip[aria-pressed="true"]{background:var(--selected-date);border-color:var(--selected-date);color:#fff}
-header .subject-chip:focus-visible{outline:2px solid var(--focus-ink);outline-offset:1px}
-@media(hover:hover){header .subject-chip:not([aria-pressed="true"]):hover{background:var(--control-hover)}}
+header .subject-chip{position:relative;flex:0 0 auto;min-height:var(--control-hit);padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:var(--type-end);font-weight:var(--weight-medium);line-height:1.3;white-space:nowrap;box-shadow:none;transition:color var(--motion-release) ease;-webkit-tap-highlight-color:transparent}
+header .subject-chip::after{content:"";position:absolute;inset-inline:8px;bottom:6px;height:2px;border-radius:1px;background:transparent;pointer-events:none}
+header .subject-chip[aria-pressed="true"]{background:transparent;color:var(--selected-date);font-weight:var(--weight-semibold)}
+header .subject-chip[aria-pressed="true"]::after{background:var(--selected-date)}
+header .subject-chip:focus-visible{outline:2px solid var(--focus-ink);outline-offset:-2px}
+header .subject-chip:active{background:var(--control-pressed)}
+@media(hover:hover) and (pointer:fine){header .subject-chip:not([aria-pressed="true"]):hover{color:var(--ink);background:var(--control-hover)}}
 @media(prefers-reduced-motion:reduce){header .calendar-subject-strip,header .subject-chip{transition:none}}
 
-/* UX refinements: distinct filter states, fixed reset and scroll affordances. */
-header .calendar-subject-filter[data-active="false"] .calendar-subject-picker[aria-expanded="true"]{background:var(--selection-fill);color:var(--selected-date)}
-header .calendar-subject-filter[data-active="true"] .calendar-subject-picker{background:var(--action-fill);color:var(--action-ink)}
-@media(hover:hover){header .calendar-subject-filter[data-active="false"] .calendar-subject-picker[aria-expanded="true"]:hover{background:var(--selection-hover)}}
-header .calendar-subject-filter[data-active="false"] .calendar-subject-picker[aria-expanded="true"]:active{background:var(--selection-pressed)}
+/* Preserve the horizontal strip's existing scroll affordances. */
 header .subject-strip-inner{display:flex;align-items:center;gap:0;padding:0}
 header .subject-strip-track{position:relative;flex:1 1 0;min-width:0}
 header .subject-strip-scroll{padding-inline:3px;scroll-padding-inline:20px}
