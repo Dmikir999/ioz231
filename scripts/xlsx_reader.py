@@ -13,7 +13,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-GROUP = 'ИОЗ-231'
+from scripts.domain import GROUP
 NS = {'x':'http://schemas.openxmlformats.org/spreadsheetml/2006/main',
       'r':'http://schemas.openxmlformats.org/officeDocument/2006/relationships'}
 PKG_NS = {'p':'http://schemas.openxmlformats.org/package/2006/relationships'}

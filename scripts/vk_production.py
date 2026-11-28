@@ -2,7 +2,7 @@
 from __future__ import annotations
 import copy
 from datetime import datetime
-from scripts import engine as old
+from scripts import domain as old
 from scripts.vk_language import parse_post
 from scripts.vk_reconcile import reconcile
 

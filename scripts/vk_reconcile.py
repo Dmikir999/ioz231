@@ -3,9 +3,9 @@ from __future__ import annotations
 import copy
 import re
 from datetime import date
-from scripts import engine as old
+from scripts import domain as old
 from scripts.vk_language import parse_post, QUALIFIED_TAG, GROUP_LINE, group_id, normalize
-from scripts.vk_parser_v2 import forms, surname
+from scripts.teacher_identity import forms, surname
 
 SLOTS={i:old.PAIR_TIMES[k][0] for i,k in enumerate(('V','VI','VII','VIII'),5)}
 ENDS={start:end for start,end in old.PAIR_TIMES.values()}
