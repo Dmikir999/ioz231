@@ -371,12 +371,8 @@ header .group{font-size:14px;padding:7px 13px}
 .days.month-view .day strong{font-size:19px}
 .days.month-view .outside{opacity:.35}
 
-/* One calendar, two views. The grip is both a button and a drag target. */
+/* One calendar, two views. */
 .calendar-section .days,.calendar-section .days.month-view{margin-bottom:0}
-.calendar-handle{display:flex;align-items:center;justify-content:center;width:100%;height:32px;margin:2px 0 13px;padding:0;background:transparent;border:0;border-radius:12px;touch-action:none;-webkit-tap-highlight-color:transparent}
-.calendar-handle span{display:block;width:32px;height:4px;border-radius:999px;background:#c9c3c7;transition:background .15s ease,transform .15s ease}
-.calendar-handle:active span{background:#a59da3;transform:scaleX(1.13)}
-@media(min-width:851px){.calendar-handle{margin-bottom:22px}}
 @media(min-width:851px){main.app-shell{padding-top:28px}header{padding-bottom:18px}header .appname{font-size:24px}header .group{font-size:16px}.days.month-view .day strong{font-size:22px}}
 @media(prefers-reduced-motion:no-preference){.days.month-view{animation:calendar-in .19s ease-out}@keyframes calendar-in{from{opacity:.35;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}}
 @media(prefers-reduced-motion:reduce){.month-toggle svg:last-child{transition:none}}
@@ -384,8 +380,6 @@ header .group{font-size:14px;padding:7px 13px}
 
 /* Calendar usability audit: larger hit targets, persistent selection, accessible month controls. */
 .week-nav .icon-button{width:44px;min-width:44px;height:44px}
-.calendar-handle{height:44px;margin:0 0 5px}
-.calendar-handle span{width:36px}
 .day.today:not(.active) strong{box-shadow:inset 0 0 0 1.5px var(--red)}
 .day.today.outside:not(.active){opacity:.8}
 .month-tools{display:none;align-items:center;justify-content:space-between;gap:8px;margin:3px 0 0}
@@ -397,9 +391,8 @@ header .group{font-size:14px;padding:7px 13px}
 .month-hint svg{width:13px;height:13px}
 @media(hover:hover) and (pointer:fine){.month-tools{display:flex}}
 @media(hover:none),(pointer:coarse){.month-hint{display:flex}}
-@media(max-width:520px){.week-nav .icon-button{width:44px;min-width:44px}.calendar-handle{margin-bottom:5px}.month-toggle strong{font-size:clamp(15px,4vw,21px)}}
+@media(max-width:520px){.week-nav .icon-button{width:44px;min-width:44px}.month-toggle strong{font-size:clamp(15px,4vw,21px)}}
 @media(max-width:360px){.controls{flex-wrap:wrap}.month-toggle{gap:3px}.month-toggle strong{font-size:14px}.month-toggle svg{width:16px;height:16px}.month-toggle svg:last-child{width:12px;height:12px}.today-button{padding:0 3px;font-size:13px}}
-@media(min-width:851px){.calendar-handle{margin-bottom:10px}}
 .days.month-view{animation:none}
 
 /* Date navigation refinement: retain the existing calendar appearance. */
@@ -412,14 +405,13 @@ header .group{font-size:14px;padding:7px 13px}
 .month-toggle strong{min-width:0;white-space:nowrap}
 .month-toggle .range-label{font-size:clamp(13px,3.65vw,19px);letter-spacing:-.04em}
 .day,.day.active,.day.today:not(.active){min-height:44px}
-.day:focus-visible,.month-toggle:focus-visible,.month-step:focus-visible,.calendar-handle:focus-visible,.week-nav button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.day:focus-visible,.month-toggle:focus-visible,.month-step:focus-visible,.week-nav button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 /* Disable Safari double-tap zoom while preserving scrolling and pinch zoom. */
 html,body,button,a,summary{touch-action:manipulation}
 .days{touch-action:pan-y pinch-zoom}
-.calendar-handle{touch-action:none}
 .day strong{font-variant-numeric:tabular-nums}
 @media(max-width:360px){.controls{flex-wrap:nowrap}.month-toggle .range-label{font-size:12px}.month-toggle strong{font-size:13px}}
-@media(prefers-reduced-motion:reduce){.day,.day strong,.calendar-handle span,.month-toggle svg:last-child{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.day,.day strong,.month-toggle svg:last-child{transition:none!important}}
 /* Expanded calendar: a native vertical month list, separate from the weekly strip. */
 .calendar-section{padding-bottom:18px}
 .calendar-body{min-width:0}
@@ -813,8 +805,6 @@ main.app-shell:before{border-color:transparent}
 .calendar-section .week-nav button{color:var(--ink)}
 .month-toggle:active::before,.week-nav button:active::before,footer .refresh:active{background:var(--control-pressed)}
 @media(hover:hover) and (pointer:fine){.month-toggle:hover::before,.week-nav button:hover::before,footer .refresh:hover{background:var(--control-hover)}}
-.calendar-handle span{background:var(--inactive)}
-.calendar-handle:active span{background:var(--muted)}
 .month-panel{border-color:var(--line)}
 #monthScroll .month-week-row,.calendar-fold-layer .month-week-row{border-color:var(--line)}
 .calendar-section .day.active:not(.today) strong,.calendar-fold-layer .day.active:not(.today) strong,.calendar-open-layer .day.active:not(.today) strong{background:var(--selected-date)}

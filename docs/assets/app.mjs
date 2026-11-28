@@ -1,3 +1,6 @@
+import { createMotion, MOTION, reducedMotion, weekSettleDuration } from './motion.mjs';
+import { bindCalendarGestures } from './gestures.mjs';
+import { createRefresh } from './refresh.mjs';
 import { renderScheduleView } from './schedule-view.mjs';
 import { fmt, shortFmt, dnames, longNames, todayMoscow, date, iso, daysFrom, monday, weekNavigationTarget, monthFmt, capitalize, calendarLabel, plural, monthShift, subjectKey, calendarKind, calendarEntries, buildCalendarCounts, calendarCountLabel, emptyScheduleCopy } from './domain.mjs';
 import { validDate, validTime, validStamp, fullCheckTime, usableSchedule, readScheduleCache, writeScheduleCache, fetchSchedule } from './data.mjs';
@@ -183,8 +186,6 @@ function makeMonthPanel(month,dateSet){
 function monthOffset(panel){return panel.offsetTop}
 function monthViewportInset(){return parseFloat(getComputedStyle($('monthScroll')).scrollPaddingTop)||0}
 function findMonthPanel(month){return $('monthScroll').querySelector('[data-month="'+month+'"]')}
-const MOTION={press:100,selection:230,week:270,open:280,close:260,month:260,lessons:220,ease:'cubic-bezier(.22,.72,.25,1)'};
-const reducedMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let monthMotion=0,monthScrollFrame=0,monthSettleTimer=0,monthTouching=false;
 // One viewport mask; let native scrolling settle without a second snap.
 function queueMonthSettle(){
@@ -317,169 +318,9 @@ function load(){
  return loadFlight;
 }
 
+function getState(){return {selected,expanded,viewMonth};}
+const { clearSelectionMotion, animateSelection, clearWeekMotion, buildWeekPreview, trackWeekDrag, settleWeekPair, cancelCalendarAnimations, animateCalendar, captureMonthFold, playMonthFold, prepareCalendarAnimation, cancelLessonMotion, measureLessonHeight, animateLessons, captureWeekOpen, playMonthOpen, getWeekPreview }=createMotion({ $, getState, calendarDateSet, makeDateButton, findMonthPanel, monthViewportInset });
 function haptic(){try{if(typeof navigator.vibrate==='function')navigator.vibrate(8)}catch{}}
-let selectionMotion=null,weekMotion=null,weekPreview=null,weekPreviewMotion=null,lessonHeightMotion=null,calendarFold=null;
-function clearSelectionMotion(){
- const current=selectionMotion;selectionMotion=null;current?.cancel();
-}
-function animateSelection(){
- clearSelectionMotion();
- if(reducedMotion())return;
- const number=$(expanded?'monthScroll':'days').querySelector('.day.active strong');
- if(!number||typeof number.animate!=='function')return;
- const a=number.animate([{transform:'scale(.92)'},{transform:'scale(1)'}],{duration:MOTION.selection,easing:MOTION.ease});
- selectionMotion=a;a.onfinish=()=>{if(selectionMotion===a)selectionMotion=null};
-}
-function clearWeekMotion(){
- const days=$('days');if(weekMotion){const a=weekMotion;weekMotion=null;a.cancel()}
- if(weekPreviewMotion){weekPreviewMotion.cancel();weekPreviewMotion=null}
- if(weekPreview){weekPreview.remove();weekPreview=null}
- days.style.transform='';$('calendarBody').classList.remove('is-week-moving');
-}
-function weekTranslate(x){return 'translate3d('+x+'px,0,0)'}
-function buildWeekPreview(delta,copyCurrent=false){
- if(weekPreview)weekPreview.remove();
- const days=$('days'),row=document.createElement('div');
- row.className='days week-swipe-preview';row.dataset.direction=String(delta);
- row.setAttribute('aria-hidden','true');row.setAttribute('inert','');
- row.style.left=days.offsetLeft+'px';row.style.top=days.offsetTop+'px';row.style.width=days.clientWidth+'px';
- if(copyCurrent){
-  for(const button of days.querySelectorAll('.day')){const clone=button.cloneNode(true);clone.tabIndex=-1;row.append(clone)}
- }else{
-  const target=weekNavigationTarget(selected,delta),start=monday(target),dateSet=calendarDateSet();
-  for(let i=0;i<7;i++){
-   const dt=daysFrom(start,i),button=makeDateButton(dt,dateSet);
-   button.classList.toggle('active',dt===target);button.setAttribute('aria-pressed',String(dt===target));button.tabIndex=-1;row.append(button);
-  }
- }
- $('calendarBody').append(row);weekPreview=row;return row;
-}
-function trackWeekDrag(offset){
- const days=$('days'),width=days.clientWidth,delta=offset<0?1:-1;
- $('calendarBody').classList.add('is-week-moving');
- if(!weekPreview||weekPreview.dataset.direction!==String(delta))buildWeekPreview(delta);
- days.style.transform=weekTranslate(offset);
- weekPreview.style.transform=weekTranslate(offset+delta*width);
-}
-function settleWeekPair(from,to,previewFrom,previewTo,duration){
- const days=$('days'),preview=weekPreview;
- if(reducedMotion()||typeof days.animate!=='function'||!preview){clearWeekMotion();return}
- $('calendarBody').classList.add('is-week-moving');
- const options={duration,easing:'cubic-bezier(.22,.72,.25,1)',fill:'both'};
- const a=days.animate([{transform:weekTranslate(from)},{transform:weekTranslate(to)}],options);
- weekPreviewMotion=preview.animate([{transform:weekTranslate(previewFrom)},{transform:weekTranslate(previewTo)}],options);
- weekMotion=a;
- a.onfinish=()=>{if(weekMotion===a)clearWeekMotion()};
-}
-function cancelCalendarAnimations(){
- clearCalendarFold();clearWeekMotion();clearSelectionMotion();
- const body=$('calendarBody');
- for(const a of body.getAnimations?.()||[])if(a.id==='calendar-height')a.cancel();
-}
-function animateWeekFrom(offset,duration=MOTION.week){
- const days=$('days');clearWeekMotion();
- if(reducedMotion()||typeof days.animate!=='function'||Math.abs(offset)<1)return;
- $('calendarBody').classList.add('is-week-moving');
- const a=days.animate([{transform:'translateX('+offset+'px)'},{transform:'translateX(0)'}],{duration,easing:MOTION.ease});weekMotion=a;
- a.onfinish=()=>{if(weekMotion===a){weekMotion=null;$('calendarBody').classList.remove('is-week-moving')}};
-}
-function animateCalendar(direction,oldHeight,travel=32){
- const body=$('calendarBody');
- if(typeof body.animate!=='function'||reducedMotion())return;
- const end=body.getBoundingClientRect().height;
- if(Number.isFinite(oldHeight)&&Math.abs(end-oldHeight)>1){
-  const a=body.animate([{height:oldHeight+'px',overflow:'hidden'},{height:end+'px',overflow:'hidden'}],{duration:end>oldHeight?MOTION.open:MOTION.close,easing:MOTION.ease});a.id='calendar-height';
- }
- if(direction)animateWeekFrom(direction*travel);
-}
-function clearCalendarFold(){
- if(!calendarFold)return;
- const fold=calendarFold;calendarFold=null;
- clearTimeout(fold.timer);
- for(const animation of fold.animations)animation.cancel();
- fold.layer.remove();fold.restore?.();$('calendarBody').classList.remove('is-folding');
-}
-function captureMonthFold(dt){
- const body=$('calendarBody'),viewport=$('monthViewport'),scroller=$('monthScroll');
- if(reducedMotion()||typeof body.animate!=='function'||viewport.hidden)return null;
- const bounds=scroller.getBoundingClientRect(),chosen=scroller.querySelector('[data-date="'+dt+'"]'),row=chosen?.closest('.month-week-row');
- const positions=new Map();
- if(row){
-  const rowRect=row.getBoundingClientRect();
-  if(rowRect.bottom>bounds.top&&rowRect.top<bounds.bottom){
-   for(const button of row.querySelectorAll('[data-date]')){
-    const rect=button.querySelector('strong').getBoundingClientRect(),dot=button.querySelector('i').getBoundingClientRect();
-    positions.set(button.dataset.date,{rect,dot});
-   }
-  }
- }
- const clone=viewport.cloneNode(false),copyScroller=scroller.cloneNode(false);
- for(const panel of scroller.children){const rect=panel.getBoundingClientRect();if(rect.bottom<=bounds.top||rect.top>=bounds.bottom)continue;const copy=panel.cloneNode(true);Object.assign(copy.style,{position:'absolute',top:(rect.top-bounds.top)+'px',left:(rect.left-bounds.left)+'px',width:rect.width+'px',margin:0});copyScroller.append(copy)}
- clone.append(copyScroller);
- clone.removeAttribute('id');clone.setAttribute('aria-hidden','true');clone.setAttribute('inert','');
- copyScroller.removeAttribute('id');
- for(const el of clone.querySelectorAll('[id]'))el.removeAttribute('id');
- for(const el of clone.querySelectorAll('button,[tabindex]'))el.setAttribute('tabindex','-1');
- if(positions.size){
-  const copyRow=copyScroller.querySelector('[data-date="'+dt+'"]')?.closest('.month-week-row');
-  if(copyRow)copyRow.style.visibility='hidden';
- }
- copyScroller.style.height=bounds.height+'px';copyScroller.style.maxHeight='none';copyScroller.style.boxSizing='border-box';
- const layer=document.createElement('div');layer.className='calendar-fold-layer';layer.style.height=viewport.getBoundingClientRect().height+'px';layer.setAttribute('aria-hidden','true');layer.setAttribute('inert','');layer.append(clone);
- return {layer,copyScroller,scrollTop:0,positions,animations:[],timer:0};
-}
-function playMonthFold(fold,oldHeight,lessonsChanged,oldLessonHeight){
- const body=$('calendarBody'),week=$('days'),duration=MOTION.close,easing=MOTION.ease;
- clearCalendarFold();
- const endHeight=body.getBoundingClientRect().height;
- body.append(fold.layer);fold.copyScroller.scrollTop=fold.scrollTop;body.classList.add('is-folding');
- calendarFold=fold;
- const run=(el,frames,options)=>{const a=el.animate(frames,options);fold.animations.push(a);return a};
- const travel={duration,easing,fill:'both'};
- // The old calendar stays visible while its non-selected rows fade away.
- run(fold.layer,[{opacity:1},{opacity:0}],{duration:180,easing:'ease-out',fill:'both'});
- for(const button of week.querySelectorAll('[data-date]')){
-  const number=button.querySelector('strong'),dot=button.querySelector('i'),label=button.querySelector('span'),from=fold.positions.get(button.dataset.date);
-  if(label)run(label,[{opacity:0},{opacity:1}],{duration:150,delay:65,easing:'ease-out',fill:'both'});
-  if(from){
-   const to=number.getBoundingClientRect(),toDot=dot.getBoundingClientRect();
-   const dx=from.rect.left+from.rect.width/2-to.left-to.width/2,dy=from.rect.top+from.rect.height/2-to.top-to.height/2;
-   run(number,[{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'translate(0,0)'}],travel);
-   run(dot,[{transform:'translate('+(from.dot.left-toDot.left)+'px,'+(from.dot.top-toDot.top)+'px)'},{transform:'translate(0,0)'}],travel);
-  }else{
-   run(number,[{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:160,delay:65,easing,fill:'both'});
-   run(dot,[{opacity:0},{opacity:1}],{duration:160,delay:65,easing,fill:'both'});
-  }
- }
- const heightAnimation=run(body,[{height:oldHeight+'px',overflow:'hidden'},{height:endHeight+'px',overflow:'hidden'}],travel);
- heightAnimation.id='calendar-height';
- if(lessonsChanged&&typeof $('lessons').animate==='function'){
-  cancelLessonMotion();
-  animateLessons(oldLessonHeight);
- }
- heightAnimation.onfinish=()=>{if(calendarFold===fold)clearCalendarFold()};
- fold.timer=setTimeout(()=>{if(calendarFold===fold)clearCalendarFold()},duration+80);
-}
-function prepareCalendarAnimation(){const height=$('calendarBody').getBoundingClientRect().height;cancelCalendarAnimations();return height}
-function cancelLessonMotion(){
- const current=lessonHeightMotion;lessonHeightMotion=null;current?.cancel();
- $('lessonViewport').classList.remove('is-resizing');
- for(const a of $('lessons').getAnimations?.()||[])if(a.id==='lesson-change')a.cancel();
-}
-function measureLessonHeight(){return $('lessonViewport').getBoundingClientRect().height}
-function animateLessons(oldHeight){
- const list=$('lessons'),viewport=$('lessonViewport');
- cancelLessonMotion();
- if(reducedMotion()||typeof list.animate!=='function')return;
- const endHeight=viewport.getBoundingClientRect().height;
- const a=list.animate([{opacity:.88,transform:'translate3d(0,4px,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],{duration:MOTION.lessons,easing:MOTION.ease});a.id='lesson-change';
- if(!Number.isFinite(oldHeight)||oldHeight<=0||Math.abs(endHeight-oldHeight)<3)return;
- viewport.classList.add('is-resizing');
- const height=viewport.animate([{height:oldHeight+'px'},{height:endHeight+'px'}],{duration:260,easing:MOTION.ease});
- lessonHeightMotion=height;
- const finish=()=>{if(lessonHeightMotion===height){lessonHeightMotion=null;viewport.classList.remove('is-resizing')}};
- height.onfinish=finish;height.oncancel=finish;
-}
 function selectDate(dt,restoreFocus=false){
  if(dt===selected)return;
  const oldLessonHeight=measureLessonHeight();
@@ -503,10 +344,6 @@ function returnToday(){
  if(rect.top<bounds.top+top||rect.bottom>bounds.bottom-bottom){
   animateMonthScroll(scroller.scrollTop+rect.top-bounds.top-top,MOTION.month);
  }
-}
-function weekSettleDuration(distance,width,velocity=0){
- if(!width)return MOTION.week;
- return Math.round(Math.max(150,Math.min(290,175+110*Math.min(1,Math.abs(distance)/width)-40*Math.min(2,Math.abs(velocity)))));
 }
 function navigateWeek(delta,drag=0,velocity=0){
  if(expanded)return;
@@ -533,45 +370,6 @@ $('next').onclick=()=>navigateWeek(1);
 $('today').onclick=returnToday;
 $('monthPrev').onclick=()=>navigateMonth(-1);
 $('monthNext').onclick=()=>navigateMonth(1);
-function captureWeekOpen(){
- const week=$('days'),body=$('calendarBody');
- if(reducedMotion()||typeof week.animate!=='function')return null;
- const bounds=body.getBoundingClientRect(),r=week.getBoundingClientRect(),clone=week.cloneNode(true);
- clone.removeAttribute('id');clone.setAttribute('aria-hidden','true');clone.setAttribute('inert','');
- clone.querySelectorAll('button').forEach(el=>el.tabIndex=-1);
- const layer=document.createElement('div');layer.className='calendar-open-layer';layer.setAttribute('aria-hidden','true');layer.setAttribute('inert','');
- Object.assign(clone.style,{position:'absolute',left:(r.left-bounds.left)+'px',top:(r.top-bounds.top)+'px',width:r.width+'px',margin:0});
- layer.append(clone);return {layer,clone,animations:[],timer:0};
-}
-function playMonthOpen(fold,oldHeight){
- const body=$('calendarBody'),viewport=$('monthViewport'),scroller=$('monthScroll');
- const chosen=findMonthPanel(viewMonth)?.querySelector('[data-date="'+selected+'"]'),row=chosen?.closest('.month-week-row');
- if(!row){animateCalendar(0,oldHeight);return}
- const bounds=scroller.getBoundingClientRect(),rr=row.getBoundingClientRect();
- const topInset=monthViewportInset(),bottomInset=parseFloat(getComputedStyle(scroller).scrollPaddingBottom)||0;
- if(rr.bottom>bounds.bottom-bottomInset||rr.top<bounds.top+topInset)scroller.scrollTop+=rr.top-bounds.top-topInset;
- const endHeight=body.getBoundingClientRect().height,duration=MOTION.open,options={duration,easing:MOTION.ease,fill:'both'};
- body.append(fold.layer);calendarFold=fold;
- fold.restore=()=>{row.style.visibility='';viewport.style.pointerEvents=''};
- viewport.style.pointerEvents='none';
- const run=(el,frames,opts)=>{const a=el.animate(frames,opts);fold.animations.push(a);return a};
- const targets=Array.from(row.querySelectorAll('[data-date]'));
- for(const button of fold.clone.querySelectorAll('[data-date]')){
-  const target=targets.find(el=>el.dataset.date===button.dataset.date),label=button.querySelector('span');
-  if(label)run(label,[{opacity:1},{opacity:0}],{duration:120,easing:'ease-out',fill:'both'});
-  if(!target){run(button,[{opacity:1},{opacity:0}],{duration:160,easing:'ease-out',fill:'both'});continue}
-  for(const selector of ['strong','i']){
-   const el=button.querySelector(selector),dest=target.querySelector(selector),a=el.getBoundingClientRect(),z=dest.getBoundingClientRect();
-   const dx=z.left+z.width/2-a.left-a.width/2,dy=z.top+z.height/2-a.top-a.height/2,scale=a.width?z.width/a.width:1;
-   run(el,[{transform:'translate3d(0,0,0) scale(1)'},{transform:'translate3d('+dx+'px,'+dy+'px,0) scale('+scale+')'}],options);
-  }
- }
- row.style.visibility='hidden';
- run(viewport,[{opacity:.05},{opacity:1}],{duration:220,easing:'ease-out',fill:'both'});
- const height=run(body,[{height:oldHeight+'px',overflow:'hidden'},{height:endHeight+'px',overflow:'hidden'}],options);height.id='calendar-height';
- height.onfinish=()=>{if(calendarFold===fold)clearCalendarFold()};
- fold.timer=setTimeout(()=>{if(calendarFold===fold)clearCalendarFold()},duration+80);
-}
 function setMonthExpanded(value){
  if(expanded===value)return;
  if(!value){
@@ -584,84 +382,7 @@ function setMonthExpanded(value){
  expanded=value;viewMonth=selected.slice(0,7)+'-01';
  renderCalendar();if(fold)playMonthOpen(fold,height);else animateCalendar(0,height);
 }
-const monthButton=$('monthToggle');
-let foldGesture=null,foldSuppressUntil=0;
- monthButton.onclick=e=>{if(e.detail!==0&&Date.now()<foldSuppressUntil){e.preventDefault();return}setMonthExpanded(!expanded)};
- monthButton.addEventListener('pointerdown',e=>{
-  if(!e.isPrimary||e.button!==0)return;
-  foldSuppressUntil=0;foldGesture={id:e.pointerId,x:e.clientX,y:e.clientY};
-  monthButton.setPointerCapture?.(e.pointerId);
- });
- monthButton.addEventListener('pointerup',e=>{
-  const g=foldGesture;foldGesture=null;if(!g||g.id!==e.pointerId)return;
-  const dx=e.clientX-g.x,dy=e.clientY-g.y;
-  if(Math.abs(dy)>=24&&Math.abs(dy)>Math.abs(dx)*1.25){foldSuppressUntil=Date.now()+400;setMonthExpanded(dy>0)}
-  else if(Math.hypot(dx,dy)>12)foldSuppressUntil=Date.now()+400;
- });
- for(const ev of ['pointercancel','lostpointercapture'])monthButton.addEventListener(ev,()=>{foldGesture=null});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&expanded&&!document.querySelector('.m5-dialog[open]')){setMonthExpanded(false);monthButton.focus()}});
-function calendarKeydown(e){
- if(expanded&&(e.key==='PageUp'||e.key==='PageDown')){
-  e.preventDefault();navigateMonth(e.key==='PageUp'?-1:1);
-  findMonthPanel(viewMonth)?.querySelector('.day:not(.outside)')?.focus({preventScroll:true});return;
- }
- const current=e.target.closest('[data-date]');
- if(!current)return;
- const offsets={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7};
- if(!Object.hasOwn(offsets,e.key))return;
- const target=daysFrom(current.dataset.date,offsets[e.key]);
- const region=expanded?$('monthScroll'):$('days');
- const matches=[...region.querySelectorAll('[data-date="'+target+'"]')];
- const next=matches.find(el=>!el.classList.contains('outside'))||matches[0];
- if(next){e.preventDefault();next.focus({preventScroll:!expanded})}
-}
-$('days').addEventListener('keydown',calendarKeydown);
-$('monthScroll').addEventListener('keydown',calendarKeydown);
-let swipe=null,suppressTapUntil=0,weekDragFrame=0;
-function stopWeekDragFrame(){if(weekDragFrame)cancelAnimationFrame(weekDragFrame);weekDragFrame=0}
-function dragWeek(dx){
- const width=$('days').clientWidth;
- return Math.sign(dx)*Math.min(Math.abs(dx),width);
-}
-function endWeekDrag(commit=false,dx=0){
- const current=swipe;swipe=null;stopWeekDragFrame();
- if(!current||current.axis!=='horizontal')return;
- const offset=current.offset||0;
- suppressTapUntil=Date.now()+350;
- if(commit)navigateWeek(dx<0?1:-1,offset,current.velocity||0);
- else if(offset&&weekPreview){
-  const shift=Number(weekPreview.dataset.direction)*$('days').clientWidth;
-  settleWeekPair(offset,0,offset+shift,shift,Math.min(200,weekSettleDuration(offset,$('days').clientWidth,current.velocity||0)));
- }else clearWeekMotion();
-}
-$('days').addEventListener('touchstart',e=>{
- if(swipe)endWeekDrag();suppressTapUntil=0;
- swipe=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,axis:null,offset:0,start:performance.now(),lastX:e.touches[0].clientX,lastTime:performance.now(),velocity:0}:null;
-},{passive:true});
-$('days').addEventListener('touchmove',e=>{
- if(!swipe)return;
- if(e.touches.length!==1){endWeekDrag();swipe=null;return}
- const dx=e.touches[0].clientX-swipe.x,dy=e.touches[0].clientY-swipe.y,now=performance.now();
-  const elapsed=now-swipe.lastTime;if(elapsed>0){swipe.velocity=.55*swipe.velocity+.45*(e.touches[0].clientX-swipe.lastX)/elapsed;swipe.lastX=e.touches[0].clientX;swipe.lastTime=now;}
- if(!swipe.axis){
-  if(Math.abs(dy)>12&&Math.abs(dy)>=Math.abs(dx))swipe.axis='vertical';
-  else if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.5){swipe.axis='horizontal';clearWeekMotion();clearSelectionMotion()}
- }
- if(swipe.axis==='horizontal'&&!reducedMotion()){
-  swipe.offset=dragWeek(dx);
-  if(!weekDragFrame)weekDragFrame=requestAnimationFrame(()=>{weekDragFrame=0;if(swipe?.axis==='horizontal')trackWeekDrag(swipe.offset)});
- }
-},{passive:true});
-$('days').addEventListener('touchend',e=>{
- if(!swipe||e.changedTouches.length!==1){endWeekDrag();swipe=null;return}
- const t=e.changedTouches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y,elapsed=Math.max(1,performance.now()-swipe.start);
- if(performance.now()-swipe.lastTime>100)swipe.velocity=0;
-  const commit=swipe.axis==='horizontal'&&Math.abs(dx)>Math.abs(dy)*1.5&&(Math.abs(dx)>45||(Math.abs(dx)>25&&Math.sign(dx)*swipe.velocity>.45));
- endWeekDrag(commit,dx);swipe=null;
-},{passive:true});
-$('days').addEventListener('touchcancel',()=>{endWeekDrag();swipe=null},{passive:true});
-$('days').addEventListener('click',e=>{if(e.detail!==0&&Date.now()<suppressTapUntil){e.preventDefault();e.stopPropagation()}},true);
-$('refresh').onclick=()=>startRefresh(window.scrollY<=1,true);
+bindCalendarGestures({ $, getState, setMonthExpanded, navigateMonth, findMonthPanel, navigateWeek, clearWeekMotion, clearSelectionMotion, trackWeekDrag, settleWeekPair, getWeekPreview });
 let lastCalendarToday=todayMoscow();
 function updateCalendarToday(){
  const current=todayMoscow();if(current===lastCalendarToday)return;
@@ -669,112 +390,13 @@ function updateCalendarToday(){
  if(wasToday){selected=current;viewMonth=current.slice(0,7)+'-01';saveSelectedDate();render()}
  else renderCalendar();
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateCalendarToday();if(Date.now()-lastFetchAttempt>=60000&&!refreshBusy)load()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateCalendarToday();if(Date.now()-lastFetchAttempt>=60000&&!refresh.isBusy())load()}});
 window.addEventListener('pageshow',updateCalendarToday);
 setInterval(()=>{if(!document.hidden)updateCalendarToday()},60000);
 
-/* Pull to refresh updates data in place; reload only when the published interface changes. */
-const refreshIndicator=$('pullRefresh'),refreshArc=refreshIndicator.querySelector('.ring-progress');
-const REFRESH_THRESHOLD=80,REFRESH_HOLD=46,REFRESH_CIRC=2*Math.PI*12;
-let refreshBusy=false,pullGesture=null,pullSuppressUntil=0,refreshCollapseTimer=0;
-const waitRefresh=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-function setRefreshSpace(px,settle=false){
- document.documentElement.classList.toggle('refresh-settling',settle&&!reducedMotion());
- document.documentElement.style.setProperty('--refresh-space',Math.max(0,px)+'px');
-}
-function setRefreshProgress(value){
- const p=Math.min(1,Math.max(0,value));
- refreshArc.style.strokeDashoffset=String(REFRESH_CIRC*(1-p));
- refreshIndicator.style.setProperty('--ring-opacity',String(Math.min(1,p*2)));
- refreshIndicator.style.setProperty('--ring-scale',String(.85+p*.15));
-}
-function resetPull(settle=true){
- clearTimeout(refreshCollapseTimer);
- refreshIndicator.classList.remove('is-tracking','is-loading');
- refreshIndicator.classList.add('is-finishing');
- setRefreshSpace(0,settle);setRefreshProgress(0);
- refreshCollapseTimer=setTimeout(()=>{refreshIndicator.classList.remove('is-finishing');document.documentElement.classList.remove('refresh-settling')},settle&&!reducedMotion()?220:0);
-}
 const initialBuild=document.querySelector('meta[name="app-build"]')?.content;
-async function hasNewInterface(){
- if(navigator.onLine===false)return false;
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),2200);
- try{
-  const response=await fetch('./index.html?interface='+Date.now(),{cache:'no-store',signal:controller.signal});
-  if(!response.ok)return false;
-  const next=new DOMParser().parseFromString(await response.text(),'text/html');
-  const build=next.querySelector('meta[name="app-build"]')?.content;
-  return Boolean(build&&build!=='dev'&&build!==initialBuild);
- }catch{return false}finally{clearTimeout(timeout)}
-}
-async function startRefresh(showRing=true,checkInterface=false){
- if(refreshBusy)return;
- refreshBusy=true;pullGesture=null;clearTimeout(refreshCollapseTimer);
- const began=performance.now();
- if(showRing){
-  refreshIndicator.classList.remove('is-tracking','is-finishing');
-  refreshIndicator.classList.add('is-loading');
-  setRefreshProgress(1);setRefreshSpace(REFRESH_HOLD,true);
- }else resetPull(false);
- try{
-  const versionCheck=checkInterface?hasNewInterface():Promise.resolve(false);
-  const ok=await load();
-  const newInterface=await versionCheck;
-  if(newInterface){
-   saveSelectedDate();$('refreshStatus').textContent='Доступна новая версия приложения';
-   const url=new URL(window.location.href);url.searchParams.set('v',String(Date.now()));
-   window.location.replace(url.href);return;
-  }
-  if(showRing){
-   if(!reducedMotion())await waitRefresh(Math.max(0,300-(performance.now()-began)));
-   refreshIndicator.classList.remove('is-loading');
-   refreshIndicator.classList.add('is-finishing');
-   // No success mark, no artificial completion or visible status label.
-   if(ok)setRefreshProgress(1);
-   if(!reducedMotion())await waitRefresh(90);
-  }
- }finally{
-  resetPull(true);refreshBusy=false;
- }
-}
-function canPull(target){
- if(document.querySelector('.m5-dialog[open]')||target.closest('.m5-dialog'))return false;
- return window.scrollY<=1&&!target.closest('input,textarea,select,[contenteditable],#monthScroll,#calendarSubjectStrip,#calendarSubjectToggle,#monthToggle');
-}
-document.addEventListener('touchstart',event=>{
- if(refreshBusy)return;
- if(event.touches.length!==1){if(pullGesture?.active)resetPull();pullGesture=null;return}
- pullSuppressUntil=0;pullGesture=null;
- if(!canPull(event.target))return;
- const t=event.touches[0];pullGesture={x:t.clientX,y:t.clientY,active:false,distance:0};
-},{passive:true});
-document.addEventListener('touchmove',event=>{
- if(!pullGesture||refreshBusy)return;
- if(event.touches.length!==1){pullGesture=null;resetPull();return}
- const t=event.touches[0],dx=t.clientX-pullGesture.x,dy=t.clientY-pullGesture.y;
- if(!pullGesture.active){
-  if(window.scrollY>1||dy<0||(Math.abs(dx)>12&&Math.abs(dx)>=dy)){pullGesture=null;return}
-  if(dy<10||dy<Math.abs(dx)*1.25)return;
-  if(!event.cancelable){pullGesture=null;return}
-  pullGesture.active=true;clearTimeout(refreshCollapseTimer);
-  refreshIndicator.classList.remove('is-finishing');refreshIndicator.classList.add('is-tracking');
- }
- if(event.cancelable)event.preventDefault();
- const distance=Math.max(0,dy),p=Math.min(1,distance/REFRESH_THRESHOLD);
- pullGesture.distance=distance;setRefreshProgress(p);
- const offset=distance<=REFRESH_THRESHOLD?distance*.60:48+Math.min(12,(distance-REFRESH_THRESHOLD)*.12);
- setRefreshSpace(reducedMotion()?(distance>12?REFRESH_HOLD:0):offset,false);
-},{passive:false});
-document.addEventListener('touchend',event=>{
- if(event.touches.length||!pullGesture)return;
- const g=pullGesture;pullGesture=null;if(!g.active)return;
- pullSuppressUntil=Date.now()+350;
- if(g.distance>=REFRESH_THRESHOLD)startRefresh(true,true);else resetPull();
-},{passive:true});
-document.addEventListener('touchcancel',()=>{if(pullGesture?.active)resetPull();pullGesture=null},{passive:true});
-document.addEventListener('click',event=>{
- if(event.detail!==0&&Date.now()<pullSuppressUntil){event.preventDefault();event.stopPropagation()}
-},true);
+const refresh=createRefresh({ $, load, saveSelectedDate, initialBuild });
+$('refresh').onclick=()=>refresh.startRefresh(window.scrollY<=1,true);
 const cachedSchedule=readScheduleCache();
 if(cachedSchedule){schedule=cachedSchedule;render()}
 load();
