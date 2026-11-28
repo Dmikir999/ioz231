@@ -80,7 +80,7 @@ async function startRefresh(showRing=true,checkInterface=false){
 }
 function canPull(target){
  if(document.querySelector('.m5-dialog[open]')||target.closest('.m5-dialog'))return false;
- return window.scrollY<=1&&!target.closest('input,textarea,select,[contenteditable],#monthScroll,#calendarSubjectStrip,#calendarSubjectToggle,#monthToggle');
+ return window.scrollY<=1&&!target.closest('input,textarea,select,[contenteditable],#days,#monthScroll,#calendarSubjectStrip,#calendarSubjectToggle,#monthToggle');
 }
 // Only attach a non-passive move listener for an eligible gesture at the top.
 function releasePull(restore=true){
@@ -94,7 +94,7 @@ function onPullMove(event){
  if(event.touches.length!==1){releasePull();return}
  const t=event.touches[0],dx=t.clientX-pullGesture.x,dy=t.clientY-pullGesture.y;
  // Upward motion or actual page scrolling must never be captured.
- if(window.scrollY>1||dy<0){releasePull();return}
+ if(window.scrollY>1||dy<0||(Math.abs(dx)>12&&Math.abs(dx)>=Math.abs(dy))){releasePull();return}
  if(!pullGesture.active){
   if(Math.abs(dx)>12&&Math.abs(dx)>=dy){releasePull();return}
   if(dy<10||dy<Math.abs(dx)*1.25)return;
@@ -111,8 +111,8 @@ function onPullMove(event){
 }
 document.addEventListener('touchstart',event=>{
  releasePull();
- if(refreshBusy||event.touches.length!==1)return;
  pullSuppressUntil=0;
+ if(refreshBusy||event.touches.length!==1)return;
  if(!canPull(event.target))return;
  const t=event.touches[0];pullGesture={x:t.clientX,y:t.clientY,active:false,distance:0};
  document.addEventListener('touchmove',onPullMove,{passive:false});

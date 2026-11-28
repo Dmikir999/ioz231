@@ -60,11 +60,46 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
    return {upward,downward,reversal,nextUpward};
   });
   assert.deepEqual(direction,{upward:false,downward:true,reversal:false,nextUpward:false});
-  await page.mouse.move(180,300);
-  await page.mouse.wheel(0,350);
+  if(name==='chromium'){
+   await page.mouse.move(180,300);
+   await page.mouse.wheel(0,350);
+  }else await page.evaluate(()=>window.scrollTo(0,350));
   await page.waitForFunction(()=>window.scrollY>30);
   await page.evaluate(()=>window.scrollTo(0,0));
   await page.setViewportSize(viewport);
+
+  // Trigger the actual red-ring pull handler, then swipe the week while refreshing
+  // and after refresh completes. Calendar swipes must never be cancelled by pull.
+  const touchGesture=async(selector,x,y,dx,dy)=>page.evaluate(({selector,x,y,dx,dy})=>{
+   const el=document.querySelector(selector);
+   const send=(type,px,py,ended=false)=>{
+    const event=new Event(type,{bubbles:true,cancelable:true});
+    const point={clientX:px,clientY:py};
+    Object.defineProperty(event,'touches',{value:ended?[]:[point]});
+    Object.defineProperty(event,'changedTouches',{value:[point]});
+    el.dispatchEvent(event);return event.defaultPrevented;
+   };
+   send('touchstart',x,y);
+   const cancelled=send('touchmove',x+dx,y+dy);
+   send('touchend',x+dx,y+dy,true);
+   return cancelled;
+  },{selector,x,y,dx,dy});
+  await page.waitForFunction(()=>!document.getElementById('refresh').disabled);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const startWeek=await page.locator('#days .day').first().getAttribute('data-date');
+  assert.equal(await touchGesture('header',120,100,0,110),true);
+  assert.ok(await page.locator('#pullRefresh').evaluate(el=>el.classList.contains('is-loading')));
+  assert.equal(await touchGesture('#days',250,200,-120,2),false);
+  const followingWeek=await page.locator('#days .day').first().getAttribute('data-date');
+  assert.notEqual(followingWeek,startWeek);
+  await page.waitForFunction(()=>!document.getElementById('refresh').disabled&&!document.getElementById('pullRefresh').classList.contains('is-loading')&&!document.documentElement.classList.contains('refresh-settling'));
+  assert.equal(await touchGesture('#days',100,200,120,2),false);
+  assert.equal(await page.locator('#days .day').first().getAttribute('data-date'),startWeek);
+  await page.waitForFunction(()=>!document.querySelector('.week-swipe-preview'));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.locator('#days [data-date="'+day+'"]').click();
+  await page.evaluate(()=>window.scrollTo(0,0));
+  assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),day);
 
   await page.locator('#monthToggle').click();
   await page.waitForFunction(()=>document.getElementById('monthToggle').getAttribute('aria-expanded')==='true');
