@@ -24,6 +24,17 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),day);
   await page.locator('#monthToggle').click();
   await page.waitForFunction(()=>document.getElementById('monthToggle').getAttribute('aria-expanded')==='true');
+  const chosen=page.locator('#monthScroll .day.active .month-day-label');
+  assert.equal(await chosen.count(),1);
+  assert.ok(await chosen.isVisible());
+  const other=page.locator('#monthScroll .day:not(.active) .month-day-label').first();
+  assert.equal(await other.isVisible(),false);
+  assert.equal(await page.locator('#monthScroll .month-panel').first().evaluate(el=>getComputedStyle(el).borderBottomWidth),'0px');
+  assert.equal(await page.locator('#monthScroll .month-week-row').first().evaluate(el=>getComputedStyle(el).borderTopWidth),'1px');
+  await page.evaluate(()=>document.documentElement.style.setProperty('--status-bar-safe-top','44px'));
+  const cover=await page.evaluate(()=>{const s=getComputedStyle(document.body,'::before');return [s.position,s.height,s.pointerEvents,s.backgroundColor]});
+  assert.deepEqual(cover,['fixed','44px','none','rgb(247, 247, 247)']);
+  await page.evaluate(()=>document.documentElement.style.removeProperty('--status-bar-safe-top'));
   await page.locator('#monthToggle').click();
   await page.locator('#days .day.active').waitFor();
   await page.locator('#calendarSubjectToggle').click();
