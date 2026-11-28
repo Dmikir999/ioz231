@@ -65,11 +65,16 @@ $('days').addEventListener('touchmove',e=>{
   if(Math.abs(dy)>12&&Math.abs(dy)>=Math.abs(dx))swipe.axis='vertical';
   else if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.5){swipe.axis='horizontal';clearWeekMotion();clearSelectionMotion()}
  }
- if(swipe.axis==='horizontal'&&!reducedMotion()){
-  swipe.offset=dragWeek(dx);
-  if(!weekDragFrame)weekDragFrame=requestAnimationFrame(()=>{weekDragFrame=0;if(swipe?.axis==='horizontal')trackWeekDrag(swipe.offset)});
+ if(swipe.axis==='horizontal'){
+  // Claim only a horizontal gesture; vertical page scrolling remains native.
+  if(!e.cancelable){endWeekDrag();return}
+  e.preventDefault();
+  if(!reducedMotion()){
+   swipe.offset=dragWeek(dx);
+   if(!weekDragFrame)weekDragFrame=requestAnimationFrame(()=>{weekDragFrame=0;if(swipe?.axis==='horizontal')trackWeekDrag(swipe.offset)});
+  }
  }
-},{passive:true});
+},{passive:false});
 $('days').addEventListener('touchend',e=>{
  if(!swipe||e.changedTouches.length!==1){endWeekDrag();swipe=null;return}
  const t=e.changedTouches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y,elapsed=Math.max(1,performance.now()-swipe.start);
