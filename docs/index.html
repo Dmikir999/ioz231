@@ -977,8 +977,9 @@ footer .footer-links .source-arrow{margin-top:calc((var(--type-support)*1.5 - 12
 
 /* Header subject filter: neutral navigation icon, blue selection state. */
 header{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr) 44px;align-items:center;justify-content:stretch;column-gap:clamp(6px,2.5vw,18px);row-gap:0}
-header .appname{grid-column:1;grid-row:1}
-header .group{grid-column:2;grid-row:1;justify-self:start}
+/* Align title and group by their text baselines, not their box centers. */
+header .appname{grid-column:1;grid-row:1;align-self:baseline}
+header .group{grid-column:2;grid-row:1;justify-self:start;align-self:baseline}
 header .calendar-subject-filter{display:contents;color:var(--ink)}
 header .calendar-subject-picker{grid-column:3;grid-row:1;position:relative;display:grid;place-items:center;width:var(--control-hit);height:var(--control-hit);min-width:var(--control-hit);margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);box-shadow:none;cursor:pointer;transition:background-color var(--motion-release) ease,color var(--motion-release) ease;-webkit-tap-highlight-color:transparent}
 header .calendar-subject-picker .filter-icon{position:static;transform:none;width:22px;height:22px;pointer-events:none}
@@ -1079,6 +1080,7 @@ function date(s){return new Date(s+'T12:00:00Z')}
 function iso(d){return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`}
 function daysFrom(s,n){const d=date(s);d.setUTCDate(d.getUTCDate()+n);return iso(d)}
 function monday(s){const d=date(s);return daysFrom(s,-(d.getUTCDay()+6)%7)}
+function weekNavigationTarget(s,delta){return daysFrom(monday(s),7*delta)}
 const h=s=>String(s??'').replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
 const uiIcons={"practice":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m15 5 4 4M4 20l4.5-1 12-12a2.8 2.8 0 0 0-4-4l-12 12L4 20Z\"/></svg>","lecture":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 6c-2.5-2-6-2-10-1v14c4-1 7.5-1 10 1 2.5-2 6-2 10-1V5c-4-1-7.5-1-10 1v14\"/></svg>","room":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z\"/><circle cx=\"12\" cy=\"10\" r=\"2.5\"/></svg>","teacher":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"7\" r=\"4\"/><path d=\"M3 21v-2a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6v2Z\"/></svg>","other":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"2\"/><path d=\"M9 8h6m-6 4h6m-6 4h4\"/></svg>"};
 const monthFmt=new Intl.DateTimeFormat('ru-RU',{month:'long',timeZone:'UTC'});
@@ -1566,10 +1568,10 @@ function buildWeekPreview(delta,copyCurrent=false){
  if(copyCurrent){
   for(const button of days.querySelectorAll('.day')){const clone=button.cloneNode(true);clone.tabIndex=-1;row.append(clone)}
  }else{
-  const target=daysFrom(selected,delta*7),start=monday(target),dateSet=calendarDateSet();
+  const target=weekNavigationTarget(selected,delta),start=target,dateSet=calendarDateSet();
   for(let i=0;i<7;i++){
    const dt=daysFrom(start,i),button=makeDateButton(dt,dateSet);
-   button.classList.toggle('active',dt===target);button.tabIndex=-1;row.append(button);
+   button.classList.toggle('active',dt===target);button.setAttribute('aria-pressed',String(dt===target));button.tabIndex=-1;row.append(button);
   }
  }
  $('calendarBody').append(row);weekPreview=row;return row;
@@ -1734,7 +1736,7 @@ function navigateWeek(delta,drag=0,velocity=0){
  const oldLessonHeight=measureLessonHeight();
  prepareCalendarAnimation();
  const outgoing=slide?buildWeekPreview(-delta,true):null;
- selected=daysFrom(selected,7*delta);
+ selected=weekNavigationTarget(selected,delta);
  viewMonth=selected.slice(0,7)+'-01';saveSelectedDate();haptic();const changed=render();
  if(outgoing){
   const start=drag+delta*width;
