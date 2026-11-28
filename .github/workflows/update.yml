@@ -26,7 +26,7 @@ jobs:
       PAGES_ARTIFACT: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url || steps.deployment_final.outputs.page_url }}
     steps:
       - name: Загрузить исходники
         uses: actions/checkout@v4
@@ -77,6 +77,8 @@ jobs:
             if count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$PAGES_ARTIFACT" --jq '[.artifacts[] | select(.expired == false)] | length'); then
               if [ "$count" = 1 ]; then
                 echo "Архив $PAGES_ARTIFACT доступен для публикации"
+                # The Pages action's artifact listing can lag behind the REST API.
+                sleep 20
                 exit 0
               fi
             fi
@@ -87,6 +89,30 @@ jobs:
 
       - name: Опубликовать обновлённый сайт
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT }}
+
+      - name: Дождаться синхронизации GitHub Pages
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+
+      - name: Повторить публикацию
+        id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT }}
+
+      - name: Дождаться синхронизации перед последней попыткой
+        if: steps.deployment_retry.outcome == 'failure'
+        run: sleep 45
+
+      - name: Последняя попытка публикации
+        id: deployment_final
+        if: steps.deployment_retry.outcome == 'failure'
         uses: actions/deploy-pages@v4
         with:
           artifact_name: ${{ env.PAGES_ARTIFACT }}
