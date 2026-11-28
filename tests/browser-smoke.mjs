@@ -74,6 +74,48 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('#prev').click();
   await page.waitForFunction(()=>!document.querySelector('.calendar-fold-layer,.calendar-open-layer,.week-swipe-preview'));
   assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),today);
+  // Regression: pull-to-refresh -> horizontal week swipe -> vertical scroll.
+  // Synthetic touch events exercise both application controllers on Chromium and WebKit.
+  const gesture=async(selector,dx,dy)=>page.evaluate(({selector,dx,dy})=>{
+   const el=document.querySelector(selector),rect=el.getBoundingClientRect();
+   const x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+   const fire=(type,px,py)=>{
+    const t={clientX:px,clientY:py,identifier:1,target:el};
+    const event=new Event(type,{bubbles:true,cancelable:true});
+    Object.defineProperties(event,{touches:{value:type==='touchend'?[]:[t]},changedTouches:{value:[t]}});
+    el.dispatchEvent(event);return event.defaultPrevented;
+   };
+   fire('touchstart',x,y);
+   const prevented=fire('touchmove',x+dx,y+dy);
+   fire('touchend',x+dx,y+dy);
+   return prevented;
+  },{selector,dx,dy});
+  await page.waitForFunction(()=>!document.querySelector('#refresh[disabled]'));
+  await page.evaluate(()=>{window.scrollTo(0,0);document.querySelector('main.app-shell').style.minHeight='160vh'});
+  const shell=page.locator('main.app-shell'),header=page.locator('header');
+  const initialTop=(await header.boundingBox()).y;
+  for(let repeat=0;repeat<2;repeat++){
+   assert.equal(await gesture('header',0,105),true);
+   await page.waitForFunction(()=>document.querySelector('#pullRefresh').classList.contains('is-loading'));
+   await page.waitForFunction(()=>!document.querySelector('html.refresh-active,html.refresh-settling,#pullRefresh.is-loading,#pullRefresh.is-finishing'));
+   assert.equal(await shell.evaluate(el=>getComputedStyle(el).transform),'none');
+   assert.ok(Math.abs((await header.boundingBox()).y-initialTop)<=2);
+   const before=await page.locator('#days .day.active').getAttribute('data-date');
+   assert.equal(await gesture('#days',-110,4),true);
+   await page.waitForFunction(()=>!document.querySelector('.week-swipe-preview'));
+   assert.notEqual(await page.locator('#days .day.active').getAttribute('data-date'),before);
+   assert.equal(await gesture('#days',110,4),true);
+   await page.waitForFunction(()=>!document.querySelector('.week-swipe-preview'));
+   assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),before);
+   assert.equal(await gesture('#days',0,110),false);
+   assert.equal(await page.locator('#pullRefresh').evaluate(el=>el.classList.contains('is-loading')),false);
+   await page.evaluate(()=>window.scrollTo(0,150));
+   await page.waitForFunction(()=>window.scrollY>100);
+   await page.evaluate(()=>window.scrollTo(0,0));
+   await page.waitForFunction(()=>window.scrollY<=1);
+   assert.ok(Math.abs((await header.boundingBox()).y-initialTop)<=2);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
+  }
   assert.deepEqual(errors,[]);
   await context.close();
   console.log(name+' browser smoke passed');
