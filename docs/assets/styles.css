@@ -28,9 +28,9 @@ footer{grid-row:5;border-top:1px solid #eee4e6;margin:32px auto 0;padding-top:19
 @media(max-width:375px){header{padding-left:15px;padding-right:15px}.appname{font-size:32px}.group{font-size:14px;padding:12px 13px}.calendar-section,.schedule-section,.more,footer{padding-left:12px;padding-right:12px}.week-nav{gap:4px}.today-button{padding:0 8px;font-size:12px}.days{gap:3px}.day{min-height:77px;border-radius:17px}.day span{font-size:11px}.day strong{font-size:21px}.lesson{grid-template-columns:68px minmax(0,1fr);gap:10px;padding:15px 10px}.lesson>div:first-child{padding-right:9px}.time-start{font-size:18px}.time-end{font-size:12px}.subject{font-size:14px}.chip{font-size:11px;padding:6px 8px}.teacher{font-size:12px}}
 
 /* Keep decorative artwork inside the page, including Safari's visual viewport. */
-html{width:100%;overflow-x:hidden;overscroll-behavior-x:none;overscroll-behavior-y:contain}
-body{width:100%;min-width:0;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none;overscroll-behavior-y:contain}
-main.app-shell{width:100%;min-width:0;overflow:hidden;overflow:clip}
+html{width:100%;overflow-x:clip;overflow-y:visible;overscroll-behavior-x:none;overscroll-behavior-y:contain}
+body{width:100%;min-width:0;max-width:100%;overflow:visible}
+main.app-shell{width:100%;min-width:0;overflow:visible}
 .app-shell>*{min-width:0}.page-content>*{min-width:0}
 header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
 header .appname{grid-column:1;grid-row:1;min-width:0}
@@ -407,7 +407,7 @@ header .group{font-size:14px;padding:7px 13px}
 .day,.day.active,.day.today:not(.active){min-height:44px}
 .day:focus-visible,.month-toggle:focus-visible,.month-step:focus-visible,.week-nav button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 /* Disable Safari double-tap zoom while preserving scrolling and pinch zoom. */
-html,body,button,a,summary{touch-action:manipulation}
+button,a,summary{touch-action:manipulation}
 .days{touch-action:pan-y pinch-zoom}
 .day strong{font-variant-numeric:tabular-nums}
 @media(max-width:360px){.controls{flex-wrap:nowrap}.month-toggle .range-label{font-size:12px}.month-toggle strong{font-size:13px}}
@@ -588,8 +588,8 @@ html,body,button,a,summary{-webkit-tap-highlight-color:transparent}
 /* Minimal pull to refresh: one red ring, no plate or success decoration. */
 :root{--refresh-space:0px;--refresh-top:calc(env(safe-area-inset-top,0px) + 7px)}
 @media(min-width:851px){:root{--refresh-top:28px}}
-main.app-shell{padding-top:var(--refresh-top);transform:translate3d(0,var(--refresh-space),0)}
-html.refresh-settling main.app-shell{transition:transform 210ms var(--motion-ease)}
+main.app-shell{padding-top:calc(var(--refresh-top) + var(--refresh-space));transform:none}
+html.refresh-settling main.app-shell{transition:padding-top 210ms var(--motion-ease)}
 #pullRefresh{position:fixed;top:var(--refresh-top);left:0;right:0;transform:none;max-width:none;width:auto;height:var(--refresh-space);padding:0;margin:0;border:0;border-radius:0;box-shadow:none;background:transparent;display:grid;place-items:center;overflow:hidden;color:var(--red);opacity:1;pointer-events:none;transition:none}
 html.refresh-settling #pullRefresh{transition:height 210ms var(--motion-ease)}
 #pullRefresh .refresh-ring{display:block;width:28px;height:28px;opacity:0;transform:scale(.85);transition:opacity 150ms ease,transform 150ms var(--motion-ease)}

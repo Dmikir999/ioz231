@@ -78,6 +78,9 @@ $('days').addEventListener('touchend',e=>{
  endWeekDrag(commit,dx);swipe=null;
 },{passive:true});
 $('days').addEventListener('touchcancel',()=>{endWeekDrag();swipe=null},{passive:true});
+function cancelWeekGesture(){swipe=null;stopWeekDragFrame();suppressTapUntil=0;clearWeekMotion()}
+window.addEventListener('pagehide',cancelWeekGesture);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelWeekGesture()});
 $('days').addEventListener('click',e=>{if(e.detail!==0&&Date.now()<suppressTapUntil){e.preventDefault();e.stopPropagation()}},true);
 
 }

@@ -30,7 +30,7 @@ self.addEventListener('fetch',event=>{
  const url=new URL(request.url);
  if(url.origin!==scopeURL.origin||!url.pathname.startsWith(scopeURL.pathname))return;
  if(request.mode==='navigate'&&(url.pathname===scopeURL.pathname||url.pathname===new URL(indexURL).pathname)){
-  event.respondWith(fetch(request).catch(async()=>{const cached=await (await caches.open(CACHE)).match(indexURL);return cached||Response.error()}));
+  event.respondWith(fetch(request,{cache:'no-store'}).catch(async()=>{const cached=await (await caches.open(CACHE)).match(indexURL);return cached||Response.error()}));
   return;
  }
  // Only explicit versioned shell files are cache-first. JSON and version probes are network-only.
