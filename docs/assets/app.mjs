@@ -390,8 +390,8 @@ function updateCalendarToday(){
  if(wasToday){selected=current;viewMonth=current.slice(0,7)+'-01';saveSelectedDate();render()}
  else renderCalendar();
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateCalendarToday();if(Date.now()-lastFetchAttempt>=60000&&!refresh.isBusy())load()}});
-window.addEventListener('pageshow',updateCalendarToday);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateCalendarToday();refresh.checkForUpdate();if(Date.now()-lastFetchAttempt>=60000&&!refresh.isBusy())load()}});
+window.addEventListener('pageshow',event=>{updateCalendarToday();if(event.persisted)refresh.checkForUpdate()});
 setInterval(()=>{if(!document.hidden)updateCalendarToday()},60000);
 
 const initialBuild=document.querySelector('meta[name="app-build"]')?.content;

@@ -21,6 +21,15 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.locator('.lesson').first().waitFor();
+  assert.equal(await page.locator('meta[name="apple-mobile-web-app-status-bar-style"]').getAttribute('content'),'default');
+  const shell=page.locator('main.app-shell');
+  assert.equal(await shell.evaluate(el=>getComputedStyle(el).transform),'none');
+  const before=await page.locator('header').boundingBox();
+  await page.evaluate(()=>document.documentElement.style.setProperty('--refresh-space','46px'));
+  const after=await page.locator('header').boundingBox();
+  assert.ok(Math.abs(after.y-before.y-46)<2);
+  assert.equal(await shell.evaluate(el=>getComputedStyle(el).transform),'none');
+  await page.evaluate(()=>document.documentElement.style.removeProperty('--refresh-space'));
   assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),day);
   await page.locator('#monthToggle').click();
   await page.waitForFunction(()=>document.getElementById('monthToggle').getAttribute('aria-expanded')==='true');

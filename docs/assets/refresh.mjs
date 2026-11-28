@@ -24,14 +24,33 @@ function resetPull(settle=true){
 }
 async function hasNewInterface(){
  if(navigator.onLine===false)return false;
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),2200);
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),6000);
  try{
   const response=await fetch('./index.html?interface='+Date.now(),{cache:'no-store',signal:controller.signal});
   if(!response.ok)return false;
   const next=new DOMParser().parseFromString(await response.text(),'text/html');
   const build=next.querySelector('meta[name="app-build"]')?.content;
-  return Boolean(build&&build!=='dev'&&build!==initialBuild);
+  return build&&build!=='dev'&&build!==initialBuild?build:null;
  }catch{return false}finally{clearTimeout(timeout)}
+}
+let versionFlight=null;
+function reloadForBuild(build){
+ if(!build)return false;
+ // Prevent reload loops if the host still serves an older shell for a short time.
+ try{
+  const key='ioz231:version-reload:'+build, last=Number(sessionStorage.getItem(key)||0);
+  if(Date.now()-last<30000)return false;
+  sessionStorage.setItem(key,String(Date.now()));
+ }catch{}
+ saveSelectedDate();$('refreshStatus').textContent='Доступна новая версия приложения';
+ const url=new URL(window.location.href);url.searchParams.set('v',String(Date.now()));
+ window.location.replace(url.href);return true;
+}
+function checkForUpdate(){
+ if(refreshBusy||document.hidden)return Promise.resolve(false);
+ if(versionFlight)return versionFlight;
+ versionFlight=hasNewInterface().then(reloadForBuild).finally(()=>{versionFlight=null});
+ return versionFlight;
 }
 async function startRefresh(showRing=true,checkInterface=false){
  if(refreshBusy)return;
@@ -46,11 +65,7 @@ async function startRefresh(showRing=true,checkInterface=false){
   const versionCheck=checkInterface?hasNewInterface():Promise.resolve(false);
   const ok=await load();
   const newInterface=await versionCheck;
-  if(newInterface){
-   saveSelectedDate();$('refreshStatus').textContent='Доступна новая версия приложения';
-   const url=new URL(window.location.href);url.searchParams.set('v',String(Date.now()));
-   window.location.replace(url.href);return;
-  }
+  if(reloadForBuild(newInterface))return;
   if(showRing){
    if(!reducedMotion())await waitRefresh(Math.max(0,300-(performance.now()-began)));
    refreshIndicator.classList.remove('is-loading');
@@ -102,5 +117,5 @@ document.addEventListener('click',event=>{
  if(event.detail!==0&&Date.now()<pullSuppressUntil){event.preventDefault();event.stopPropagation()}
 },true);
 
- return {startRefresh, isBusy:()=>refreshBusy};
+ return {startRefresh, checkForUpdate, isBusy:()=>refreshBusy};
 }
