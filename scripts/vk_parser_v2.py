@@ -10,7 +10,8 @@ import re
 import unicodedata
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from scripts import engine as old
+from scripts import domain as old
+from scripts.teacher_identity import forms, surname
 
 GROUP = 'ИОЗ-231'
 # All tagged groups delimit scope, not just other ИОЗ groups.
@@ -51,19 +52,6 @@ def times(text):
         result.extend(SLOTS[x][0] for x in range(a,b+1))
     result.extend(f'{int(h):02d}:{m}' for h,m in CLOCK.findall(text))
     return sorted(set(result))
-
-def surname(value):
-    return re.sub(r'ё','е',value.casefold().split()[-1].rsplit('.',1)[-1]) if value else ''
-
-def forms(value):
-    s=surname(value);out={s}
-    if s.endswith(('ов','ев','ин','ын','ий','ский','цкий')):
-        if s.endswith('ий'):out.add(s[:-2]+'ого')
-        else:out.add(s+'а')
-    if s.endswith(('ова','ева','ина','ына')):out.add(s[:-1]+'ой')
-    if s.endswith('ая'):out.add(s[:-2]+'ой')
-    if s.endswith(('ко','ман','ер','ель')):out.add(s+'а')
-    return out
 
 def mentions(text,name):
     return any(re.search(r'(?<![а-яё])'+re.escape(f)+r'(?![а-яё])',text.casefold().replace('ё','е')) for f in forms(name) if f)

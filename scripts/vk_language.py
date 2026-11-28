@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from datetime import date, datetime, timedelta
-from scripts import engine as old
+from scripts import domain as old
 
 GROUP_ID=r'[А-ЯЁA-Z]{2,}[ _-]?\d{1,3}(?:\.\d+)?[мМзЗ]?'
 TAG=re.compile(r'#(?P<id>'+GROUP_ID+r')',re.I)

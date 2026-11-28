@@ -1,0 +1,115 @@
+import { fmt, shortFmt, date, calendarEntries, calendarKind, buildCalendarCounts, plural, emptyScheduleCopy } from './domain.mjs';
+import { usableSchedule, fullCheckTime } from './data.mjs';
+const $=id=>document.getElementById(id);
+const h=s=>String(s??'').replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
+const uiIcons={"practice":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m15 5 4 4M4 20l4.5-1 12-12a2.8 2.8 0 0 0-4-4l-12 12L4 20Z\"/></svg>","lecture":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 6c-2.5-2-6-2-10-1v14c4-1 7.5-1 10 1 2.5-2 6-2 10-1V5c-4-1-7.5-1-10 1v14\"/></svg>","room":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z\"/><circle cx=\"12\" cy=\"10\" r=\"2.5\"/></svg>","teacher":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"7\" r=\"4\"/><path d=\"M3 21v-2a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6v2Z\"/></svg>","other":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"2\"/><path d=\"M9 8h6m-6 4h6m-6 4h4\"/></svg>"};
+function kindIcon(kind){return /практик|семинар|лаборатор/i.test(kind||'')?uiIcons.practice:/лекци/i.test(kind||'')?uiIcons.lecture:uiIcons.other}
+
+export function renderScheduleView({schedule,selected,calendarSubject,refreshError},{chooseCalendarSubject,cancelLessonMotion,syncSubjectHint}){
+ if (/^https:\/\/cloud\.mail\.ru\/public\/[\w-]+\/[\w-]+$/.test(schedule?.source)) {
+  document.querySelectorAll('[data-source-link]').forEach(link=>{link.href=schedule.source});
+ }
+ const d=date(selected);
+ $('dateTitle').textContent=`${fmt.format(d)}`;
+ const lessons=calendarEntries(schedule?.entries||[],calendarSubject).filter(x=>x.date===selected).sort((a,b)=>a.time.localeCompare(b.time));
+ const semesterStart=schedule?.semester_start||'';
+ const semesterEnd=schedule?.semester_end||'';
+ const finalBySubject=new Map();
+ for(const entry of schedule?.entries||[]){
+  if(entry.cancelled||!entry.subject||!entry.date)continue;
+  if((semesterStart&&entry.date<semesterStart)||(semesterEnd&&entry.date>semesterEnd))continue;
+  const key=String(entry.subject).trim().replace(/\s+/g,' ').toLocaleLowerCase('ru-RU');
+  const previous=finalBySubject.get(key);
+  if(!previous||entry.date>previous.date||(entry.date===previous.date&&String(entry.time||'')>String(previous.time||'')))finalBySubject.set(key,entry);
+ }
+ const groups=new Map();
+ const cards=[];
+ for(const e of lessons){
+  const key=e.parallel_id && JSON.stringify([e.parallel_id,e.time,e.end]);
+  if(key && groups.has(key)){
+   groups.get(key).push(e);
+  }else{
+   const variants=[e];
+   cards.push(variants);
+   if(key)groups.set(key,variants);
+  }
+ }
+ const activeCount=(buildCalendarCounts(lessons).get(selected)||[]).reduce((total,n)=>total+n,0);
+ const countEl=$('count');
+ const totalCount=(buildCalendarCounts((schedule?.entries||[]).filter(e=>e.date===selected)).get(selected)||[]).reduce((total,n)=>total+n,0);
+ if(calendarSubject&&usableSchedule(schedule)){
+  let reset=countEl.querySelector('.filter-reset');
+  if(!reset){
+   reset=document.createElement('button');reset.type='button';reset.className='filter-reset';
+   reset.innerHTML='<span></span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>';
+   reset.onclick=()=>{chooseCalendarSubject('');$('calendarSubjectToggle').focus({preventScroll:true})};
+   countEl.replaceChildren(reset);
+  }
+  reset.firstElementChild.textContent=activeCount+' из '+totalCount+' '+(totalCount%10===1&&totalCount%100!==11?'занятия':'занятий');
+  reset.setAttribute('aria-label',activeCount+' из '+totalCount+' занятий. Сбросить фильтр по предмету');
+  reset.title='Сбросить фильтр по предмету';
+ }else countEl.textContent=cards.length?`${activeCount} ${plural(activeCount)}`:'';
+
+ let banner='';
+ if(!schedule||schedule.status==='unavailable'){
+  banner='<div class="alert danger"><strong>Не удалось загрузить расписание</strong>Проверь интернет и обнови страницу.</div>';
+ }else if(!schedule.vk_ok){
+  banner='<div class="alert"><strong>Изменения ВКонтакте пока не подключены</strong>Показана последняя доступная информация. Новые переносы и отмены могут отсутствовать.</div>';
+ }else if(schedule.source_live===false && (schedule.errors||[]).some(x=>x.startsWith('Источник Excel:'))){
+  banner='<div class="alert"><strong>Excel пока не удалось перепроверить</strong>Показана последняя сохранённая версия исходного расписания. Новые правки самой таблицы могут отсутствовать.</div>';
+ }else if(schedule.warnings?.length){
+  banner=`<div class="alert"><strong>Есть замечания при загрузке</strong>${h(schedule.warnings[0])}</div>`;
+ } 
+ const checked=fullCheckTime(schedule);
+ const age=checked?Math.max(0,Date.now()-Date.parse(checked)):Infinity;
+ if(usableSchedule(schedule)&&age>=24*3600000){
+  banner+='<div class="alert'+(age>=48*3600000?' danger':'')+'"><strong>'+(checked?'Источники давно не проверялись':'Точное время проверки неизвестно')+'</strong>Перед занятиями сверь расписание с официальными источниками.</div>';
+ }
+ if((schedule?.notices||[]).some(n=>n.date===selected||n.lesson_dates?.includes(selected)))banner+='<div class="alert"><strong>Есть изменения, требующие проверки</strong>Сверь их с официальным источником в разделе ниже расписания.</div>';
+ if(refreshError&&usableSchedule(schedule))banner='<div class="alert"><strong>Не удалось обновить расписание</strong>Показана последняя сохранённая версия. Проверь подключение и попробуй снова.</div>'+banner;
+ $('banner').innerHTML=banner;
+ const list=$('lessons'),nextList=document.createElement('div');
+ if(!lessons.length){
+  const {title,msg}=emptyScheduleCopy(schedule,selected,semesterStart,semesterEnd,calendarSubject);
+  const empty=document.createElement('div');empty.className='empty';
+  empty.innerHTML=`<div class="symbol" aria-hidden="true">☕</div><strong>${h(title)}</strong><p>${h(msg)}</p>`;nextList.append(empty);
+ }else for(const variants of cards){
+  const e=variants[0];
+  const el=document.createElement('article');
+  el.className='lesson'+(variants.every(v=>v.cancelled)?' cancelled':'');
+  const sections=variants.map(e=>{
+  const subjectKey=String(e.subject||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('ru-RU');
+  const finalBadge=!e.cancelled&&finalBySubject.get(subjectKey)===e?'<div class="final-semester-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4m0 0c5-4 9 4 14 0v11c-5 4-9-4-14 0"/></svg><span class="final-label">Заключительная пара в семестре</span></div>':'';
+  const previousSlot=e.previous_date&&e.previous_date!==e.date
+   ?`${shortFmt.format(date(e.previous_date))}, ${e.previous_time}`:e.previous_time;
+  let flag='';
+  if(e.cancelled)flag='Отменена';
+  else if(previousSlot)flag=`Перенос с ${previousSlot}`;
+  else if(e.previous_room)flag=`Смена аудитории: ${e.previous_room} → ${e.room}`;
+  else if(e.previous_room===''&&e.room)flag=`Новая аудитория: ${e.room}`;
+  else if(e.changed)flag='Изменено';
+  const changeIcon=e.cancelled?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7a9 9 0 0 0-15-2L2 8m0-5v5h5M4 17a9 9 0 0 0 15 2l3-3m0 5v-5h-5"/></svg>';
+  const flagContent=flag?(e.change_url&&/^https:\/\/vk\.com\/wall-?\d+_\d+$/.test(e.change_url)?`<a href="${e.change_url}" class="change-badge" target="_blank" rel="noopener">${changeIcon}<span class="change-label">${h(flag)}</span><span class="change-link-arrow" aria-hidden="true">↗</span></a>`:`<span class="change-badge">${changeIcon}<span class="change-label">${h(flag)}</span></span>`):'';
+  return `<section class="lesson-option"><div class="subject">${h(e.subject)}</div><div class="details"><span class="chip${calendarKind(e.kind)===0?' calendar-kind-lecture':calendarKind(e.kind)===1?' calendar-kind-practice':''}">${kindIcon(e.kind)}${h(e.kind||'Занятие')}</span>${e.room?`<span class="chip room">${uiIcons.room}Ауд. ${h(e.room)}</span>`:''}</div>${e.teacher?`<div class="teacher">${uiIcons.teacher}<span>${h(e.teacher)}</span></div>`:''}${flagContent}${finalBadge}</section>`;
+  }).join('');
+  el.innerHTML=`<div><div class="time-start">${h(e.time)}</div><div class="time-end">${e.end?h(e.end):'время уточняется'}</div></div><div>${sections}</div>`;
+  nextList.append(el);
+ }
+ const lessonsChanged=list.innerHTML!==nextList.innerHTML;
+ if(lessonsChanged){cancelLessonMotion();list.replaceChildren(...nextList.childNodes)}
+ syncSubjectHint($('calendarSubjectList').childElementCount>0);
+ const tags=[];
+ if(!schedule||schedule.status==='unavailable'){
+  tags.push('<span class="source-tag bad">Расписание недоступно</span>');
+ }else{
+  tags.push(schedule.source_live===true?'<span class="source-tag good"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Расписание загружено из официальной таблицы ИГН</span></span>':'<span class="source-tag warn">Показано сохранённое расписание из таблицы ИГН</span>');
+  tags.push(schedule.vk_ok===true?'<span class="source-tag good"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Замены и переносы занятий проверены по публикациям группы «Деканат ИГН» ВКонтакте</span></span>':'<span class="source-tag bad">Не удалось проверить изменения в группе «Деканат ИГН» ВКонтакте</span>');
+ }
+ $('verification').innerHTML=tags.join('');
+ const review=(schedule?.notices||[]).filter(n=>n.date===selected || n.lesson_dates?.includes(selected));$('reviewSection').hidden=!review.length;$('reviewLabel').textContent=`Требуют проверки (${review.length})`;
+ $('reviews').innerHTML=review.slice(0,30).map(x=>`<div class="review"><strong>${h(x.reason||'Изменение требует проверки')}</strong><p>${h(x.text||'')}</p>${x.url&&/^https:\/\/vk\.com\/wall-?\d+_\d+$/.test(x.url)?`<a target="_blank" rel="noopener" href="${x.url}">Посмотреть пост ↗</a>`:''}</div>`).join('');
+ const stamp=fullCheckTime(schedule);
+ $('updated').textContent=stamp?new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(stamp)):'Точное время неизвестно';
+ if(stamp&&(!schedule.source_live||!schedule.vk_ok))$('updated').textContent+=' · последняя успешная проверка обоих источников';
+ return lessonsChanged;
+}
