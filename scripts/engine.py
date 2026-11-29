@@ -142,7 +142,7 @@ def run():
     if should_publish(old, payload, now, force=os.getenv('FORCE_SNAPSHOT')=='1'):
         write_json(destination, payload)
     else:
-        LOG.info('Unchanged schedule; timestamp-only publication deferred until hourly heartbeat')
+        LOG.info('Unchanged schedule; timestamp-only publication deferred until 15-minute heartbeat')
     LOG.info('Source check completed at %s: Excel=%s VK=%s', now.isoformat(), source_live, vk_ok)
     LOG.info('Loaded %d ИОЗ-231 lessons, %d applied changes, %d review notices',len(entries),len(applied),len(notices))
  
