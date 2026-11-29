@@ -75,6 +75,26 @@ class ProductionSafetyTests(unittest.TestCase):
         entries=[row('2026-11-27','18:40','a'),row('2026-11-27','18:40','b','Доц. А.Ю. Челнокова')]
         self.assert_rejected(entries,bulletin('#ИОЗ_231 — занятие доц. Нидерман перенесено с VIII пары 11.12 на VII пару 27.11.'))
 
+    def test_same_subject_at_destination_is_not_automatically_merged(self):
+        entries=[row('2026-12-11','20:10','a'),row('2026-11-27','18:40','b')]
+        p=bulletin('#ИОЗ_231 — занятие доц. Нидерман перенесено с VIII пары 11.12 на VII пару 27.11.')
+        self.assert_rejected(entries,p)
+        _,notices,_=apply_verified_changes(entries,[p])
+        self.assertIn('Совпадающее занятие уже есть в Excel',notices[0]['reason'])
+
+    def test_retained_post_replays_same_transfer(self):
+        from scripts.vk_source import sync_history, active_posts
+        periods=[(date(2026,9,1),date(2026,12,30))]
+        entries=[row('2026-12-11','20:10','a')]
+        p=bulletin('#ИОЗ_231 — занятие доц. Нидерман перенесено с VIII пары 11.12 на VII пару 27.11.')
+        expected,_,applied=apply_verified_changes(entries,[p],periods)
+        history,warnings=sync_history([p],[],lambda _:[],periods,applied_links=applied)
+        actual,notices,replayed=apply_verified_changes(entries,active_posts(history,periods),periods)
+        self.assertEqual(actual,expected)
+        self.assertEqual(replayed,applied)
+        self.assertFalse(notices)
+        self.assertTrue(warnings)
+
     def test_unknown_partial_cancel(self):
         self.assert_rejected([row('2026-11-27','18:40','a')],bulletin('#ИОЗ_231 — занятие на VII паре 27.11 отменено.'))
 

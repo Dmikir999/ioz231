@@ -15,7 +15,7 @@ from scripts.legacy_vk import detect_change, apply_changes, apply_numbered_trans
 from scripts.validation import validate_entries, check_import_size, check_times
 from scripts.storage import read_json, write_json
 from scripts.publication import should_publish
-from scripts.vk_source import fetch_vk_posts, fetch_known_posts, sync_history, active_posts
+from scripts.vk_source import fetch_vk_posts, fetch_known_posts, sync_history, active_posts, retained_links
 
 ROOT=Path(__file__).resolve().parent.parent
 DATA=ROOT/'data'
@@ -76,13 +76,16 @@ def run():
         warnings.extend(base.get('warnings',[]))
     posts_history=read_json(DATA/'posts.json',{'group':GROUP,'items':[]})
     known=posts_history.get('items',[]) if posts_history.get('group')==GROUP else []
+    old=read_json(DOCS/'schedule.json',{})
+    prior_links=old.get('applied_change_links',[]) if not switching and old.get('group')==GROUP else []
+    history=known
     vk_ok=False
     try:
-        history, history_warnings=sync_history(known, fetch_vk_posts(), fetch_known_posts, periods)
+        history, history_warnings=sync_history(known, fetch_vk_posts(), fetch_known_posts, periods, applied_links=prior_links)
         relevant=active_posts(history, periods)
         warnings.extend(history_warnings)
         pending_history={'group':GROUP,'items':history}
-        vk_ok=True
+        vk_ok=not bool(history_warnings)
     except Exception as exc:
         # Avoid publishing API URLs or credentials from exception messages.
         errors.append('VK: '+type(exc).__name__)
@@ -91,9 +94,22 @@ def run():
     # Only the verified production adapter can modify published VK lesson rows.
     from scripts.vk_production import apply_verified_changes
     processed,notices,applied=apply_verified_changes(entries,relevant,periods)
+    # If an unavailable previously applied bulletin cannot be replayed safely,
+    # do not silently publish a reverted timetable or advance either source cache.
+    lost=retained_links(history,periods)-set(applied)
+    if lost:
+        if switching or not old.get('entries') or not lost.issubset(set(prior_links)):
+            raise RuntimeError('Невозможно безопасно восстановить ранее применённые изменения VK')
+        message='Сохранено предыдущее расписание: не удалось повторно применить '+', '.join(sorted(lost))
+        fallback={**old,'source_live':False,'vk_ok':False,
+                  'warnings':list(dict.fromkeys([message]+warnings+old.get('warnings',[]))),
+                  'errors':list(dict.fromkeys(errors+old.get('errors',[])))}
+        validate_entries(fallback['entries'],periods)
+        write_json(DOCS/'schedule.json',fallback)
+        LOG.warning('%s',message)
+        return
     processed=validate_entries(processed,periods)
     # Preserve the daily legacy version stamp, while publishing exact source check times.
-    old=read_json(DOCS/'schedule.json',{})
     now=datetime.now(TZ)
     day=now.date().isoformat()
     stamp=old.get('updated_at') or now.isoformat()

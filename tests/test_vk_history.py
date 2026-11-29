@@ -22,6 +22,27 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(len(active_posts(restored,PERIODS)),1)
         self.assertFalse(warnings)
 
+    def test_missing_previously_applied_is_retained(self):
+        url=f'https://vk.com/wall{OWNER}_{POST["id"]}'
+        history,warnings=sync_history([POST],[],lambda _:[],PERIODS,applied_links=[url])
+        self.assertTrue(warnings)
+        self.assertEqual(history[0]['state'],'unavailable')
+        self.assertEqual(history[0]['unavailable_reason'],'missing')
+        self.assertEqual(len(active_posts(history,PERIODS)),1)
+        again,_=sync_history(history,[],lambda _:[],PERIODS)
+        self.assertEqual(len(active_posts(again,PERIODS)),1)
+        restored,warnings=sync_history(again,[],lambda _:[POST],PERIODS)
+        self.assertFalse(warnings)
+        self.assertNotIn('retain_applied',restored[0])
+
+    def test_deleted_is_not_a_confirmed_cancellation(self):
+        url=f'https://vk.com/wall{OWNER}_{POST["id"]}'
+        tombstone=dict(id=POST['id'],owner_id=OWNER,is_deleted=True)
+        history,warnings=sync_history([POST],[],lambda _:[tombstone],PERIODS,applied_links=[url])
+        self.assertEqual(history[0]['unavailable_reason'],'deleted')
+        self.assertEqual(len(active_posts(history,PERIODS)),1)
+        self.assertTrue(warnings)
+
     def test_failed_lookup_does_not_mutate_prior(self):
         def fail(_):raise RuntimeError('network')
         with self.assertRaises(RuntimeError):

@@ -99,11 +99,15 @@ def resolve_operation(entries,op,url,periods):
                 e.update(previous_date=source,previous_time=t,changed=True,change_url=url)
             return len(done),'Перенос уже отражён в Excel'
         if len(matches)!=len(b) or len({e['time'] for e in matches})!=len(matches) or (a and {e['time'] for e in matches}!=set(a)):
-            raise ValueError('Число или состав исходных пар неоднозначны')
+            raise ValueError(f'Число или состав исходных пар неоднозначны: найдено {len(matches)}, указано новых {len(b)}')
         if any(e.get('parallel_id') for e in matches):raise ValueError('Параллельные занятия требуют проверки')
         matches.sort(key=lambda x:x['time'])
         for e,t in zip(matches,b):
-            if any(other is not e and other not in matches and not other.get('cancelled') and other['date']==destination and other['time']==t for other in entries):
+            occupied=[other for other in entries if other not in matches and not other.get('cancelled')
+                      and other['date']==destination and other['time']==t]
+            if occupied:
+                if any(all(other.get(k)==e.get(k) for k in ('teacher','subject','kind')) for other in occupied):
+                    raise ValueError('Совпадающее занятие уже есть в Excel на новой дате; не подтверждено, что это та же пара')
                 raise ValueError('Конфликт в новом времени')
         for e,t in zip(matches,b):
             e.update(previous_date=e['date'],previous_time=e['time'],date=destination,weekday=date.fromisoformat(destination).weekday(),time=t,end=ENDS.get(t,''),changed=True,change_url=url)
