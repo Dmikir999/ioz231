@@ -1,7 +1,7 @@
 import unittest
 from datetime import date,datetime
 from scripts.domain import TZ
-from scripts.vk_source import OWNER,sync_history,active_posts
+from scripts.vk_source import OWNER,sync_history,active_posts,post_url,retained_links
 from scripts.vk_registry import build_registry
 from scripts.diagnostics import diagnostics
 
@@ -18,3 +18,18 @@ class ReliabilityIntegrationTests(unittest.TestCase):
         result=diagnostics({'change_registry':registry,'warnings':warnings,'vk_ok':True},now)
         self.assertEqual(result['review_count'],1)
         self.assertTrue(result['vk_verified'])
+
+    def test_applied_bulletin_edited_to_attachment(self):
+        now=datetime(2026,11,29,tzinfo=TZ)
+        periods=[(date(2026,9,1),date(2026,12,31))]
+        original=dict(id=1,owner_id=OWNER,date=int(now.timestamp()),text='#ИОЗ_231 — VII пара отменена.')
+        edited=dict(original,text='',attachments=[{'type':'photo'}])
+        history,warnings=sync_history([original],[edited],lambda ids:[],periods,applied_links=[post_url(original)])
+        self.assertEqual(retained_links(history,periods),{post_url(original)})
+        self.assertEqual(active_posts(history,periods)[0]['text'],original['text'])
+        self.assertIn('вложение',warnings[0])
+        history,_=sync_history(history,[edited],lambda ids:[],periods)
+        self.assertEqual(retained_links(history,periods),{post_url(original)})
+        history,_=sync_history(history,[original],lambda ids:[],periods)
+        self.assertEqual(retained_links(history,periods),set())
+        self.assertEqual(active_posts(history,periods)[0]['text'],original['text'])
