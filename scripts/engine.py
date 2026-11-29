@@ -16,7 +16,7 @@ from scripts.validation import validate_entries, check_import_size, check_times
 from scripts.storage import read_json, write_json
 from scripts.publication import should_publish
 from scripts.diagnostics import diagnostics
-from scripts.vk_source import fetch_vk_posts, fetch_known_posts, sync_history, active_posts, retained_links
+from scripts.vk_source import fetch_vk_posts, fetch_known_posts, sync_history, active_posts, retained_links, in_semester
 
 ROOT=Path(__file__).resolve().parent.parent
 DATA=ROOT/'data'
@@ -87,7 +87,7 @@ def run():
         relevant=active_posts(history, periods)
         warnings.extend(history_warnings)
         pending_history={'group':GROUP,'items':history}
-        vk_ok=not bool(history_warnings)
+        vk_ok=not any(p.get('state')=='unavailable' and in_semester(p,periods) for p in history)
     except Exception as exc:
         # Avoid publishing API URLs or credentials from exception messages.
         errors.append('VK: '+type(exc).__name__)
