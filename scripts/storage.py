@@ -33,3 +33,23 @@ def write_json(path,value):
         if temporary is not None:
             try:os.unlink(temporary)
             except FileNotFoundError:pass
+
+
+def write_snapshots(snapshots):
+    """Stage all JSON before replacing files; Git commit is the publication boundary."""
+    staged=[]
+    try:
+        for path,value in snapshots:
+            with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',dir=path.parent,
+                                             prefix=path.name+'.',suffix='.tmp',delete=False) as stream:
+                staged.append((stream.name,path))
+                json.dump(value,stream,ensure_ascii=False,indent=2,allow_nan=False)
+                stream.write('\n')
+                stream.flush()
+                os.fsync(stream.fileno())
+        for temporary,path in staged:
+            os.replace(temporary,path)
+    finally:
+        for temporary,_ in staged:
+            try:os.unlink(temporary)
+            except FileNotFoundError:pass
