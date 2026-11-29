@@ -75,6 +75,17 @@ def verify_reflected_transfer(done,op,source,destination,a,b,url,previous_base,p
         return len(candidates)==1
     if all(published_match(e,t) for e,t in zip(ordered,a)):
         return True
+    # Excel row IDs may change after a move. Require unique prior attribution
+    # by exact academic identity, original slot and destination, not just ID.
+    def attributed_match(e,t):
+        candidates=[p for p in previous_schedule if p.get('change_url')==url
+                    and p.get('changed') is True and not p.get('cancelled')
+                    and not p.get('parallel_id') and p.get('date')==destination
+                    and p.get('time')==e['time'] and p.get('previous_date')==source
+                    and p.get('previous_time')==t and same_lesson(p,e)]
+        return len(candidates)==1
+    if all(attributed_match(e,t) for e,t in zip(ordered,a)):
+        return True
     if not previous_base:
         return False
     old_source=target_rows(previous_base,op,source,a)
@@ -108,6 +119,8 @@ def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedul
         if d and periods and not any(a<=date.fromisoformat(d)<=b for a,b in periods):
             raise ValueError('Дата вне учебного периода')
     a=slots(op,'source');b=slots(op,'destination')
+    if typ=='transfer' and (a!=sorted(set(a)) or b!=sorted(set(b))):
+        raise ValueError('Порядок исходных или новых пар неоднозначен')
     if typ=='transfer' and source==destination and a and set(a)==set(b):raise ValueError('Исходные и новые пары совпадают')
     if typ=='transfer' and any(t not in ENDS for t in b):raise ValueError('Новое время не подтверждено сеткой пар ИОЗ-231')
     if typ in ('transfer','room') and not op['teachers']:raise ValueError('Не указан преподаватель изменения')
