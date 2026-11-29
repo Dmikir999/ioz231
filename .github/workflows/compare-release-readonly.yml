@@ -1,0 +1,41 @@
+name: Release comparison read-only
+on: [push]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: |
+          git worktree add --detach /tmp/old 2cd75150879f8f86f2e9cb75e911df73a53bb008
+          cat >/tmp/compare.py <<'PY'
+          import json,sys
+          from pathlib import Path
+          sys.path.insert(0,str(Path.cwd()))
+          from scripts.vk_production import apply_verified_changes
+          from scripts.vk_language import parse_post
+          root=Path(sys.argv[1])
+          base=json.loads((root/'data/base.json').read_text())
+          posts=json.loads((root/'data/posts.json').read_text())['items']
+          previous=json.loads((root/'docs/schedule.json').read_text())
+          from datetime import date
+          periods=[tuple(map(date.fromisoformat,p)) for p in previous['periods']]
+          rows,notices,applied=apply_verified_changes(base['entries'],posts,periods,previous_base=base['entries'],previous_schedule=previous['entries'])
+          print(json.dumps(dict(rows=rows,notices=notices,applied=applied,parsed=[parse_post(p) for p in posts]),ensure_ascii=False,sort_keys=True))
+          PY
+          root="$PWD"
+          (cd /tmp/old && python /tmp/compare.py "$root") >/tmp/old.json
+          python /tmp/compare.py "$root" >/tmp/new.json
+          python - <<'PY'
+          import json
+          a=json.load(open('/tmp/old.json'));b=json.load(open('/tmp/new.json'))
+          print('OLD',a['applied'],a['notices'])
+          print('NEW',b['applied'],b['notices'])
+          print('PARSED',json.dumps(b['parsed'],ensure_ascii=False))
+          assert a['rows']==b['rows'], 'Schedule difference requires manual review'
+          assert set(a['applied'])<=set(b['applied']), 'Previously applied change lost'
+          PY
