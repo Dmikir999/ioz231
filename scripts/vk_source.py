@@ -43,11 +43,36 @@ def checked_items(value):
     return items
 
 
-def fetch_vk_posts():
-    result=request('wall.get',{'owner_id':OWNER,'count':100})
-    if not isinstance(result,dict) or type(result.get('count')) is not int:
-        raise ValueError('Некорректный ответ стены VK')
-    return checked_items(result)
+def fetch_vk_posts(periods=None):
+    """Scan the semester window, refusing incomplete or unstable pagination."""
+    if not periods:
+        result=request('wall.get',{'owner_id':OWNER,'count':100})
+        if not isinstance(result,dict) or type(result.get('count')) is not int:
+            raise ValueError('Некорректный ответ стены VK')
+        return checked_items(result)
+    cutoff=periods[0][0]-timedelta(days=30)
+    rows={}
+    offset=0
+    total=None
+    for _ in range(100):
+        result=request('wall.get',{'owner_id':OWNER,'count':100,'offset':offset})
+        if not isinstance(result,dict) or type(result.get('count')) is not int or result['count']<0:
+            raise ValueError('Некорректный ответ стены VK')
+        if total is None:total=result['count']
+        elif total!=result['count']:raise ValueError('Стена VK изменилась во время загрузки')
+        page=checked_items(result)
+        if not page:
+            if offset>=total:return list(rows.values())
+            raise ValueError('Неполная страница VK')
+        older=False
+        for post in page:
+            if post['id'] in rows:raise ValueError('Повтор публикации при загрузке VK')
+            rows[post['id']]=post
+            if not post.get('is_pinned') and not post.get('is_deleted'):
+                older=datetime.fromtimestamp(post['date'],TZ).date()<cutoff
+        offset+=len(page)
+        if offset>=total or older:return list(rows.values())
+    raise ValueError('Превышен предел полной синхронизации VK')
 
 
 def fetch_known_posts(ids):
