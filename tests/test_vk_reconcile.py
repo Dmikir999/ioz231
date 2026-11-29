@@ -105,6 +105,27 @@ class ContextTests(unittest.TestCase):
             self.assertEqual(report['status'],'review',report)
             self.assertEqual(result,base)
 
+    def test_year_boundary(self):
+        from datetime import date
+        p=post('#ИОЗ_231 — занятие доц. Нидерман перенесено с VIII пары 29.12 на VII пару 12.01.')
+        p['date']=int(datetime(2026,12,28,12,tzinfo=TZ).timestamp())
+        base=[lesson('2026-12-29','20:10')]
+        result,report=reconcile(base,p,[(date(2026,12,1),date(2027,1,31))])
+        self.assertEqual(report['status'],'applicable',report)
+        self.assertEqual(result[0]['date'],'2027-01-12')
+        result,report=reconcile(base,p,[(date(2026,12,1),date(2026,12,31))])
+        self.assertEqual(report['status'],'review')
+        self.assertEqual(result,base)
+
+    def test_date_validation_and_relative_dates(self):
+        from scripts.vk_language import date_values
+        stamp=int(datetime(2028,2,28,23,30,tzinfo=TZ).timestamp())
+        self.assertEqual(date_values('завтра',stamp),['2028-02-29'])
+        self.assertEqual(date_values('29 февраля',stamp),['2028-02-29'])
+        self.assertEqual(date_values('01.01.27',stamp),['2027-01-01'])
+        for invalid in ('31 ноября','31.11','29.02.2027'):
+            with self.assertRaises(ValueError):date_values(invalid,stamp)
+
     def test_multiple_room_clauses(self):
         r=parse_post(post('Изменение аудиторий на пятницу, 27 ноября:\n#ИОЗ_231 — занятия доц. Нидерман в ауд. 3407, занятия доц. Челноковой в ауд. 3205.'))
         self.assertFalse(r['requires_review'],r)
