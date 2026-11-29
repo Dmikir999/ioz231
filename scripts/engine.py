@@ -93,7 +93,10 @@ def run():
         LOG.warning('VK unavailable: %s',type(exc).__name__)
     # Only the verified production adapter can modify published VK lesson rows.
     from scripts.vk_production import apply_verified_changes
-    processed,notices,applied=apply_verified_changes(entries,relevant,periods)
+    previous_base=base.get('entries',[]) if not switching and base.get('group')==GROUP else []
+    previous_schedule=old.get('entries',[]) if not switching and old.get('group')==GROUP and old.get('periods')==config['periods'] else []
+    processed,notices,applied=apply_verified_changes(entries,relevant,periods,
+        previous_base=previous_base,previous_schedule=previous_schedule)
     # If an unavailable previously applied bulletin cannot be replayed safely,
     # do not silently publish a reverted timetable or advance either source cache.
     lost=retained_links(history,periods)-set(applied)
