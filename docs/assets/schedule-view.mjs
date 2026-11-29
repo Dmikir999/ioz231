@@ -9,6 +9,11 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
  if (/^https:\/\/cloud\.mail\.ru\/public\/[\w-]+\/[\w-]+$/.test(schedule?.source)) {
   document.querySelectorAll('[data-source-link]').forEach(link=>{link.href=schedule.source});
  }
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const activeNotices=(schedule?.notices||[]).filter(n=>{
+  const dates=[n.date,...(n.lesson_dates||[])].filter(Boolean);
+  return !dates.length||dates.some(value=>value>=today);
+ });
  const d=date(selected);
  $('agendaWeekday').textContent=capitalize(longNames[d.getUTCDay()]);
  $('dateTitle').textContent=`${fmt.format(d)}`;
@@ -67,7 +72,7 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
  if(usableSchedule(schedule)&&age>=24*3600000){
   banner+='<div class="alert'+(age>=48*3600000?' danger':'')+'"><strong>'+(checked?'Источники давно не проверялись':'Точное время проверки неизвестно')+'</strong>Перед занятиями сверь расписание с официальными источниками.</div>';
  }
- if((schedule?.notices||[]).some(n=>n.date===selected||n.lesson_dates?.includes(selected)||(!n.date&&!n.lesson_dates?.length)))banner+='<div class="alert"><strong>Есть изменения, требующие проверки</strong>Сверь их с официальным источником в разделе ниже расписания.</div>';
+ if(activeNotices.some(n=>n.date===selected||n.lesson_dates?.includes(selected)||(!n.date&&!n.lesson_dates?.length)))banner+='<div class="alert"><strong>Есть изменения, требующие проверки</strong>Сверь их с официальным источником в разделе ниже расписания.</div>';
  if(refreshError&&usableSchedule(schedule))banner='<div class="alert"><strong>Не удалось обновить расписание</strong>Показана последняя сохранённая версия. Проверь подключение и попробуй снова.</div>'+banner;
  $('banner').innerHTML=banner;
  const list=$('lessons'),nextList=document.createElement('div');
@@ -105,11 +110,11 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
   tags.push('<span class="source-tag bad">Расписание недоступно</span>');
  }else{
   tags.push(schedule.source_live===true?'<span class="source-tag good"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Расписание загружено из официальной таблицы ИГН</span></span>':'<span class="source-tag warn">Показано сохранённое расписание из таблицы ИГН</span>');
-  if(schedule.notices?.length)tags.push('<span class="source-tag warn">Есть объявления, требующие сверки: '+schedule.notices.length+'</span>');
+  if(activeNotices.length)tags.push('<span class="source-tag warn">Есть объявления, требующие сверки: ' +activeNotices.length+'</span>');
   tags.push(schedule.vk_ok===true?'<span class="source-tag good"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Публикации группы «Деканат ИГН» ВКонтакте получены</span></span>':'<span class="source-tag bad">Не удалось проверить изменения в группе «Деканат ИГН» ВКонтакте</span>');
  }
  $('verification').innerHTML=tags.join('');
- const review=(schedule?.notices||[]).filter(n=>n.date===selected || n.lesson_dates?.includes(selected)||(!n.date&&!n.lesson_dates?.length));$('reviewSection').hidden=!review.length;$('reviewLabel').textContent=`Требуют проверки (${review.length})`;
+ const review=activeNotices.filter(n=>n.date===selected || n.lesson_dates?.includes(selected)||(!n.date&&!n.lesson_dates?.length));$('reviewSection').hidden=!review.length;$('reviewLabel').textContent=`Требуют проверки (${review.length})`;
  $('reviews').innerHTML=review.slice(0,30).map(x=>`<div class="review"><strong>${h(x.reason||'Изменение требует проверки')}</strong><p>${h(x.text||'')}</p>${x.url&&/^https:\/\/vk\.com\/wall-?\d+_\d+$/.test(x.url)?`<a target="_blank" rel="noopener" href="${x.url}">Посмотреть пост ↗</a>`:''}</div>`).join('');
  const stamp=fullCheckTime(schedule);
  $('updated').textContent=stamp?new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(stamp)):'Точное время неизвестно';
