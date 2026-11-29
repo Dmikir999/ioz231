@@ -65,7 +65,27 @@ def time_values(text):
 
 def date_values(text,stamp):
     ref=datetime.fromtimestamp(stamp,old.TZ).date()
-    out=old.parse_dates(text,ref.year)
+    out=[]
+    for pattern in (old.DATE_RE,old.MONTH_RE):
+        for m in pattern.finditer(text):
+            day,month,year=m.groups()
+            month=int(month) if pattern is old.DATE_RE else old.MONTHS[month.lower()]
+            if year:
+                yy=int(year)
+                if yy<100:yy+=2000
+                out.append(date(yy,month,int(day)).isoformat())
+            else:
+                candidates=[]
+                for yy in (ref.year-1,ref.year,ref.year+1):
+                    try:candidates.append(date(yy,month,int(day)))
+                    except ValueError:pass
+                if not candidates:raise ValueError('Некорректная дата в публикации')
+                candidates.sort(key=lambda d:abs((d-ref).days))
+                if len(candidates)>1 and abs((candidates[0]-ref).days)==abs((candidates[1]-ref).days):
+                    raise ValueError('Неоднозначный год даты')
+                if abs((candidates[0]-ref).days)>183:
+                    raise ValueError('Год даты требует явного указания')
+                out.append(candidates[0].isoformat())
     for word,delta in [('сегодня',0),('завтра',1),('послезавтра',2)]:
         if re.search(r'\b'+word+r'\b',text,re.I):out.append((ref+timedelta(days=delta)).isoformat())
     return list(dict.fromkeys(out))

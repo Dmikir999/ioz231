@@ -3,7 +3,7 @@ from __future__ import annotations
 import copy
 from datetime import datetime
 from scripts import domain as old
-from scripts.vk_language import parse_post
+from scripts.vk_language import parse_post, date_values
 from scripts.vk_reconcile import reconcile
 
 HISTORY_FIELDS=('date','time','end','room','cancelled','subject','teacher','kind',
@@ -52,11 +52,12 @@ def apply_verified_changes(entries,posts,periods=None,*,previous_base=(),previou
             reason=report.get('reason') or '; '.join(x.get('reason','') for x in report['operations'] if x['status']=='review')
         except (ValueError,TypeError,KeyError,IndexError,OverflowError) as exc:
             reason='Не удалось безопасно обработать публикацию: '+type(exc).__name__
-        year=datetime.fromtimestamp(p.get('date') or datetime.now(old.TZ).timestamp(),old.TZ).year
+        try:lesson_dates=date_values(p.get('text',''),p.get('date') or datetime.now(old.TZ).timestamp())
+        except (ValueError,TypeError,OverflowError,OSError):lesson_dates=[]
         notices.append({'post_id':p['id'],'post_owner':p.get('owner_id',0),'text':old._norm(p.get('text',''))[:600],
                         'timestamp':p.get('date',0),'edited':p.get('edited',0),'url':url,
                         'status':'review','reason':reason or 'Требуется сверка',
-                        'lesson_dates':old.parse_dates(p.get('text',''),year)})
+                        'lesson_dates':lesson_dates})
     schedule.sort(key=lambda e:(e['date'],e['time'],e['subject']))
     if journal is not None:
         journal.extend(events)

@@ -101,12 +101,7 @@ def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedul
         raise ValueError('Дополнительные условия публикации требуют проверки')
     if re.search(r'\bпо\s+дисциплин[еы]\b',op['text'],re.I) and not op.get('subject_evidence'):
         raise ValueError('Не удалось однозначно определить дисциплину')
-    # Invalid date tokens must never be treated as an omitted source date.
-    for token in old.DATE_RE.finditer(op['text']):
-        day,month,year=token.groups()
-        try:
-            date(int(year or 2026)+(2000 if year and len(year)==2 else 0),int(month),int(day))
-        except ValueError:raise ValueError('Некорректная дата в публикации')
+    # Date tokens are validated by the language parser against publication time.
     if typ not in ('room','cancel','transfer','scheduled'):raise ValueError('Тип изменения требует отдельной сверки')
     source=op['source_date'];destination=op['destination_date']
     for d in (source,destination):
