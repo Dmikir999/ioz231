@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -23,7 +25,12 @@ jobs:
           git fetch --no-tags origin "$BASE_SHA"
           git worktree add --detach /tmp/vk-baseline "$BASE_SHA"
           cp scripts/vk_context_audit.py /tmp/vk-baseline/scripts/vk_context_audit.py
+          mkdir -p /tmp/vk-history
+          git log --format=%H "$BASE_SHA" -- data/base.json | head -n 500 > /tmp/vk-history-shas
+          while read -r sha; do
+            git show "$sha:data/base.json" > "/tmp/vk-history/$sha.json"
+          done < /tmp/vk-history-shas
           echo BASELINE
-          (cd /tmp/vk-baseline && python -m scripts.vk_context_audit "$GITHUB_WORKSPACE/data/base.json" "$GITHUB_WORKSPACE/data/posts.json")
+          (cd /tmp/vk-baseline && python -m scripts.vk_context_audit "$GITHUB_WORKSPACE/data/base.json" "$GITHUB_WORKSPACE/data/posts.json" --history /tmp/vk-history/*.json)
           echo CANDIDATE
-          python -m scripts.vk_context_audit data/base.json data/posts.json
+          python -m scripts.vk_context_audit data/base.json data/posts.json --history /tmp/vk-history/*.json
