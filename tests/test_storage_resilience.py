@@ -24,3 +24,11 @@ class StorageResilienceTests(unittest.TestCase):
             with self.assertRaises(ValueError):write_json(p,{'bad':float('nan')})
             self.assertEqual(read_json(p,{},strict=True),{'ok':True})
             self.assertEqual(list(Path(d).iterdir()),[p])
+
+    def test_nonfinite_snapshot_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'snapshot.json'
+            for value in ('NaN','Infinity','-Infinity'):
+                p.write_text('{"value":'+value+'}')
+                with self.assertRaises(ValueError):
+                    read_json(p,{},strict=True)
