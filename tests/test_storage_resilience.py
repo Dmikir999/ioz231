@@ -32,3 +32,18 @@ class StorageResilienceTests(unittest.TestCase):
                 p.write_text('{"value":'+value+'}')
                 with self.assertRaises(ValueError):
                     read_json(p,{},strict=True)
+
+    def test_snapshot_batch_preflight(self):
+        from scripts.storage import write_snapshots
+        with tempfile.TemporaryDirectory() as d:
+            a,b=Path(d)/'base.json',Path(d)/'schedule.json'
+            write_json(a,{'old':1})
+            write_json(b,{'old':2})
+            with self.assertRaises(ValueError):
+                write_snapshots([(a,{'new':1}),(b,{'bad':float('nan')})])
+            self.assertEqual(read_json(a,{}),{'old':1})
+            self.assertEqual(read_json(b,{}),{'old':2})
+            self.assertEqual(set(Path(d).iterdir()),{a,b})
+            write_snapshots([(a,{'new':1}),(b,{'new':2})])
+            self.assertEqual(read_json(a,{}),{'new':1})
+            self.assertEqual(read_json(b,{}),{'new':2})
