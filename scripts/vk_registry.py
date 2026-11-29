@@ -17,7 +17,7 @@ def build_registry(history, periods, applied, notices, events, outcomes):
         outcome=outcomes.get(url,'unclassified')
         if url in applied:
             outcome='applied'
-        elif url in reviews:
+        elif url in reviews and outcome!='error':
             outcome='review'
         elif state=='irrelevant':
             outcome='irrelevant'
