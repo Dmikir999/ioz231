@@ -16,4 +16,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m scripts.vk_context_audit data/base.json data/posts.json
+      - name: Compare baseline and candidate on identical inputs
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          git fetch --no-tags origin "$BASE_SHA"
+          git worktree add --detach /tmp/vk-baseline "$BASE_SHA"
+          cp scripts/vk_context_audit.py /tmp/vk-baseline/scripts/vk_context_audit.py
+          echo BASELINE
+          (cd /tmp/vk-baseline && python -m scripts.vk_context_audit "$GITHUB_WORKSPACE/data/base.json" "$GITHUB_WORKSPACE/data/posts.json")
+          echo CANDIDATE
+          python -m scripts.vk_context_audit data/base.json data/posts.json
