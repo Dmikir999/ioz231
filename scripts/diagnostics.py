@@ -17,7 +17,7 @@ def diagnostics(payload,now):
         'vk_freshness':freshness(payload.get('vk_checked_at'),now),
         'excel_live':payload.get('source_live') is True,
         'vk_verified':payload.get('vk_ok') is True,
-        'review_count':len(payload.get('notices',[])),
+        'review_count':sum(r.get('status') in ('review','error') for r in payload['change_registry']) if 'change_registry' in payload else len(payload.get('notices',[])),
         'applied_count':len(set(payload.get('applied_change_links',[]))),
         'warning_count':len(payload.get('warnings',[])),
         'error_count':len(payload.get('errors',[])),
