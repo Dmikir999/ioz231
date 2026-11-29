@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 
 STAMP_KEYS = frozenset(('updated_at', 'checked_at', 'excel_checked_at',
                         'vk_checked_at', 'sources_checked_at'))
-HEARTBEAT = timedelta(hours=1)
+HEARTBEAT = timedelta(minutes=15)
 
 
 def should_publish(old, candidate, now, *, force=False):

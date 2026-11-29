@@ -130,4 +130,42 @@ class ContextTests(unittest.TestCase):
         r=parse_post(post('Изменение аудиторий на пятницу, 27 ноября:\n#ИОЗ_231 — занятия доц. Нидерман в ауд. 3407, занятия доц. Челноковой в ауд. 3205.'))
         self.assertFalse(r['requires_review'],r)
         self.assertEqual([x['rooms'] for x in r['operations']],[['3407'],['3205']])
+    def test_numbered_cancellation_single_group(self):
+        base=[lesson('2026-11-27','18:40'),lesson('2026-11-27','20:10')]
+        result,report=reconcile(base,post('#ИОЗ_231 — VII пара 27.11 отменена.'))
+        self.assertEqual(report['status'],'applicable',report)
+        self.assertTrue(result[0]['cancelled'])
+        self.assertFalse(result[1].get('cancelled',False))
+
+    def test_numbered_cancellation_multiple_groups_rejected(self):
+        base=[lesson('2026-11-27','18:40')]
+        result,report=reconcile(base,post('#ИОЗ_231, #ИОЗ_232 — VII пара 27.11 отменена.'))
+        self.assertEqual(report['status'],'review')
+        self.assertEqual(result,base)
+
+    def test_numbered_cancellation_parallel_rejected(self):
+        base=[dict(lesson('2026-11-27','18:40'),parallel_id='p')]
+        result,report=reconcile(base,post('#ИОЗ_231 — VII пара 27.11 отменена.'))
+        self.assertEqual(report['status'],'review')
+        self.assertEqual(result,base)
+
+    def test_tentative_heading_blocks_transfer(self):
+        base=[lesson('2026-12-11','20:10')]
+        result,report=reconcile(base,post('Предварительно:\n#ИОЗ_231 — занятие доц. Нидерман перенесено с VIII пары 11.12 на VII пару 27.11.'))
+        self.assertEqual(report['status'],'review')
+        self.assertEqual(result,base)
+
+    def test_negated_cancellation_is_not_cancellation(self):
+        base=[lesson('2026-11-27','18:40')]
+        result,report=reconcile(base,post('#ИОЗ_231 — VII пара 27.11 не отменена.'))
+        self.assertEqual(report['status'],'review')
+        self.assertEqual(result,base)
+
+    def test_exact_subject_room_change(self):
+        base=[lesson('2026-11-27','18:40')]
+        p=post('Изменение аудиторий 27.11:\n#ИОЗ_231 — дисциплина «История», VII пара, ауд. 3205.')
+        result,report=reconcile(base,p)
+        self.assertEqual(report['status'],'applicable',report)
+        self.assertEqual(result[0]['room'],'3205')
+
 if __name__=='__main__':unittest.main()

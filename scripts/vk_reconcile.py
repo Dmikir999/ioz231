@@ -75,6 +75,17 @@ def verify_reflected_transfer(done,op,source,destination,a,b,url,previous_base,p
         return len(candidates)==1
     if all(published_match(e,t) for e,t in zip(ordered,a)):
         return True
+    # Excel row IDs may change after a move. Require unique prior attribution
+    # by exact academic identity, original slot and destination, not just ID.
+    def attributed_match(e,t):
+        candidates=[p for p in previous_schedule if p.get('change_url')==url
+                    and p.get('changed') is True and not p.get('cancelled')
+                    and not p.get('parallel_id') and p.get('date')==destination
+                    and p.get('time')==e['time'] and p.get('previous_date')==source
+                    and p.get('previous_time')==t and same_lesson(p,e)]
+        return len(candidates)==1
+    if all(attributed_match(e,t) for e,t in zip(ordered,a)):
+        return True
     if not previous_base:
         return False
     old_source=target_rows(previous_base,op,source,a)
@@ -108,10 +119,14 @@ def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedul
         if d and periods and not any(a<=date.fromisoformat(d)<=b for a,b in periods):
             raise ValueError('Дата вне учебного периода')
     a=slots(op,'source');b=slots(op,'destination')
+    if typ=='transfer' and (a!=sorted(set(a)) or b!=sorted(set(b))):
+        raise ValueError('Порядок исходных или новых пар неоднозначен')
     if typ=='transfer' and source==destination and a and set(a)==set(b):raise ValueError('Исходные и новые пары совпадают')
     if typ=='transfer' and any(t not in ENDS for t in b):raise ValueError('Новое время не подтверждено сеткой пар ИОЗ-231')
-    if typ in ('transfer','room') and not op['teachers']:raise ValueError('Не указан преподаватель изменения')
-    if typ=='cancel' and not op['teachers'] and not op.get('all_day'):raise ValueError('Не указано, чьи занятия отменены')
+    if typ=='transfer' and not op['teachers']:raise ValueError('Не указан преподаватель изменения')
+    if typ=='room' and not op['teachers'] and not (a and len(op['groups'])==1 and op.get('subject_evidence')):
+        raise ValueError('Не указан преподаватель изменения')
+    if typ=='cancel' and not op['teachers'] and not op.get('all_day') and not (a and len(op['groups'])==1 and re.match(r'^\s*(?:[IVX]+|\d+)\s*[-–]?\s*(?:я\s+)?пара\b',op['text'],re.I)):raise ValueError('Не указано, чьи занятия отменены')
     if not op['teachers'] and not (a or op.get('all_day')):raise ValueError('Не определена исходная запись')
     if len(op['rooms'])>1:raise ValueError('Не определено распределение аудиторий')
     if any(t not in ENDS for t in a+b):raise ValueError('Время не подтверждено сеткой пар ИОЗ-231')
@@ -163,6 +178,11 @@ def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedul
     if not matches or (a and {e['time'] for e in matches}!=set(a)):raise ValueError('Не найдены все исходные занятия')
     if typ in ('room','cancel') and not a and not op.get('all_day') and len(matches)>1 and re.search(r'\b(?:занятие|лекция|практическое занятие|пара)\b',op['text'],re.I):
         raise ValueError('Указано одно занятие, найдено несколько')
+    if typ=='cancel' and not op['teachers'] and not op.get('all_day'):
+        if len(matches)!=len(a) or any(e.get('parallel_id') for e in matches):
+            raise ValueError('Отмена по номеру пары не подтверждена однозначно')
+    if typ=='room' and not op['teachers'] and (len(matches)!=len(a) or any(e.get('parallel_id') for e in matches)):
+        raise ValueError('Смена аудитории по дисциплине неоднозначна')
     if typ=='room' and not room:raise ValueError('Нет новой аудитории')
     if typ=='cancel' and not op.get('all_day') and any(e.get('parallel_id') for e in matches):raise ValueError('Параллельные занятия требуют проверки')
     if typ=='cancel' and not op.get('all_day') and not op['teachers'] and len({e['time'] for e in matches})!=len(matches):raise ValueError('Неоднозначная отмена')
@@ -179,7 +199,7 @@ def reconcile(entries,post,periods=None,*,previous_base=(),previous_schedule=())
     # Explicit target references must not be lost by malformed group headers.
     text=normalize(post.get('text',''))
     mentions_target=old._target(text)
-    if post.get('attachments'):
+    if post.get('attachments') or post.get('copy_history'):
         return copy.deepcopy(entries),{'status':'review' if mentions_target else 'irrelevant','reason':'Вложение требует проверки','operations':[]}
     if post.get('owner_id')!=-70091881 or not isinstance(post.get('id'),int) or not post.get('date'):
         return copy.deepcopy(entries),{'status':'review','reason':'Некорректный источник публикации','operations':[]}

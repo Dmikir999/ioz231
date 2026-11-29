@@ -43,11 +43,41 @@ def checked_items(value):
     return items
 
 
-def fetch_vk_posts():
-    result=request('wall.get',{'owner_id':OWNER,'count':100})
-    if not isinstance(result,dict) or type(result.get('count')) is not int:
-        raise ValueError('Некорректный ответ стены VK')
-    return checked_items(result)
+def fetch_vk_posts(*, since=None, max_pages=100):
+    """Read overlapping pages up to a time boundary; fail closed on gaps."""
+    def page(offset):
+        params={'owner_id':OWNER,'count':100}
+        if offset:
+            params['offset']=offset
+        result=request('wall.get',params)
+        if not isinstance(result,dict) or type(result.get('count')) is not int or result['count']<0:
+            raise ValueError('Некорректный ответ стены VK')
+        items=checked_items(result)
+        if len(items)>100 or len({p['id'] for p in items})!=len(items):
+            raise ValueError('Некорректная страница VK')
+        return result['count'],items
+
+    total,first=page(0)
+    if since is None:
+        return first
+    rows={}
+    previous=None
+    offset=0
+    for _ in range(max_pages):
+        count,items=(total,first) if offset==0 else page(offset)
+        if count!=total or len(items)!=min(100,max(0,total-offset)):
+            raise RuntimeError('История VK изменилась или неполна')
+        if previous is not None and [p['id'] for p in previous[-10:]] != [p['id'] for p in items[:10]]:
+            raise RuntimeError('Разрыв страниц VK')
+        rows.update((p['id'],p) for p in items)
+        dated=[p['date'] for p in items if not p.get('is_deleted') and not p.get('is_pinned')]
+        if offset+len(items)>=total or (dated and max(dated)<since):
+            if page(0)!=(total,first):
+                raise RuntimeError('Стена VK изменилась во время проверки')
+            return list(rows.values())
+        previous=items
+        offset+=90
+    raise RuntimeError('Превышен предел восстановления истории VK')
 
 
 def fetch_known_posts(ids):
@@ -55,7 +85,7 @@ def fetch_known_posts(ids):
     for offset in range(0,len(ids),50):
         batch=ids[offset:offset+50]
         result=checked_items(request('wall.getById',{'posts':','.join(f'{OWNER}_{i}' for i in batch)}))
-        if any(p['id'] not in batch for p in result):
+        if len({p['id'] for p in result})!=len(result) or any(p['id'] not in batch for p in result):
             raise ValueError('Неожиданная публикация VK')
         rows.extend(result)
     return rows
@@ -78,9 +108,14 @@ def active_posts(history, periods):
             and (p.get('state','active')=='active' or p.get('state')=='unavailable' and p.get('retain_applied') is True) and _target(p.get('text','')) and in_semester(p,periods)]
 
 
+def has_external_content(post):
+    return bool(post.get('attachments') or post.get('copy_history'))
+
+
 def snapshot(post):
     return {'id':post['id'],'owner_id':OWNER,'date':post['date'],'edited':post.get('edited',0),
-            'text':post['text'],'attachments':[{'type':a.get('type','')} for a in post.get('attachments',[]) if isinstance(a,dict)]}
+            'text':post['text'],'attachments':[{'type':a.get('type','unknown') if isinstance(a,dict) else 'unknown'} for a in post.get('attachments',[])],
+            **({'copy_history':True} if post.get('copy_history') else {})}
 
 
 def post_url(post):
@@ -95,11 +130,14 @@ def retained_links(history, periods):
 def sync_history(previous, recent, lookup, periods, *, applied_links=()):
     applied_links=set(applied_links)
     known={p['id']:dict(p) for p in previous if isinstance(p,dict) and type(p.get('id')) is int and p.get('owner_id')==OWNER}
-    visible={p['id']:p for p in checked_items(recent)}
+    recent=checked_items(recent)
+    if len({p['id'] for p in recent})!=len(recent):
+        raise ValueError('Повторяющиеся публикации VK')
+    visible={p['id']:p for p in recent}
     missing=sorted(i for i,p in known.items() if i not in visible and in_semester(p,periods))
     if missing:
         found=checked_items(lookup(missing))
-        if any(p['id'] not in missing for p in found):
+        if len({p['id'] for p in found})!=len(found) or any(p['id'] not in missing for p in found):
             raise ValueError('Неожиданная публикация VK')
         visible.update((p['id'],p) for p in found)
     for ident in set(visible)|set(missing):
@@ -113,15 +151,23 @@ def sync_history(previous, recent, lookup, periods, *, applied_links=()):
                               and (post_url(old) in applied_links or old.get('retain_applied') is True)}
             continue
         if not _target(post['text']):
+            if has_external_content(post) and in_semester(post,periods):
+                if old and (post_url(old) in applied_links or old.get('retain_applied') is True):
+                    known[ident]={**old,'state':'unavailable','unavailable_reason':'attachment_review','retain_applied':True}
+                else:
+                    known[ident]={**snapshot(post),'state':'attachment_review'}
+                continue
             if old:
                 known[ident]={**snapshot(post),'state':'irrelevant'}
             continue
         known[ident]=snapshot(post)
     warnings=[]
     for p in known.values():
+        if p.get('state')=='attachment_review' and in_semester(p,periods):
+            warnings.append(f'Публикация VK №{p["id"]}: вложение или пересланная запись без подтверждённой группы; требуется сверка.')
         if p.get('state')!='unavailable' or not in_semester(p,periods):
             continue
-        cause='удалена' if p.get('unavailable_reason')=='deleted' else 'не возвращается API'
+        cause={'deleted':'удалена','attachment_review':'изменена на вложение без подтверждённой группы'}.get(p.get('unavailable_reason'),'не возвращается API')
         action=('Сохранено последнее подтверждённое изменение; требуется сверка.'
                 if p.get('retain_applied') else 'Изменение не применяется; требуется сверка.')
         warnings.append(f'Публикация VK №{p["id"]}: {cause}. {action}')

@@ -7,8 +7,8 @@ from scripts.compare_published import matches
 class PublicationPolicyTests(unittest.TestCase):
     def setUp(self):
         self.now=datetime(2026,11,29,1,0,tzinfo=timezone.utc)
-        self.old={'checked_at':(self.now-timedelta(minutes=15)).isoformat(),
-                  'sources_checked_at':(self.now-timedelta(minutes=15)).isoformat(),
+        self.old={'checked_at':(self.now-timedelta(minutes=14)).isoformat(),
+                  'sources_checked_at':(self.now-timedelta(minutes=14)).isoformat(),
                   'source_live':True,'vk_ok':True,'entries':[{'id':'one'}],'warnings':[]}
         self.new={**self.old,'checked_at':self.now.isoformat(),'sources_checked_at':self.now.isoformat()}
 
@@ -16,7 +16,7 @@ class PublicationPolicyTests(unittest.TestCase):
         self.assertFalse(should_publish(self.old,self.new,self.now))
 
     def test_heartbeat_and_force(self):
-        old={**self.old,'checked_at':(self.now-timedelta(hours=1)).isoformat()}
+        old={**self.old,'checked_at':(self.now-timedelta(minutes=15)).isoformat()}
         self.assertTrue(should_publish(old,self.new,self.now))
         self.assertTrue(should_publish(self.old,self.new,self.now,force=True))
 
@@ -35,3 +35,23 @@ class PublicationPolicyTests(unittest.TestCase):
         self.assertFalse(matches(index,'{"a":1}',index,'{"a":2}'))
         self.assertFalse(matches(index,'{"a":1}',index.replace('1234','4321'),'{"a":1}'))
         self.assertFalse(matches(index,'{"a":1}','no build','{"a":1}'))
+
+    def test_public_verification_fails_closed_and_recovers(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from scripts import compare_published as verifier
+        index='<meta name="app-build" content="1234567890abcdef">'
+        with tempfile.TemporaryDirectory() as directory:
+            site=Path(directory)
+            (site/'index.html').write_text(index)
+            (site/'schedule.json').write_text('{"a":1}')
+            with patch.object(verifier,'SITE',site):
+                with patch.object(verifier,'fetch',side_effect=OSError('offline')):
+                    self.assertEqual(verifier.main(),1)
+                with patch.object(verifier,'fetch',side_effect=[index.encode(),b'{"a":2}']):
+                    self.assertEqual(verifier.main(),1)
+                with patch.object(verifier,'fetch',side_effect=[index.encode(),b'invalid']):
+                    self.assertEqual(verifier.main(),1)
+                with patch.object(verifier,'fetch',side_effect=[index.encode(),b'{"a":1}']):
+                    self.assertEqual(verifier.main(),0)
