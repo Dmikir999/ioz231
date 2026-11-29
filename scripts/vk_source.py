@@ -78,9 +78,14 @@ def active_posts(history, periods):
             and (p.get('state','active')=='active' or p.get('state')=='unavailable' and p.get('retain_applied') is True) and _target(p.get('text','')) and in_semester(p,periods)]
 
 
+def has_external_content(post):
+    return bool(post.get('attachments') or post.get('copy_history'))
+
+
 def snapshot(post):
     return {'id':post['id'],'owner_id':OWNER,'date':post['date'],'edited':post.get('edited',0),
-            'text':post['text'],'attachments':[{'type':a.get('type','')} for a in post.get('attachments',[]) if isinstance(a,dict)]}
+            'text':post['text'],'attachments':[{'type':a.get('type','unknown') if isinstance(a,dict) else 'unknown'} for a in post.get('attachments',[])],
+            **({'copy_history':True} if post.get('copy_history') else {})}
 
 
 def post_url(post):
@@ -113,12 +118,17 @@ def sync_history(previous, recent, lookup, periods, *, applied_links=()):
                               and (post_url(old) in applied_links or old.get('retain_applied') is True)}
             continue
         if not _target(post['text']):
+            if has_external_content(post) and in_semester(post,periods):
+                known[ident]={**snapshot(post),'state':'attachment_review'}
+                continue
             if old:
                 known[ident]={**snapshot(post),'state':'irrelevant'}
             continue
         known[ident]=snapshot(post)
     warnings=[]
     for p in known.values():
+        if p.get('state')=='attachment_review' and in_semester(p,periods):
+            warnings.append(f'Публикация VK №{p["id"]}: вложение или пересланная запись без подтверждённой группы; требуется сверка.')
         if p.get('state')!='unavailable' or not in_semester(p,periods):
             continue
         cause='удалена' if p.get('unavailable_reason')=='deleted' else 'не возвращается API'
