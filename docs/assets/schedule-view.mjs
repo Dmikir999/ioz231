@@ -64,9 +64,7 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
  }else if(schedule.source_live===false && (schedule.errors||[]).some(x=>x.startsWith('Источник Excel:'))){
   banner='<div class="alert"><strong>Excel пока не удалось перепроверить</strong>Показана последняя сохранённая версия исходного расписания. Новые правки самой таблицы могут отсутствовать.</div>';
  }
- if(schedule?.warnings?.length){
-  banner+=`<div class="alert"><strong>Есть замечания при загрузке</strong>${h(schedule.warnings[0])}</div>`;
- } 
+ // Parser warnings remain in schedule diagnostics, not in the student-facing banner.
  const checked=fullCheckTime(schedule);
  const age=checked?Math.max(0,Date.now()-Date.parse(checked)):Infinity;
  if(usableSchedule(schedule)&&age>=24*3600000){
