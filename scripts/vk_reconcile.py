@@ -4,7 +4,7 @@ import copy
 import re
 from datetime import date
 from scripts import domain as old
-from scripts.vk_language import parse_post, QUALIFIED_TAG, GROUP_LINE, group_id, normalize, ROOMS
+from scripts.vk_language import parse_post, QUALIFIED_TAG, GROUP_LINE, group_id, normalize, ROOMS, TEACHER
 from scripts.teacher_identity import forms, surname
 
 SLOTS={i:old.PAIR_TIMES[k][0] for i,k in enumerate(('V','VI','VII','VIII'),5)}
@@ -199,6 +199,64 @@ def reconcile_retained_source(entries, matches, op, destination, times, room, ur
     return True
 
 
+def replace_slot_field(entries, op, times, url, previous_base, previous_schedule):
+    if op['groups'] != [old.GROUP] or len(times) != 1 or not op['source_date']:
+        raise ValueError('Для замены нужны точные группа, дата и одна пара')
+    def at_slot(rows):
+        return [row for row in rows if row.get('group') == old.GROUP and not row.get('cancelled')
+                and row['date'] == op['source_date'] and row['time'] == times[0]]
+    matches = at_slot(entries)
+    if len(matches) != 1 or matches[0].get('parallel_id'):
+        raise ValueError('На указанное время нет одной однозначной пары')
+    row = matches[0]
+    field = op['field']
+    before, after = op['old_value'], op['new_value']
+    if field == 'teacher':
+        catalogue = {record.get('teacher', '') for records in (entries, previous_base, previous_schedule)
+                     for record in records if record.get('group') == old.GROUP}
+        catalogue.update(record['previous_teacher'] for record in at_slot(previous_schedule)
+                         if record.get('change_url') == url and record.get('previous_teacher')
+                         and record.get('id') == row.get('id') and record.get('changed') is True)
+        def identity(raw):
+            named = TEACHER.fullmatch(raw)
+            if not named:
+                raise ValueError('Не указана фамилия преподавателя')
+            def title_and_initials(text, match):
+                prefix = re.sub(r'\s+', '', text[:match.start(1)].casefold())
+                return re.sub(r'^ст\.преп\.', 'ст.пр.', prefix)
+            prefix = title_and_initials(raw, named)
+            people = set()
+            for teacher in catalogue:
+                known = TEACHER.fullmatch(teacher or '')
+                if (known and surname(named[1]) in forms(teacher)
+                        and title_and_initials(teacher, known).startswith(prefix)):
+                    people.add(teacher)
+            if len(people) != 1:
+                raise ValueError('Преподаватель не подтверждён однозначно в расписании')
+            return people.pop()
+        before, after = identity(before), identity(after)
+    if before == after:
+        raise ValueError('Исходное и новое значения совпадают')
+    previous_key = 'previous_' + field
+    if row.get(field) != before:
+        def corroborates(rows, published):
+            candidates = at_slot(rows)
+            if len(candidates) != 1:
+                return False
+            prior = candidates[0]
+            unchanged = ('id', 'subject', 'kind', 'teacher' if field == 'room' else 'room')
+            if prior.get('parallel_id') or any(prior.get(key) != row.get(key) for key in unchanged):
+                return False
+            if published:
+                return (prior.get('changed') is True and prior.get('change_url') == url
+                        and prior.get(field) == after and prior.get(previous_key) == before)
+            return prior.get(field) == before
+        if row.get(field) != after or not (corroborates(previous_base, False) or corroborates(previous_schedule, True)):
+            raise ValueError('Исходное значение замены не совпадает с расписанием')
+    row.update({field: after, previous_key: before, 'changed': True, 'change_url': url})
+    return 1, 'Замена подтверждена для указанной пары'
+
+
 def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedule=(),
                       excel_history=(),announced_at=None):
     if op.get('subgroup') or 'ИОЗ-231' not in op.get('groups',[]):
@@ -212,7 +270,7 @@ def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedul
     if re.search(r'\bпо\s+дисциплин[еы]\b',op['text'],re.I) and not op.get('subject_evidence'):
         raise ValueError('Не удалось однозначно определить дисциплину')
     # Date tokens are validated by the language parser against publication time.
-    if typ not in ('room','cancel','transfer','scheduled'):raise ValueError('Тип изменения требует отдельной сверки')
+    if typ not in ('room','cancel','transfer','scheduled','field_replacement'):raise ValueError('Тип изменения требует отдельной сверки')
     # The resolver handles one source and one destination date per operation.
     # Never silently use the first date from a multi-date announcement.
     if len(op.get('source_dates',[]))>1 or len(op.get('destination_dates',[]))>1:
@@ -222,6 +280,10 @@ def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedul
         if d and periods and not any(a<=date.fromisoformat(d)<=b for a,b in periods):
             raise ValueError('Дата вне учебного периода')
     a=slots(op,'source');b=slots(op,'destination')
+    if typ == 'field_replacement':
+        if any(time not in ENDS for time in a):
+            raise ValueError('Время не подтверждено сеткой пар')
+        return replace_slot_field(entries, op, a, url, previous_base, previous_schedule)
     if typ=='transfer' and (a!=sorted(set(a)) or b!=sorted(set(b))):
         raise ValueError('Порядок исходных или новых пар неоднозначен')
     if typ=='transfer' and source==destination and a and set(a)==set(b):raise ValueError('Исходные и новые пары совпадают')

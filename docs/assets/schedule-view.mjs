@@ -5,6 +5,24 @@ const h=s=>String(s??'').replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt
 const uiIcons={"practice":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m15 5 4 4M4 20l4.5-1 12-12a2.8 2.8 0 0 0-4-4l-12 12L4 20Z\"/></svg>","lecture":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 6c-2.5-2-6-2-10-1v14c4-1 7.5-1 10 1 2.5-2 6-2 10-1V5c-4-1-7.5-1-10 1v14\"/></svg>","room":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z\"/><circle cx=\"12\" cy=\"10\" r=\"2.5\"/></svg>","teacher":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"7\" r=\"4\"/><path d=\"M3 21v-2a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6v2Z\"/></svg>","other":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"2\"/><path d=\"M9 8h6m-6 4h6m-6 4h4\"/></svg>"};
 function kindIcon(kind){return /практик|семинар|лаборатор/i.test(kind||'')?uiIcons.practice:/лекци/i.test(kind||'')?uiIcons.lecture:uiIcons.other}
 
+export function lessonChangeLabel(lesson, before) {
+ if (lesson.cancelled) return 'Отменена';
+ const labels = [];
+ const changed = key => !before?.change_url || before[key] !== lesson[key] ||
+   before['previous_' + key] !== lesson['previous_' + key];
+ if (lesson.previous_time && (changed('date') || changed('time'))) {
+  const origin = lesson.previous_date && lesson.previous_date !== lesson.date
+   ? shortFmt.format(date(lesson.previous_date)) + ', ' + lesson.previous_time : lesson.previous_time;
+  labels.push('Перенос с ' + origin);
+ }
+ if (lesson.previous_teacher && changed('teacher')) labels.push('Замена преподавателя: ' + lesson.previous_teacher + ' → ' + lesson.teacher);
+ if (changed('room') && lesson.room) {
+  if (lesson.previous_room) labels.push('Смена аудитории: ' + lesson.previous_room + ' → ' + lesson.room);
+  else if (lesson.previous_room === '') labels.push('Новая аудитория: ' + lesson.room);
+ }
+ return labels.join(' · ') || (lesson.changed ? 'Изменено' : '');
+}
+
 export function renderScheduleView({schedule,selected,calendarSubject,refreshError},{chooseCalendarSubject,cancelLessonMotion,syncSubjectHint}){
  if (/^https:\/\/cloud\.mail\.ru\/public\/[\w-]+\/[\w-]+$/.test(schedule?.source)) {
   document.querySelectorAll('[data-source-link]').forEach(link=>{link.href=schedule.source});
@@ -29,6 +47,8 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
   if(!previous||entry.date>previous.date||(entry.date===previous.date&&String(entry.time||'')>String(previous.time||'')))finalBySubject.set(key,entry);
  }
  const groups=new Map();
+ const latestChanges=new Map((Array.isArray(schedule?.change_history) ? schedule.change_history : [])
+  .filter(event=>event?.lesson_id).map(event=>[event.lesson_id,event]));
  const cards=[];
  for(const e of lessons){
   const key=e.parallel_id && JSON.stringify([e.parallel_id,e.time,e.end]);
@@ -87,14 +107,8 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
   const sections=variants.map(e=>{
   const subjectKey=String(e.subject||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('ru-RU');
   const finalBadge=!e.cancelled&&finalBySubject.get(subjectKey)===e?'<div class="final-semester-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4m0 0c5-4 9 4 14 0v11c-5 4-9-4-14 0"/></svg><span class="final-label">Заключительная пара в семестре</span></div>':'';
-  const previousSlot=e.previous_date&&e.previous_date!==e.date
-   ?`${shortFmt.format(date(e.previous_date))}, ${e.previous_time}`:e.previous_time;
-  let flag='';
-  if(e.cancelled)flag='Отменена';
-  else if(previousSlot)flag=`Перенос с ${previousSlot}`;
-  else if(e.previous_room)flag=`Смена аудитории: ${e.previous_room} → ${e.room}`;
-  else if(e.previous_room===''&&e.room)flag=`Новая аудитория: ${e.room}`;
-  else if(e.changed)flag='Изменено';
+  const event=latestChanges.get(e.id);
+  const flag=lessonChangeLabel(e,event?.url===e.change_url ? event?.before : undefined);
   const changeIcon=e.cancelled?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7a9 9 0 0 0-15-2L2 8m0-5v5h5M4 17a9 9 0 0 0 15 2l3-3m0 5v-5h-5"/></svg>';
   const flagContent=flag?(e.change_url&&/^https:\/\/vk\.com\/wall-?\d+_\d+$/.test(e.change_url)?`<a href="${e.change_url}" class="change-badge" target="_blank" rel="noopener">${changeIcon}<span class="change-label">${h(flag)}</span><span class="change-link-arrow" aria-hidden="true">↗</span></a>`:`<span class="change-badge">${changeIcon}<span class="change-label">${h(flag)}</span></span>`):'';
   return `<section class="lesson-option"><div class="subject">${h(e.subject)}</div><div class="details"><span class="chip${calendarKind(e.kind)===0?' calendar-kind-lecture':calendarKind(e.kind)===1?' calendar-kind-practice':''}">${kindIcon(e.kind)}${h(e.kind||'Занятие')}</span>${e.room?`<span class="chip room">${uiIcons.room}Ауд. ${h(e.room)}</span>`:''}</div>${e.teacher?`<div class="teacher">${uiIcons.teacher}<span>${h(e.teacher)}</span></div>`:''}${flagContent}${finalBadge}</section>`;

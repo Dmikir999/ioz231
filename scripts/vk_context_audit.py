@@ -42,6 +42,8 @@ def evaluate(entries, posts, periods=None, *, previous_base=(), previous_schedul
     effects_by_url = defaultdict(list)
     for event in journal:
         effect = {field: event['after'].get(field) for field in EFFECT_FIELDS}
+        if event['after'].get('previous_teacher'):
+            effect['previous_teacher'] = event['after']['previous_teacher']
         effect['group'] = groups[event['lesson_id']]
         effects_by_url[event['url']].append(effect)
 

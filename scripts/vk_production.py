@@ -7,7 +7,7 @@ from scripts.vk_language import parse_post, date_values
 from scripts.vk_reconcile import reconcile
 
 HISTORY_FIELDS=('date','time','end','room','cancelled','subject','teacher','kind',
-                'previous_date','previous_time','previous_room','change_url','changed')
+                'previous_date','previous_time','previous_room','previous_teacher','change_url','changed')
 
 
 def lesson_state(row):
