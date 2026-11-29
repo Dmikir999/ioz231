@@ -87,6 +87,34 @@ class ProductionSafetyTests(unittest.TestCase):
         self.assertFalse(applied)
         self.assertEqual(len(notices),1)
 
+    def test_journal_tracks_sequential_transfers(self):
+        entries=[row('2026-12-11','20:10','a')]
+        first=bulletin('#ИОЗ_231 — занятие доц. Нидерман перенесено с VIII пары 11.12 на VII пару 27.11.',ident=100)
+        second=bulletin('#ИОЗ_231 — занятие доц. Нидерман перенесено с VII пары 27.11 на VI пару 27.11.',ident=101)
+        journal=[]
+        result,notices,applied=apply_verified_changes(entries,[second,first],journal=journal)
+        self.assertFalse(notices)
+        self.assertEqual(len(applied),2)
+        self.assertEqual([e['post_id'] for e in journal],[100,101])
+        self.assertEqual([e['lesson_id'] for e in journal],['a','a'])
+        self.assertEqual(journal[0]['after'],journal[1]['before'])
+        self.assertEqual(result[0]['time'],'17:10')
+        again=[]
+        apply_verified_changes(entries,[first,second],journal=again)
+        self.assertEqual(journal,again)
+
+    def test_journal_excludes_rejected_and_superseded_posts(self):
+        entries=[row('2026-12-11','20:10','a')]
+        first=bulletin('#ИОЗ_231 — занятие доц. Нидерман перенесено с VIII пары 11.12 на VI пару 27.11.',ident=100)
+        edited=dict(first,edited=1,text='#ИОЗ_231 — занятие доц. Нидерман перенесено с VIII пары 11.12 на VII пару 27.11.')
+        rejected=bulletin('#ИОЗ_231 — занятие доц. Нидерман перенесено с VIII пары 11.12 на V пару 27.11.',ident=101)
+        journal=[]
+        result,notices,applied=apply_verified_changes(entries,[first,edited,rejected],journal=journal)
+        self.assertEqual(len(journal),1)
+        self.assertEqual(journal[0]['edited_at'],1)
+        self.assertEqual(journal[0]['after']['time'],'18:40')
+        self.assertEqual(len(notices),1)
+
     def test_duplicate_and_edited_bulletins(self):
         entries=[row('2026-12-11','20:10','a')]
         first=bulletin('#ИОЗ_231 — занятие доц. Нидерман перенесено с VIII пары 11.12 на VI пару 27.11.')
