@@ -55,3 +55,11 @@ class HistoryTests(unittest.TestCase):
 
     def test_outside_semester_not_applied(self):
         self.assertFalse(active_posts([POST],[(date(2027,2,1),date(2027,6,30))]))
+
+    def test_cross_year_post_in_semester(self):
+        p={**POST,'date':int(datetime(2026,12,20,tzinfo=TZ).timestamp()),
+           'text':'#ИОЗ_231 — занятие 12.01'}
+        self.assertEqual(active_posts([p],[(date(2027,1,25),date(2027,6,30))]),[])
+        self.assertEqual(active_posts([p],[(date(2027,2,1),date(2027,6,30))]),[])
+        p['date']=int(datetime(2026,11,29,tzinfo=TZ).timestamp())
+        self.assertEqual(active_posts([p],[(date(2027,1,10),date(2027,6,30))]),[p])

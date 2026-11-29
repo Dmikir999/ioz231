@@ -39,8 +39,8 @@ def normalize(text):
     text=unicodedata.normalize('NFKC',text or '').replace('\u00a0',' ')
     text=re.sub(r'\bдоцю\s+', 'доц. ',text,flags=re.I)
     # Normalize only explicit, conventional slot abbreviations.
-    text=re.sub(r'(?<!\w)('+PAIR+r')\s*(?:-?(?:я|й|ю|ой)\s*)?п\.(?=\s|[,;)]|$)',r'\1 пара',text,flags=re.I)
     text=re.sub(r'(?<!\w)('+PAIR+r')\s*(?:-|–|—)\s*('+PAIR+r')\s*п\.(?=\s|[,;)]|$)',r'\1–\2 пары',text,flags=re.I)
+    text=re.sub(r'(?<!\w)('+PAIR+r')\s*(?:-?(?:я|й|ю|ой)\s*)?п\.(?=\s|[,;)]|$)',r'\1 пара',text,flags=re.I)
     text=re.sub(r'\b(?:переносится|переносятся|перенести)\b','перенесено',text,flags=re.I)
     text=re.sub(r'('+PAIR+r')\s+парад\b',r'\1 пара',text,flags=re.I)
     text=re.sub(r'(?<=\.)\s*(?=#)', '\n', text)
