@@ -195,3 +195,17 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: ${{ env.PAGES_ARTIFACT }}
+
+      - name: Подтвердить доступность опубликованного расписания
+        if: steps.publish.outputs.needed == 'true'
+        shell: bash
+        run: |
+          for attempt in {1..5}; do
+            if python -m scripts.compare_published; then
+              echo "Опубликованные данные и версия приложения подтверждены" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [ "$attempt" -lt 5 ]; then sleep 10; fi
+          done
+          echo '::error::GitHub Pages не подтвердил опубликованный снимок'
+          exit 1
