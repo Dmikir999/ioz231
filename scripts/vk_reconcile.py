@@ -114,6 +114,10 @@ def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedul
         raise ValueError('Не удалось однозначно определить дисциплину')
     # Date tokens are validated by the language parser against publication time.
     if typ not in ('room','cancel','transfer','scheduled'):raise ValueError('Тип изменения требует отдельной сверки')
+    # The resolver handles one source and one destination date per operation.
+    # Never silently use the first date from a multi-date announcement.
+    if len(op.get('source_dates',[]))>1 or len(op.get('destination_dates',[]))>1:
+        raise ValueError('Несколько дат требуют однозначного распределения занятий')
     source=op['source_date'];destination=op['destination_date']
     for d in (source,destination):
         if d and periods and not any(a<=date.fromisoformat(d)<=b for a,b in periods):
