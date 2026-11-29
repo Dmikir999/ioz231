@@ -95,9 +95,10 @@ def run():
     from scripts.vk_production import apply_verified_changes
     previous_base=base.get('entries',[]) if not switching and base.get('group')==GROUP else []
     previous_schedule=old.get('entries',[]) if not switching and old.get('group')==GROUP and old.get('periods')==config['periods'] else []
-    change_history=[]
+    from scripts.vk_registry import build_registry
+    change_history=[]; outcomes={}
     processed,notices,applied=apply_verified_changes(entries,relevant,periods,
-        previous_base=previous_base,previous_schedule=previous_schedule,journal=change_history)
+        previous_base=previous_base,previous_schedule=previous_schedule,journal=change_history,outcomes=outcomes)
     # If an unavailable previously applied bulletin cannot be replayed safely,
     # do not silently publish a reverted timetable or advance either source cache.
     lost=retained_links(history,periods)-set(applied)
@@ -126,6 +127,7 @@ def run():
              'entries':processed,'notices':notices,
              'applied_change_links':sorted(set(applied)),
              'change_history':change_history,
+             'change_registry':build_registry(history,periods,applied,notices,change_history,outcomes),
              'warnings':warnings,'errors':errors}
     destination=DOCS/'schedule.json'
     # Do not advance source snapshots until the entire candidate passed validation.
