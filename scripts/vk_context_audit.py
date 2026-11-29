@@ -1,0 +1,41 @@
+"""Measure real target-post acceptance without mutating published data."""
+import json
+from collections import Counter
+from pathlib import Path
+from scripts import domain
+from scripts.vk_language import parse_post
+from scripts.vk_reconcile import reconcile
+
+def evaluate(entries, posts, periods=None, *, previous_base=(), previous_schedule=()):
+    rows=[]
+    trial=entries
+    seen=set()
+    for post in sorted(posts,key=lambda p:(p.get('date',0),p.get('id',0))):
+        key=(post.get('owner_id'),post.get('id'))
+        if key in seen or not domain._target(post.get('text','')):
+            continue
+        seen.add(key)
+        parsed=parse_post(post)
+        candidate,report=reconcile(trial,post,periods,previous_base=previous_base,previous_schedule=previous_schedule)
+        status=report['status']
+        if status=='applicable':
+            trial=candidate
+        rows.append(dict(id=post['id'],status=status,parser_review=parsed['requires_review'],
+                         reasons=[report.get('reason')] if report.get('reason') else
+                         [o.get('reason') for o in report['operations'] if o['status']=='review']))
+    counts=Counter(r['status'] for r in rows)
+    total=len(rows)
+    return dict(total=total,counts=dict(counts),automatic_rate=counts['applicable']/total if total else None,
+                review_reasons=dict(Counter(reason for r in rows for reason in r['reasons'] if reason)),rows=rows)
+
+if __name__=='__main__':
+    import argparse
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('entries',type=Path)
+    p.add_argument('posts',type=Path)
+    args=p.parse_args()
+    entries=json.loads(args.entries.read_text())
+    posts=json.loads(args.posts.read_text())
+    if isinstance(entries,dict): entries=entries['entries']
+    if isinstance(posts,dict): posts=posts['posts']
+    print(json.dumps(evaluate(entries,posts),ensure_ascii=False,indent=2))
