@@ -19,6 +19,8 @@ def build_registry(history, periods, applied, notices, events, outcomes):
             outcome='applied'
         elif url in reviews and outcome!='error':
             outcome='review'
+        elif state=='attachment_review':
+            outcome='review'
         elif state=='irrelevant':
             outcome='irrelevant'
         elif state=='unavailable':
@@ -27,7 +29,7 @@ def build_registry(history, periods, applied, notices, events, outcomes):
             'post_id':post['id'],'url':url,'published_at':post['date'],
             'edited_at':post.get('edited',0),'source_state':state,
             'status':outcome,'lesson_ids':sorted(lessons.get(url,())),
-            'reason':reviews.get(url,{}).get('reason') or post.get('unavailable_reason',''),
+            'reason':reviews.get(url,{}).get('reason') or post.get('unavailable_reason','') or ('Вложение без подтверждённой группы' if state=='attachment_review' else ''),
             'retained':post.get('retain_applied') is True,
         })
     return rows
