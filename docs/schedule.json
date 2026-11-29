@@ -2,10 +2,10 @@
   "schema_version": 1,
   "group": "ИОЗ-231",
   "updated_at": "2026-11-29T00:04:26.401733+03:00",
-  "checked_at": "2026-11-29T10:59:47.184315+03:00",
-  "excel_checked_at": "2026-11-29T10:59:47.184315+03:00",
-  "vk_checked_at": "2026-11-29T10:59:47.184315+03:00",
-  "sources_checked_at": "2026-11-29T10:59:47.184315+03:00",
+  "checked_at": "2026-11-29T11:53:28.847276+03:00",
+  "excel_checked_at": "2026-11-29T11:53:28.847276+03:00",
+  "vk_checked_at": "2026-11-29T11:53:28.847276+03:00",
+  "sources_checked_at": "2026-11-29T11:53:28.847276+03:00",
   "source": "https://cloud.mail.ru/public/TKBt/bHWaZqMQA",
   "vk": "https://vk.com/dekanat_ign",
   "semester_start": "2026-09-01",
@@ -2518,7 +2518,7 @@
       "edited": 0,
       "url": "https://vk.com/wall-70091881_20383",
       "status": "review",
-      "reason": "Конфликт в новом времени",
+      "reason": "Совпадающее занятие уже есть в Excel на новой дате; не подтверждено, что это та же пара",
       "lesson_dates": [
         "2026-11-03",
         "2026-11-09"
@@ -2532,7 +2532,7 @@
       "edited": 0,
       "url": "https://vk.com/wall-70091881_20384",
       "status": "review",
-      "reason": "Число или состав исходных пар неоднозначны; Число или состав исходных пар неоднозначны",
+      "reason": "Число или состав исходных пар неоднозначны: найдено 1, указано новых 2; общий диапазон для нескольких групп не определяет пару ИОЗ-231; Число или состав исходных пар неоднозначны: найдено 1, указано новых 2; общий диапазон для нескольких групп не определяет пару ИОЗ-231",
       "lesson_dates": [
         "2026-11-03",
         "2026-11-09"
@@ -2542,6 +2542,119 @@
   "applied_change_links": [
     "https://vk.com/wall-70091881_20417",
     "https://vk.com/wall-70091881_20465"
+  ],
+  "change_history": [
+    {
+      "lesson_id": "72c2b7ad2556e4",
+      "post_id": 20417,
+      "url": "https://vk.com/wall-70091881_20417",
+      "published_at": 1794466128,
+      "edited_at": 0,
+      "before": {
+        "date": "2026-11-12",
+        "time": "20:10",
+        "end": "21:30",
+        "room": "3503",
+        "cancelled": null,
+        "subject": "КВ Организация проектной деятельности обучающихся при изучении обществознания",
+        "teacher": "Доц. М.В. Шенер",
+        "kind": "Практика",
+        "previous_date": null,
+        "previous_time": null,
+        "previous_room": null,
+        "change_url": null,
+        "changed": null
+      },
+      "after": {
+        "date": "2026-11-12",
+        "time": "20:10",
+        "end": "21:30",
+        "room": "3407",
+        "cancelled": null,
+        "subject": "КВ Организация проектной деятельности обучающихся при изучении обществознания",
+        "teacher": "Доц. М.В. Шенер",
+        "kind": "Практика",
+        "previous_date": null,
+        "previous_time": null,
+        "previous_room": "3503",
+        "change_url": "https://vk.com/wall-70091881_20417",
+        "changed": true
+      }
+    },
+    {
+      "lesson_id": "def67befc43cac",
+      "post_id": 20417,
+      "url": "https://vk.com/wall-70091881_20417",
+      "published_at": 1794466128,
+      "edited_at": 0,
+      "before": {
+        "date": "2026-11-12",
+        "time": "18:40",
+        "end": "20:00",
+        "room": "3503",
+        "cancelled": null,
+        "subject": "КВ Организация проектной деятельности обучающихся при изучении обществознания",
+        "teacher": "Доц. М.В. Шенер",
+        "kind": "Лекция",
+        "previous_date": null,
+        "previous_time": null,
+        "previous_room": null,
+        "change_url": null,
+        "changed": null
+      },
+      "after": {
+        "date": "2026-11-12",
+        "time": "18:40",
+        "end": "20:00",
+        "room": "3407",
+        "cancelled": null,
+        "subject": "КВ Организация проектной деятельности обучающихся при изучении обществознания",
+        "teacher": "Доц. М.В. Шенер",
+        "kind": "Лекция",
+        "previous_date": null,
+        "previous_time": null,
+        "previous_room": "3503",
+        "change_url": "https://vk.com/wall-70091881_20417",
+        "changed": true
+      }
+    },
+    {
+      "lesson_id": "b455e7bb0775e0",
+      "post_id": 20465,
+      "url": "https://vk.com/wall-70091881_20465",
+      "published_at": 1795593124,
+      "edited_at": 0,
+      "before": {
+        "date": "2026-11-27",
+        "time": "20:10",
+        "end": "21:30",
+        "room": "3406",
+        "cancelled": null,
+        "subject": "Методика обучения истории",
+        "teacher": "Доц. И.А. Нидерман",
+        "kind": "Практика",
+        "previous_date": null,
+        "previous_time": null,
+        "previous_room": null,
+        "change_url": null,
+        "changed": null
+      },
+      "after": {
+        "date": "2026-11-27",
+        "time": "20:10",
+        "end": "21:30",
+        "room": "3406",
+        "cancelled": null,
+        "subject": "Методика обучения истории",
+        "teacher": "Доц. И.А. Нидерман",
+        "kind": "Практика",
+        "previous_date": "2026-12-11",
+        "previous_time": "20:10",
+        "previous_room": null,
+        "change_url": "https://vk.com/wall-70091881_20465",
+        "changed": true
+      }
+    }
   ],
   "warnings": [],
   "errors": []
