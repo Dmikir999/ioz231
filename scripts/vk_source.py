@@ -137,6 +137,13 @@ def sync_history(previous, recent, lookup, periods, *, applied_links=()):
                               'retain_applied':old.get('state','active') in ('active','unavailable')
                               and (post_url(old) in applied_links or old.get('retain_applied') is True)}
             continue
+        candidate=snapshot(post)
+        if old and (post_url(old) in applied_links or old.get('retain_applied') is True):
+            confirmed=snapshot(old)
+            if any(candidate[k]!=confirmed[k] for k in ('text','attachments','date')):
+                known[ident]={**old,'state':'unavailable','retain_applied':True,
+                              'unavailable_reason':'edited','pending_revision':candidate}
+                continue
         if not _target(post['text']):
             if old:
                 known[ident]={**snapshot(post),'state':'irrelevant'}
@@ -146,7 +153,7 @@ def sync_history(previous, recent, lookup, periods, *, applied_links=()):
     for p in known.values():
         if p.get('state')!='unavailable' or not in_semester(p,periods):
             continue
-        cause='удалена' if p.get('unavailable_reason')=='deleted' else 'не возвращается API'
+        cause={'deleted':'удалена','edited':'изменена; новая редакция ожидает проверки'}.get(p.get('unavailable_reason'),'не возвращается API')
         action=('Сохранено последнее подтверждённое изменение; требуется сверка.'
                 if p.get('retain_applied') else 'Изменение не применяется; требуется сверка.')
         warnings.append(f'Публикация VK №{p["id"]}: {cause}. {action}')
