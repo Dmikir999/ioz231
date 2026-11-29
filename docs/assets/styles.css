@@ -966,14 +966,16 @@ header .calendar-subject-strip[data-open="true"]{grid-template-rows:1fr;opacity:
 header .subject-strip-inner{min-height:0;min-width:0;overflow:hidden}
 header .subject-strip-scroll{display:flex;align-items:center;gap:4px;min-width:0;overflow-x:auto;overflow-y:hidden;padding:10px 3px 4px;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:3px;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
 header .subject-strip-scroll::-webkit-scrollbar{display:none}
-header .subject-chip{position:relative;flex:0 0 auto;min-height:var(--control-hit);padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:var(--type-end);font-weight:var(--weight-medium);line-height:1.3;white-space:nowrap;box-shadow:none;transition:color var(--motion-release) ease;-webkit-tap-highlight-color:transparent}
-header .subject-chip::after{content:"";position:absolute;inset-inline:8px;bottom:6px;height:2px;border-radius:1px;background:transparent;pointer-events:none}
-header .subject-chip[aria-pressed="true"]{background:transparent;color:var(--selected-date);font-weight:var(--weight-semibold)}
-header .subject-chip[aria-pressed="true"]::after{background:var(--selected-date)}
+/* Subject filters share the calendar's pill geometry and state colors.
+   The visible surface is 36px; the button retains its full 44px hit area. */
+header .subject-chip{position:relative;isolation:isolate;flex:0 0 auto;min-height:var(--control-hit);padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:var(--type-end);font-weight:var(--weight-medium);line-height:1.3;white-space:nowrap;box-shadow:none;transition:color var(--motion-release) ease;-webkit-tap-highlight-color:transparent}
+header .subject-chip::before{content:"";position:absolute;z-index:-1;pointer-events:none;inset-inline:0;top:50%;height:36px;border-radius:999px;background:transparent;transform:translateY(-50%);transition:background-color var(--motion-release) ease,transform var(--motion-release) var(--motion-ease)}
+header .subject-chip[aria-pressed="true"]{color:var(--selected-date);font-weight:var(--weight-semibold)}
+header .subject-chip[aria-pressed="true"]::before{background:var(--selection-fill)}
 header .subject-chip:focus-visible{outline:2px solid var(--focus-ink);outline-offset:-2px}
-header .subject-chip:active{background:var(--control-pressed)}
-@media(hover:hover) and (pointer:fine){header .subject-chip:not([aria-pressed="true"]):hover{color:var(--ink);background:var(--control-hover)}}
-@media(prefers-reduced-motion:reduce){header .calendar-subject-strip,header .subject-chip{transition:none}}
+@media(hover:hover) and (pointer:fine){header .subject-chip:not([aria-pressed="true"]):hover{color:var(--ink)}header .subject-chip:not([aria-pressed="true"]):hover::before{background:var(--control-hover)}}
+header .subject-chip:active::before{background:var(--control-pressed);transform:translateY(-50%) scale(.98);transition-duration:var(--motion-press)}
+@media(prefers-reduced-motion:reduce){header .calendar-subject-strip,header .subject-chip,header .subject-chip::before{transition:none}header .subject-chip:active::before{transform:translateY(-50%)}}
 
 /* Preserve the horizontal strip's existing scroll affordances. */
 header .subject-strip-inner{display:flex;align-items:center;gap:0;padding:0}
