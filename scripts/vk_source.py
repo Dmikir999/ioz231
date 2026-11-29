@@ -149,7 +149,10 @@ def sync_history(previous, recent, lookup, periods, *, applied_links=()):
             continue
         if not _target(post['text']):
             if has_external_content(post) and in_semester(post,periods):
-                known[ident]={**snapshot(post),'state':'attachment_review'}
+                if old and (post_url(old) in applied_links or old.get('retain_applied') is True):
+                    known[ident]={**old,'state':'unavailable','unavailable_reason':'attachment_review','retain_applied':True}
+                else:
+                    known[ident]={**snapshot(post),'state':'attachment_review'}
                 continue
             if old:
                 known[ident]={**snapshot(post),'state':'irrelevant'}
