@@ -247,7 +247,7 @@ def parse_statement(text,header,stamp):
     if not names and result['type']=='room' and not result['source_pairs'] and not result['source_times']:
         flags.append('Преподаватель или номер пары не указан')
     # Conditional or tentative announcements are not confirmed timetable changes.
-    if re.search(r'\b(?:предварительно|ориентировочно|возможно|под\s+вопросом|при\s+условии|если)\b',text,re.I):
+    if re.search(r'\b(?:предварительно|ориентировочно|возможно|под\s+вопросом|при\s+условии|если)\b',header+' '+text,re.I):
         flags.append('Условное или предварительное изменение требует подтверждения')
     result['flags']=list(dict.fromkeys(flags))
     # Preserve missing fields as missing, not as recognition errors. They remain
