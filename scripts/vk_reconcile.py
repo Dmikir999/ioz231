@@ -148,6 +148,17 @@ def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedul
         if matches and len({(e['subject'],e.get('kind')) for e in matches})>1:raise ValueError('Несколько дисциплин или типов занятия в переносе')
         if not matches:
             # Already reflected, only if the previous slots were explicitly named.
+            # Infer omitted original slots only from a verified historical Excel
+            # snapshot, never from the destination alone.
+            if not a and previous_base and op['teachers']:
+                historical=target_rows(previous_base,op,source,[])
+                if (len(historical)==len(b) and historical
+                        and len({lesson_identity(e) for e in historical})==1
+                        and len({e['time'] for e in historical})==len(b)
+                        and not any(e.get('parallel_id') for e in historical)):
+                    inferred=sorted(e['time'] for e in historical)
+                    if all(t in ENDS for t in inferred):
+                        a=inferred
             if not a or len(a)!=len(b) or not op['teachers']:raise ValueError('Исходное занятие не найдено')
             done=target_rows(entries,op,destination,b)
             if len(done)!=len(b) or {e['time'] for e in done}!=set(b) or any(e.get('parallel_id') for e in done):raise ValueError('Перенос не подтверждён в Excel')
