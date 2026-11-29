@@ -134,6 +134,8 @@ def run():
              'warnings':warnings,'errors':errors}
     payload['diagnostics']=diagnostics(payload,now)
     destination=DOCS/'schedule.json'
+    # Never overwrite a published snapshot with an empty candidate.
+    if not entries:raise SystemExit('Не найдено безопасного расписания ИОЗ-231')
     # Do not advance source snapshots until the entire candidate passed validation.
     if pending_base is not None:write_json(DATA/'base.json', pending_base)
     if pending_history is not None and pending_history!=posts_history:write_json(DATA/'posts.json', pending_history)
@@ -143,7 +145,6 @@ def run():
         LOG.info('Unchanged schedule; timestamp-only publication deferred until hourly heartbeat')
     LOG.info('Source check completed at %s: Excel=%s VK=%s', now.isoformat(), source_live, vk_ok)
     LOG.info('Loaded %d ИОЗ-231 lessons, %d applied changes, %d review notices',len(entries),len(applied),len(notices))
-    if not entries:raise SystemExit('Не найдено безопасного расписания ИОЗ-231')
-
+ 
 
 if __name__=='__main__':run()
