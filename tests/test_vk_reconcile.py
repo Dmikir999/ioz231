@@ -85,6 +85,26 @@ class ContextTests(unittest.TestCase):
         self.assertEqual(report['status'],'applicable',report)
         self.assertEqual(result[0]['date'],'2026-11-27')
 
+    def test_explicit_pair_abbreviation(self):
+        p=post('#ИОЗ_231 — занятие доц. Нидерман переносится с VIII п. 11.12 на VII п. 27.11.')
+        result,report=reconcile([lesson('2026-12-11','20:10')],p)
+        self.assertEqual(report['status'],'applicable',report)
+        self.assertEqual(result[0]['time'],'18:40')
+
+    def test_abbreviated_pair_range(self):
+        p=post('#ИОЗ_231 — занятия доц. Нидерман перенесены с VII–VIII п. 11.12 на V–VI п. 27.11.')
+        op=parse_post(p)['operations'][0]
+        self.assertEqual(op['source_pairs'],[7,8])
+        self.assertEqual(op['destination_pairs'],[5,6])
+
+    def test_tentative_transfer_requires_review(self):
+        for qualifier in ('предварительно','ориентировочно','возможно'):
+            p=post('#ИОЗ_231 — занятие доц. Нидерман '+qualifier+' перенесено с VIII пары 11.12 на VII пару 27.11.')
+            base=[lesson('2026-12-11','20:10')]
+            result,report=reconcile(base,p)
+            self.assertEqual(report['status'],'review',report)
+            self.assertEqual(result,base)
+
     def test_multiple_room_clauses(self):
         r=parse_post(post('Изменение аудиторий на пятницу, 27 ноября:\n#ИОЗ_231 — занятия доц. Нидерман в ауд. 3407, занятия доц. Челноковой в ауд. 3205.'))
         self.assertFalse(r['requires_review'],r)

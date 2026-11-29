@@ -38,6 +38,10 @@ SENTENCE=re.compile(r';|\n+|(?<=\.)(?<!практ\.)(?<!лекц\.)(?<!доц\.)
 def normalize(text):
     text=unicodedata.normalize('NFKC',text or '').replace('\u00a0',' ')
     text=re.sub(r'\bдоцю\s+', 'доц. ',text,flags=re.I)
+    # Normalize only explicit, conventional slot abbreviations.
+    text=re.sub(r'(?<!\w)('+PAIR+r')\s*(?:-?(?:я|й|ю|ой)\s*)?п\.(?=\s|[,;)]|$)',r'\1 пара',text,flags=re.I)
+    text=re.sub(r'(?<!\w)('+PAIR+r')\s*(?:-|–|—)\s*('+PAIR+r')\s*п\.(?=\s|[,;)]|$)',r'\1–\2 пары',text,flags=re.I)
+    text=re.sub(r'\b(?:переносится|переносятся|перенести)\b','перенесено',text,flags=re.I)
     text=re.sub(r'('+PAIR+r')\s+парад\b',r'\1 пара',text,flags=re.I)
     text=re.sub(r'(?<=\.)\s*(?=#)', '\n', text)
     # Repeated predicates and explicit teacher/room clauses are independent.
@@ -222,6 +226,9 @@ def parse_statement(text,header,stamp):
     elif result['type']!='pending' and not result['source_date']:flags.append('Дата не указана')
     if not names and result['type']=='room' and not result['source_pairs'] and not result['source_times']:
         flags.append('Преподаватель или номер пары не указан')
+    # Conditional or tentative announcements are not confirmed timetable changes.
+    if re.search(r'\b(?:предварительно|ориентировочно|возможно|под\s+вопросом|при\s+условии|если)\b',text,re.I):
+        flags.append('Условное или предварительное изменение требует подтверждения')
     result['flags']=list(dict.fromkeys(flags))
     # Preserve missing fields as missing, not as recognition errors. They remain
     # blocking flags for the independent reconciliation stage.
