@@ -7,8 +7,8 @@ from scripts.compare_published import matches
 class PublicationPolicyTests(unittest.TestCase):
     def setUp(self):
         self.now=datetime(2026,11,29,1,0,tzinfo=timezone.utc)
-        self.old={'checked_at':(self.now-timedelta(minutes=15)).isoformat(),
-                  'sources_checked_at':(self.now-timedelta(minutes=15)).isoformat(),
+        self.old={'checked_at':(self.now-timedelta(minutes=14)).isoformat(),
+                  'sources_checked_at':(self.now-timedelta(minutes=14)).isoformat(),
                   'source_live':True,'vk_ok':True,'entries':[{'id':'one'}],'warnings':[]}
         self.new={**self.old,'checked_at':self.now.isoformat(),'sources_checked_at':self.now.isoformat()}
 
@@ -16,7 +16,7 @@ class PublicationPolicyTests(unittest.TestCase):
         self.assertFalse(should_publish(self.old,self.new,self.now))
 
     def test_heartbeat_and_force(self):
-        old={**self.old,'checked_at':(self.now-timedelta(hours=1)).isoformat()}
+        old={**self.old,'checked_at':(self.now-timedelta(minutes=15)).isoformat()}
         self.assertTrue(should_publish(old,self.new,self.now))
         self.assertTrue(should_publish(self.old,self.new,self.now,force=True))
 
