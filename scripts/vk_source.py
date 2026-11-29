@@ -1,6 +1,7 @@
 """VK transport and reversible cache reconciliation. Network failures never imply deletion."""
 import json
 import os
+import time
 from datetime import datetime, timedelta, date
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -43,7 +44,7 @@ def checked_items(value):
     return items
 
 
-def fetch_vk_posts(*, since=None, max_pages=100):
+def _fetch_vk_posts_once(*, since=None, max_pages=100):
     """Read overlapping pages up to a time boundary; fail closed on gaps."""
     def page(offset):
         params={'owner_id':OWNER,'count':100}
@@ -78,6 +79,17 @@ def fetch_vk_posts(*, since=None, max_pages=100):
         previous=items
         offset+=90
     raise RuntimeError('Превышен предел восстановления истории VK')
+
+
+def fetch_vk_posts(*, since=None, max_pages=100):
+    """Retry a complete snapshot; never merge inconsistent attempts."""
+    for attempt in range(3):
+        try:
+            return _fetch_vk_posts_once(since=since, max_pages=max_pages)
+        except RuntimeError as exc:
+            if attempt == 2 or str(exc) == 'Не задан VK_TOKEN':
+                raise
+            time.sleep(2 ** attempt)
 
 
 def fetch_known_posts(ids):
