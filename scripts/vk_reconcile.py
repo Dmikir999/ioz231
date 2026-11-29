@@ -110,7 +110,9 @@ def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedul
     a=slots(op,'source');b=slots(op,'destination')
     if typ=='transfer' and source==destination and a and set(a)==set(b):raise ValueError('Исходные и новые пары совпадают')
     if typ=='transfer' and any(t not in ENDS for t in b):raise ValueError('Новое время не подтверждено сеткой пар ИОЗ-231')
-    if typ in ('transfer','room') and not op['teachers']:raise ValueError('Не указан преподаватель изменения')
+    if typ=='transfer' and not op['teachers']:raise ValueError('Не указан преподаватель изменения')
+    if typ=='room' and not op['teachers'] and not (a and len(op['groups'])==1 and op.get('subject_evidence')):
+        raise ValueError('Не указан преподаватель изменения')
     if typ=='cancel' and not op['teachers'] and not op.get('all_day') and not (a and len(op['groups'])==1):raise ValueError('Не указано, чьи занятия отменены')
     if not op['teachers'] and not (a or op.get('all_day')):raise ValueError('Не определена исходная запись')
     if len(op['rooms'])>1:raise ValueError('Не определено распределение аудиторий')
@@ -166,6 +168,8 @@ def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedul
     if typ=='cancel' and not op['teachers'] and not op.get('all_day'):
         if len(matches)!=len(a) or any(e.get('parallel_id') for e in matches):
             raise ValueError('Отмена по номеру пары не подтверждена однозначно')
+    if typ=='room' and not op['teachers'] and (len(matches)!=len(a) or any(e.get('parallel_id') for e in matches)):
+        raise ValueError('Смена аудитории по дисциплине неоднозначна')
     if typ=='room' and not room:raise ValueError('Нет новой аудитории')
     if typ=='cancel' and not op.get('all_day') and any(e.get('parallel_id') for e in matches):raise ValueError('Параллельные занятия требуют проверки')
     if typ=='cancel' and not op.get('all_day') and not op['teachers'] and len({e['time'] for e in matches})!=len(matches):raise ValueError('Неоднозначная отмена')
