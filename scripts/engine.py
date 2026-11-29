@@ -5,7 +5,7 @@ import json
 import logging
 import os
 import re
-from datetime import datetime, date, timezone
+from datetime import datetime, date, timezone, timedelta
 from pathlib import Path
 
 from scripts.xlsx_reader import parse_xlsx
@@ -81,7 +81,8 @@ def run():
     history=known
     vk_ok=False
     try:
-        history, history_warnings=sync_history(known, fetch_vk_posts(), fetch_known_posts, periods, applied_links=prior_links)
+        since=int(datetime.combine(periods[0][0]-timedelta(days=30), datetime.min.time(), tzinfo=TZ).timestamp())
+        history, history_warnings=sync_history(known, fetch_vk_posts(since=since), fetch_known_posts, periods, applied_links=prior_links)
         relevant=active_posts(history, periods)
         warnings.extend(history_warnings)
         pending_history={'group':GROUP,'items':history}
