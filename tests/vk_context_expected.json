@@ -1,0 +1,47 @@
+{
+  "20383": null,
+  "20384": null,
+  "20417": [
+    {
+      "group": "ИОЗ-231",
+      "teacher": "Доц. М.В. Шенер",
+      "subject": "КВ Организация проектной деятельности обучающихся при изучении обществознания",
+      "kind": "Лекция",
+      "date": "2026-11-12",
+      "time": "18:40",
+      "room": "3407",
+      "cancelled": null,
+      "previous_date": null,
+      "previous_time": null,
+      "previous_room": "3503"
+    },
+    {
+      "group": "ИОЗ-231",
+      "teacher": "Доц. М.В. Шенер",
+      "subject": "КВ Организация проектной деятельности обучающихся при изучении обществознания",
+      "kind": "Практика",
+      "date": "2026-11-12",
+      "time": "20:10",
+      "room": "3407",
+      "cancelled": null,
+      "previous_date": null,
+      "previous_time": null,
+      "previous_room": "3503"
+    }
+  ],
+  "20465": [
+    {
+      "group": "ИОЗ-231",
+      "teacher": "Доц. И.А. Нидерман",
+      "subject": "Методика обучения истории",
+      "kind": "Практика",
+      "date": "2026-11-27",
+      "time": "20:10",
+      "room": "3406",
+      "cancelled": null,
+      "previous_date": "2026-12-11",
+      "previous_time": "20:10",
+      "previous_room": null
+    }
+  ]
+}

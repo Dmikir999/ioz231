@@ -294,6 +294,53 @@ def split_clauses(body,header):
                 else:chunks.append(part)
     return chunks
 
+NAMED_GROUP = re.compile(r'\bгрупп(?:а|ы|ой|е|у)\s+#?'+GROUP_ID+r'\b', re.I)
+WRITTEN_GROUP = re.compile(r'\b[А-ЯЁA-Z]{2,}[-_]\d{1,3}(?:\.\d+)?[мМзЗ]?\b', re.I)
+GROUP_SLOT = re.compile(PAIR_RX.pattern + r'\s+(?:с\s+группой|для\s+группы)\s+'
+                        r'(?P<group>'+GROUP_ID+r')\b', re.I)
+
+
+def assigned_group_slots(op, fragment):
+    """Split a dated destination list only if every arm identifies its group."""
+    error = 'Не удалось однозначно распределить пары между группами'
+    first = PAIR_RX.search(fragment)
+    if not first or op['destination_times'] or len(op['destination_dates']) != 1:
+        raise ValueError(error)
+    prefix = fragment[:first.start()]
+    prefix = old.DATE_RE.sub('', old.MONTH_RE.sub('', prefix))
+    weekdays = '|'.join(word for forms in DAY_NAMES for word in forms)
+    prefix = re.sub(r'\b(?:'+weekdays+r'|на|в|во|сегодня|завтра|послезавтра)\b', '', prefix, flags=re.I)
+    if prefix.strip(' ,:-–—') or len(op['source_dates']) != 1:
+        raise ValueError(error)
+    remaining = fragment[first.start():].strip().rstrip('.!').strip()
+    room = ROOMS.search(remaining)
+    if op['rooms'] and not room:
+        raise ValueError(error)
+    if room:
+        if room.end() != len(remaining) or len(op['rooms']) != 1:
+            raise ValueError(error)
+        remaining = remaining[:room.start()].rstrip(' ,')
+    arms = re.split(r'\s*(?:,|\s+и\s+)\s*', remaining)
+    result = []
+    seen = set()
+    for index, arm in enumerate(arms):
+        match = GROUP_SLOT.fullmatch(arm)
+        if not match:
+            raise ValueError(error)
+        group = group_id(match['group'])
+        if group in seen or group not in op['groups']:
+            raise ValueError(error)
+        seen.add(group)
+        item = dict(op, groups=[group], destination_pairs=pair_numbers(arm))
+        if room and index < len(arms) - 1:
+            flag = 'Неясно, относится ли заключительная аудитория к этой группе'
+            item.update(rooms=[], flags=[*op['flags'], flag], text_issues=[*op['text_issues'], flag])
+        result.append(item)
+    if seen != set(op['groups']):
+        raise ValueError(error)
+    return result
+
+
 def parse_post(post):
     operations=[];unparsed=[]
     for groups,sub,header,body in sections(post.get('text','')):
@@ -320,6 +367,12 @@ def parse_post(post):
                             destination_fragment=move[1]
                         else:destination_fragment=None
                     else:destination_fragment=move[2] if move else None
+                    if NAMED_GROUP.search(clause) or WRITTEN_GROUP.search(clause):
+                        source_fragment = clause[:-len(destination_fragment)] if destination_fragment else clause
+                        if not destination_fragment or NAMED_GROUP.search(source_fragment) or WRITTEN_GROUP.search(source_fragment):
+                            raise ValueError('Неоднозначная область действия группы в переносе')
+                        operations.extend(assigned_group_slots(op, destination_fragment))
+                        continue
                     if destination_fragment and len(op['destination_dates'])>1:
                         fragments=re.split(r'\s+и\s+(?=(?:на\s+)?'+PAIR+r'\s+пар)',destination_fragment,flags=re.I)
                         if len(fragments)>1:

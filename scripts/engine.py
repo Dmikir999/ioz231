@@ -17,6 +17,7 @@ from scripts.storage import read_json, write_json, write_snapshots
 from scripts.publication import should_publish
 from scripts.diagnostics import diagnostics
 from scripts.vk_source import fetch_vk_posts, fetch_known_posts, sync_history, active_posts, retained_links, in_semester
+from scripts.vk_excel_history import load_excel_history
 
 ROOT=Path(__file__).resolve().parent.parent
 DATA=ROOT/'data'
@@ -78,6 +79,13 @@ def run():
     posts_history=read_json(DATA/'posts.json',{'group':GROUP,'items':[]},strict=True)
     known=posts_history.get('items',[]) if posts_history.get('group')==GROUP else []
     old=read_json(DOCS/'schedule.json',{},strict=True)
+    if (pending_base and not switching and base.get('sha256') and base.get('imported_at')
+            and old.get('group') == GROUP and old.get('source') == source
+            and old.get('periods') == config['periods'] and old.get('excel_checked_at')):
+        pending_base['previous_excel_check'] = {
+            'sha256': base['sha256'], 'imported_at': base['imported_at'],
+            'checked_at': old['excel_checked_at'],
+        }
     prior_links=old.get('applied_change_links',[]) if not switching and old.get('group')==GROUP else []
     history=known
     vk_ok=False
@@ -99,8 +107,10 @@ def run():
     previous_schedule=old.get('entries',[]) if not switching and old.get('group')==GROUP and old.get('periods')==config['periods'] else []
     from scripts.vk_registry import build_registry
     change_history=[]; outcomes={}
+    excel_history = load_excel_history(ROOT, pending_base or base, periods) if relevant and not switching else []
     processed,notices,applied=apply_verified_changes(entries,relevant,periods,
-        previous_base=previous_base,previous_schedule=previous_schedule,journal=change_history,outcomes=outcomes)
+        previous_base=previous_base,previous_schedule=previous_schedule,journal=change_history,outcomes=outcomes,
+        excel_history=excel_history)
     # If an unavailable previously applied bulletin cannot be replayed safely,
     # do not silently publish a reverted timetable or advance either source cache.
     lost=retained_links(history,periods)-set(applied)
