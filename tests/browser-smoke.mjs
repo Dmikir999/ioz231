@@ -116,6 +116,14 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
    assert.ok(Math.abs((await header.boundingBox()).y-initialTop)<=2);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
   }
+  // An online event triggers a silent refresh without resetting the selected date.
+  const selectedBefore=await page.locator('#days .day.active').getAttribute('data-date');
+  const response=page.waitForResponse(r=>r.url().includes('/schedule.json?')&&r.ok());
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await response;
+  await page.waitForFunction(()=>!document.querySelector('#refresh[disabled]'));
+  assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),selectedBefore);
+  assert.equal(await page.locator('#pullRefresh').evaluate(el=>el.classList.contains('is-loading')),false);
   assert.deepEqual(errors,[]);
   await context.close();
   console.log(name+' browser smoke passed');
