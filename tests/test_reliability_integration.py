@@ -33,3 +33,12 @@ class ReliabilityIntegrationTests(unittest.TestCase):
         history,_=sync_history(history,[original],lambda ids:[],periods)
         self.assertEqual(retained_links(history,periods),set())
         self.assertEqual(active_posts(history,periods)[0]['text'],original['text'])
+
+    def test_duplicate_source_records_fail_closed(self):
+        now=datetime(2026,11,29,tzinfo=TZ)
+        periods=[(date(2026,9,1),date(2026,12,31))]
+        post=dict(id=1,owner_id=OWNER,date=int(now.timestamp()),text='#ИОЗ_231')
+        with self.assertRaises(ValueError):
+            sync_history([], [post,dict(post,text='different')],lambda ids:[],periods)
+        with self.assertRaises(ValueError):
+            sync_history([post],[],lambda ids:[post,dict(post,text='different')],periods)
