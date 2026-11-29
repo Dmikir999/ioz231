@@ -1,0 +1,43 @@
+name: VK context acceptance metrics
+on:
+  pull_request:
+    paths:
+      - 'scripts/vk*.py'
+      - 'scripts/engine.py'
+      - '.github/workflows/vk-context-metrics.yml'
+      - 'tests/*vk*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compare baseline and candidate on identical labeled inputs
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          # Four known cases used for regression. They do not form a holdout.
+          FIXTURE_SHA: 8c7ea5ae3709d620eeed0c2d10d55217dec98db6
+          PRIOR_SCHEDULE_SHA: 51d7b3e407bcf3246d877b713e0cfc282a604012
+        run: |
+          inputs=$(mktemp -d)
+          git worktree add --detach "$inputs/baseline" "$BASE_SHA"
+          cp scripts/vk_context_audit.py "$inputs/baseline/scripts/vk_context_audit.py"
+          git worktree add --detach "$inputs/fixed" "$FIXTURE_SHA"
+          git show "$PRIOR_SCHEDULE_SHA:docs/schedule.json" > "$inputs/prior-schedule.json"
+          replay=("$inputs/fixed/data/base.json" "$inputs/fixed/data/posts.json" --expected "$GITHUB_WORKSPACE/tests/vk_context_expected.json")
+          echo 'BASELINE WITHOUT PRIOR PUBLICATION'
+          (cd "$inputs/baseline" && python -m scripts.vk_context_audit "${replay[@]}")
+          echo 'CANDIDATE WITHOUT PRIOR PUBLICATION'
+          python -m scripts.vk_context_audit "${replay[@]}" --repository-history "$inputs/fixed"
+          echo 'BASELINE WITH PRIOR PUBLICATION'
+          (cd "$inputs/baseline" && python -m scripts.vk_context_audit "${replay[@]}" --previous-schedule "$inputs/prior-schedule.json")
+          echo 'CANDIDATE WITH PRIOR PUBLICATION'
+          python -m scripts.vk_context_audit "${replay[@]}" --previous-schedule "$inputs/prior-schedule.json" --repository-history "$inputs/fixed"

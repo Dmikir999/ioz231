@@ -26,7 +26,7 @@ def validate_entries(entries, periods):
         subject, ident = row.get('subject'), row.get('id')
         if not isinstance(subject, str) or not subject.strip() or not isinstance(ident, str) or not ident.strip():
             raise ValueError('Нет названия или идентификатора занятия')
-        for key in ('kind', 'teacher', 'room', 'parallel_id', 'previous_room', 'previous_time', 'previous_date', 'change_url'):
+        for key in ('kind', 'teacher', 'room', 'parallel_id', 'previous_room', 'previous_teacher', 'previous_time', 'previous_date', 'change_url'):
             if row.get(key) is not None and not isinstance(row[key], str):
                 raise ValueError('Некорректное поле занятия: ' + key)
         if 'cancelled' in row and not isinstance(row['cancelled'], bool):

@@ -1,9 +1,17 @@
 import { chromium, webkit, devices } from 'playwright';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 const fixture=JSON.parse(fs.readFileSync(new URL('../docs/schedule.json',import.meta.url),'utf8'));
 const day=fixture.entries.find(e=>!e.cancelled).date;
 const url='http://127.0.0.1:8000/';
+const incoming=JSON.parse(execFileSync('python3',['-c',`
+import json
+from tests.test_vk_incoming import BASE, CASES, PERIODS, apply_verified_changes, bulletin
+events = []
+rows, notices, links = apply_verified_changes(BASE, [bulletin(CASES[-1][0])], PERIODS, journal=events)
+print(json.dumps(dict(entries=rows, notices=notices, change_history=events, applied_change_links=links)))
+`],{encoding:'utf8'}));
 for(let attempt=0;attempt<20;attempt++){
  try{if((await fetch(url)).ok)break}catch{}
  await new Promise(r=>setTimeout(r,250));
@@ -126,6 +134,23 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await page.locator('#pullRefresh').evaluate(el=>el.classList.contains('is-loading')),false);
   assert.deepEqual(errors,[]);
   await context.close();
+  const incomingContext=await browser.newContext({serviceWorkers:'block'});
+  try{
+   await incomingContext.addInitScript(()=>sessionStorage.setItem('ioz231:selectedDate','2026-12-01'));
+   await incomingContext.route('**/schedule.json*',route=>route.fulfill({
+    json:{...fixture,...incoming,checked_at:new Date().toISOString()}
+   }));
+   const incomingPage=await incomingContext.newPage();
+   await incomingPage.goto(url);
+   const badges=incomingPage.locator('#lessons a.change-badge');
+   await badges.first().waitFor();
+   assert.equal(await badges.count(),2);
+   assert.deepEqual(await badges.locator('.change-label').allTextContents(),[
+    'Смена аудитории: 3205 → 3304','Замена преподавателя: Доц. А.Ю. Челнокова → Доц. И.А. Нидерман'
+   ]);
+   for(const badge of await badges.all())assert.equal(await badge.getAttribute('href'),incoming.applied_change_links[0]);
+   assert.equal(await incomingPage.locator('#reviewSection').isVisible(),false);
+  }finally{await incomingContext.close()}
   console.log(name+' browser smoke passed');
  }finally{await browser.close()}
 }

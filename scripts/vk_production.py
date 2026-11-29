@@ -7,7 +7,7 @@ from scripts.vk_language import parse_post, date_values
 from scripts.vk_reconcile import reconcile
 
 HISTORY_FIELDS=('date','time','end','room','cancelled','subject','teacher','kind',
-                'previous_date','previous_time','previous_room','change_url','changed')
+                'previous_date','previous_time','previous_room','previous_teacher','change_url','changed')
 
 
 def lesson_state(row):
@@ -28,9 +28,11 @@ def change_events(before,after,post,url):
     return events
 
 
-def apply_verified_changes(entries,posts,periods=None,*,previous_base=(),previous_schedule=(),journal=None,outcomes=None):
+def apply_verified_changes(entries,posts,periods=None,*,previous_base=(),previous_schedule=(),journal=None,outcomes=None,
+                           excel_history=()):
     schedule=copy.deepcopy(entries);notices=[];applied=[]
     events=[]
+    timeline = sorted(excel_history, key=lambda snapshot: snapshot[0])
     unique={}
     for p in posts:
         if not isinstance(p.get('id'),int):continue
@@ -40,7 +42,8 @@ def apply_verified_changes(entries,posts,periods=None,*,previous_base=(),previou
         if not old._target(p.get('text','')):continue
         url=f"https://vk.com/wall{p.get('owner_id','')}_{p['id']}"
         try:
-            candidate,report=reconcile(schedule,p,periods,previous_base=previous_base,previous_schedule=previous_schedule)
+            candidate,report=reconcile(schedule,p,periods,previous_base=previous_base,previous_schedule=previous_schedule,
+                                       excel_history=timeline)
             if report['status']=='applicable':
                 # Preserve all original lesson identities; no generated lessons.
                 before=sorted(e['id'] for e in schedule)

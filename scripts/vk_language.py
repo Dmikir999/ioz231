@@ -133,6 +133,22 @@ def sections(text):
         else:out.append((groups[:],sub,' '.join(header),line))
     return out
 
+ROOM_SWITCH = re.compile(r'\b(?:смена|замена)\s+аудитории\s*:?\s*(?:с|из)\s+'
+                         r'(?:ауд\.\s*)?(\d{3,5}[а-я]?)\s+(?:на|в)\s+'
+                         r'(?:ауд\.\s*)?(\d{3,5}[а-я]?)\s*[.!]?$', re.I)
+NAMED_TEACHER = RANK + r'\s*(?:[А-ЯЁ]\.\s*){0,2}' + NAME
+TEACHER_SWITCH = re.compile(r'\bвместо\s+('+NAMED_TEACHER+r')\s+занятие\s+'
+                            r'провед[её]т\s+('+NAMED_TEACHER+r')\s*[.!]?$', re.I)
+
+
+def slot_prefix(text):
+    for pattern in (old.MONTH_RE, old.DATE_RE, CLOCK, PAIR_RX):
+        text = pattern.sub(' ', text)
+    weekdays = '|'.join(word for names in DAY_NAMES for word in names)
+    text = re.sub(r'\b(?:'+weekdays+r'|в|во|на|сегодня|завтра|послезавтра)\b', ' ', text, flags=re.I)
+    return not text.strip(' \t,:—–-')
+
+
 def parse_statement(text,header,stamp):
     flags=[]
     # Keep multiword personal names when the second capitalized word is
@@ -169,7 +185,15 @@ def parse_statement(text,header,stamp):
                 result['source_assignments']=assigned
     def destination(fragment):
         result.update(destination_date=date_one(fragment,stamp,flags),destination_dates=date_values(fragment,stamp),destination_pairs=pair_numbers(fragment),destination_times=time_values(fragment))
-    if re.search(r'\b(?:сообщим|будет\s+сообщено)\s+(?:позже|отдельно)\b',text,re.I) and not CANCEL.search(text) and not MOVE.search(text):
+    switch = ROOM_SWITCH.search(text) or TEACHER_SWITCH.search(text)
+    if switch and slot_prefix(text[:switch.start()]):
+        field = 'room' if switch.re is ROOM_SWITCH else 'teacher'
+        result.update(type='field_replacement', field=field, old_value=switch[1], new_value=switch[2])
+        if field == 'teacher':
+            # Both teacher roles are explicit in this exact construction.
+            flags.clear()
+        source(text[:switch.start()])
+    elif re.search(r'\b(?:сообщим|будет\s+сообщено)\s+(?:позже|отдельно)\b',text,re.I) and not CANCEL.search(text) and not MOVE.search(text):
         result['type']='pending'
         flags.append('Подробности будут опубликованы позднее')
     elif CANCEL.search(text):
@@ -186,6 +210,14 @@ def parse_statement(text,header,stamp):
         m=re.search(r'\bсо?\s+(.+?)\s+на\s+(.+)',text,re.I)
         if not m:raise ValueError('Не определены части переноса')
         source(m[1]);destination(m[2])
+        if (not result['source_dates'] and not result['destination_dates']
+                and (result['source_pairs'] or result['source_times'])
+                and (result['destination_pairs'] or result['destination_times'])):
+            prefix = MOVE.sub(' ', TEACHER.sub(' ', text[:m.start()]))
+            prefix = re.sub(r'\b(?:занятие|занятия|лекция|практика|пара|у)\b', ' ', prefix, flags=re.I)
+            day = date_one(prefix, stamp, flags) if slot_prefix(prefix) else None
+            if day:
+                result.update(source_date=day, destination_date=day, same_day_inferred=True)
         if not result['source_dates'] and result['destination_date'] and result['source_pairs']:
             result['source_date']=result['destination_date']
             result['same_day_inferred']=True
@@ -249,8 +281,12 @@ def parse_statement(text,header,stamp):
     if not names and result['type']=='room' and not result['source_pairs'] and not result['source_times']:
         flags.append('Преподаватель или номер пары не указан')
     # Conditional or tentative announcements are not confirmed timetable changes.
-    if re.search(r'\b(?:предварительно|ориентировочно|возможно|под\s+вопросом|при\s+условии|если)\b',header+' '+text,re.I):
+    if re.search(r'\b(?:предварительно|ориентировочно|возможно|под\s+вопросом|при\s+условии|в\s+случае|планируется|если)\b',header+' '+text,re.I):
         flags.append('Условное или предварительное изменение требует подтверждения')
+    if re.search(r'\bподгрупп\w*\b', header, re.I):
+        flags.append('Ограничение по подгруппе в заголовке требует сверки')
+    if result['type']=='transfer' and re.search(r'\bне\s+(?:(?:будет|будут)\s+)?перен[еёо]с', text, re.I):
+        flags.append('В сообщении отрицается перенос')
     result['flags']=list(dict.fromkeys(flags))
     # Preserve missing fields as missing, not as recognition errors. They remain
     # blocking flags for the independent reconciliation stage.
@@ -294,6 +330,53 @@ def split_clauses(body,header):
                 else:chunks.append(part)
     return chunks
 
+NAMED_GROUP = re.compile(r'\bгрупп(?:а|ы|ой|е|у)\s+#?'+GROUP_ID+r'\b', re.I)
+WRITTEN_GROUP = re.compile(r'\b[А-ЯЁA-Z]{2,}[-_]\d{1,3}(?:\.\d+)?[мМзЗ]?\b', re.I)
+GROUP_SLOT = re.compile(PAIR_RX.pattern + r'\s+(?:с\s+группой|для\s+группы)\s+'
+                        r'(?P<group>'+GROUP_ID+r')\b', re.I)
+
+
+def assigned_group_slots(op, fragment):
+    """Split a dated destination list only if every arm identifies its group."""
+    error = 'Не удалось однозначно распределить пары между группами'
+    first = PAIR_RX.search(fragment)
+    if not first or op['destination_times'] or len(op['destination_dates']) != 1:
+        raise ValueError(error)
+    prefix = fragment[:first.start()]
+    prefix = old.DATE_RE.sub('', old.MONTH_RE.sub('', prefix))
+    weekdays = '|'.join(word for forms in DAY_NAMES for word in forms)
+    prefix = re.sub(r'\b(?:'+weekdays+r'|на|в|во|сегодня|завтра|послезавтра)\b', '', prefix, flags=re.I)
+    if prefix.strip(' ,:-–—') or len(op['source_dates']) != 1:
+        raise ValueError(error)
+    remaining = fragment[first.start():].strip().rstrip('.!').strip()
+    room = ROOMS.search(remaining)
+    if op['rooms'] and not room:
+        raise ValueError(error)
+    if room:
+        if room.end() != len(remaining) or len(op['rooms']) != 1:
+            raise ValueError(error)
+        remaining = remaining[:room.start()].rstrip(' ,')
+    arms = re.split(r'\s*(?:,|\s+и\s+)\s*', remaining)
+    result = []
+    seen = set()
+    for index, arm in enumerate(arms):
+        match = GROUP_SLOT.fullmatch(arm)
+        if not match:
+            raise ValueError(error)
+        group = group_id(match['group'])
+        if group in seen or group not in op['groups']:
+            raise ValueError(error)
+        seen.add(group)
+        item = dict(op, groups=[group], destination_pairs=pair_numbers(arm))
+        if room and index < len(arms) - 1:
+            flag = 'Неясно, относится ли заключительная аудитория к этой группе'
+            item.update(rooms=[], flags=[*op['flags'], flag], text_issues=[*op['text_issues'], flag])
+        result.append(item)
+    if seen != set(op['groups']):
+        raise ValueError(error)
+    return result
+
+
 def parse_post(post):
     operations=[];unparsed=[]
     for groups,sub,header,body in sections(post.get('text','')):
@@ -320,6 +403,12 @@ def parse_post(post):
                             destination_fragment=move[1]
                         else:destination_fragment=None
                     else:destination_fragment=move[2] if move else None
+                    if NAMED_GROUP.search(clause) or WRITTEN_GROUP.search(clause):
+                        source_fragment = clause[:-len(destination_fragment)] if destination_fragment else clause
+                        if not destination_fragment or NAMED_GROUP.search(source_fragment) or WRITTEN_GROUP.search(source_fragment):
+                            raise ValueError('Неоднозначная область действия группы в переносе')
+                        operations.extend(assigned_group_slots(op, destination_fragment))
+                        continue
                     if destination_fragment and len(op['destination_dates'])>1:
                         fragments=re.split(r'\s+и\s+(?=(?:на\s+)?'+PAIR+r'\s+пар)',destination_fragment,flags=re.I)
                         if len(fragments)>1:
