@@ -78,7 +78,7 @@ def date_one(text,stamp,flags):
 
 def sections(text):
     """Retain original groups including course-wide tags, subgroup IDs and headings."""
-    header=[];groups=[];sub=None;out=[]
+    header=[];groups=[];sub=None;out=[];qualifiers=[]
     for line in normalize(text).splitlines():
         line=line.strip()
         if not line:continue
@@ -95,15 +95,18 @@ def sections(text):
             continue
         m=GROUP_LINE.match(line)
         if m:
-            groups=[group_id(x.strip()) for x in m['id'].split(',')];sub=None;continue
+            groups=[group_id(x.strip()) for x in m['id'].split(',')];sub=None;qualifiers=[];continue
         if line.upper().startswith('ВНИМАНИЕ') and TAG.search(line):
-            groups=[group_id(t['id']) for t in TAG.finditer(line)];sub=None;continue
+            groups=[group_id(t['id']) for t in TAG.finditer(line)];sub=None;qualifiers=[(group_id(t['id']),t['sub']) for t in QUALIFIED_TAG.finditer(line)];continue
         if not groups:
             header.append(line);continue
         if TAG.search(line):
             # Do not silently inherit a previous group's scope.
             groups=[group_id(t['id']) for t in TAG.finditer(line)];sub=None
-        out.append((groups[:],sub,' '.join(header),line))
+            qualifiers=[(group_id(t['id']),t['sub']) for t in QUALIFIED_TAG.finditer(line)]
+        if qualifiers and any(q for _,q in qualifiers):
+            for g,q in qualifiers:out.append(([g],q,' '.join(header),line))
+        else:out.append((groups[:],sub,' '.join(header),line))
     return out
 
 def parse_statement(text,header,stamp):
@@ -270,7 +273,11 @@ def parse_post(post):
             if not clause:continue
             try:
                 op=parse_statement(clause,header,post['date'])
-                inline_sub=re.search(r'\bдля\s+(\d+)(?:-й)?\s+подгруппы\b',clause,re.I)
+                inline_sub=re.search(r'\b(?:для\s+)?(\d+)(?:-й|-ой|-я|-ая)?\s+подгрупп[аыоеу]\b',clause,re.I)
+                if not inline_sub:
+                    inline_sub=re.search(r'\bподгрупп[аыоеу]\s*(?:№\s*)?(\d+)\b',clause,re.I)
+                if not sub and not inline_sub and re.search(r'\bподгрупп\w*\b',clause,re.I):
+                    sub='неуточнённая подгруппа'
                 op.update(groups=groups,subgroup=sub or ('подгруппа '+inline_sub[1] if inline_sub else None),text=clause)
                 # Keep the pairing between individual dates and slots rather than
                 # collapsing two destinations into a flat date/slot cross product.

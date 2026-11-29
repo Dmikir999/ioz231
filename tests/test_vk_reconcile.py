@@ -58,6 +58,33 @@ class ContextTests(unittest.TestCase):
         self.assertFalse(r['requires_review'],r)
         op=r['operations'][0]
         self.assertEqual((op['groups'],op['source_pairs'],op['source_date'],op['destination_pairs']),(['РУЛ-261'],[8],'2026-11-27',[7]))
+    def test_qualified_group_scope_survives_continuation(self):
+        p=post('#ИОЗ_231, подгруппа 2, #ИОЗ_232 — занятие доц. Нидерман пройдёт 27.11 на VII паре.\n'
+               'Занятие доц. Нидерман пройдёт 27.11 на VIII паре.')
+        ops=parse_post(p)['operations']
+        target=[o for o in ops if 'ИОЗ-231' in o['groups']]
+        self.assertEqual(len(target),2)
+        self.assertTrue(all(o['subgroup']=='подгруппа 2' for o in target))
+        base=[lesson('2026-11-27','18:40'),lesson('2026-11-27','20:10')]
+        result,report=reconcile(base,p)
+        self.assertEqual(report['status'],'review')
+        self.assertEqual(result,base)
+
+    def test_inline_subgroup_not_promoted_to_whole_group(self):
+        for scope in ('подгруппа 2','для 2-й подгруппы','для одной подгруппы'):
+            with self.subTest(scope=scope):
+                p=post('#ИОЗ_231 — занятие доц. Нидерман '+scope+' перенесено с VIII пары 11.12 на VII пару 27.11.')
+                base=[lesson('2026-12-11','20:10')]
+                result,report=reconcile(base,p)
+                self.assertEqual(report['status'],'review')
+                self.assertEqual(result,base)
+
+    def test_other_group_qualifier_does_not_block_target(self):
+        p=post('#ИОЗ_232, подгруппа 2, #ИОЗ_231 — занятие доц. Нидерман перенесено с VIII пары 11.12 на VII пару 27.11.')
+        result,report=reconcile([lesson('2026-12-11','20:10')],p)
+        self.assertEqual(report['status'],'applicable',report)
+        self.assertEqual(result[0]['date'],'2026-11-27')
+
     def test_multiple_room_clauses(self):
         r=parse_post(post('Изменение аудиторий на пятницу, 27 ноября:\n#ИОЗ_231 — занятия доц. Нидерман в ауд. 3407, занятия доц. Челноковой в ауд. 3205.'))
         self.assertFalse(r['requires_review'],r)

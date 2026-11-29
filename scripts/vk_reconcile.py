@@ -149,7 +149,9 @@ def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedul
                 e.update(previous_date=source,previous_time=t,changed=True,change_url=url)
             return len(done),'Перенос уже отражён в Excel'
         if len(matches)!=len(b) or len({e['time'] for e in matches})!=len(matches) or (a and {e['time'] for e in matches}!=set(a)):
-            raise ValueError(f'Число или состав исходных пар неоднозначны: найдено {len(matches)}, указано новых {len(b)}')
+            raise ValueError(f'Число или состав исходных пар неоднозначны: найдено {len(matches)}, указано новых {len(b)}'
+                             + ('; общий диапазон для нескольких групп не определяет пару ИОЗ-231'
+                                if len(op['groups'])>1 else ''))
         if any(e.get('parallel_id') for e in matches):raise ValueError('Параллельные занятия требуют проверки')
         matches.sort(key=lambda x:x['time'])
         for e,t in zip(matches,b):
