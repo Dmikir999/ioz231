@@ -207,6 +207,25 @@ def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedul
         e.update(changed=True,change_url=url)
     return len(matches),'Подтверждено расписанием Excel'
 
+def expand_explicit_cancellation(op):
+    """Only split cancellations with explicit date/slot assignments."""
+    assignments=op.get('source_assignments',[])
+    dates=op.get('source_dates',[])
+    if op['type']!='cancel' or len(dates)<2 or not assignments:
+        return [op]
+    if op.get('all_day') or op.get('source_times') or op.get('subgroup') or not op.get('teachers'):
+        return [op]
+    if len(assignments)!=len(dates) or {x['date'] for x in assignments}!=set(dates):
+        return [op]
+    if any(not x['pairs'] or len(x['pairs'])!=len(set(x['pairs'])) for x in assignments):
+        return [op]
+    if set(p for x in assignments for p in x['pairs'])!=set(op['source_pairs']):
+        return [op]
+    flags=[f for f in op['flags'] if f not in ('Несколько дат без однозначного назначения','Дата не указана')]
+    return [dict(op,source_date=x['date'],source_dates=[x['date']],source_pairs=x['pairs'],flags=flags)
+            for x in assignments]
+
+
 def reconcile(entries,post,periods=None,*,previous_base=(),previous_schedule=()):
     """Atomic per-post, never applies data to disk; no hypothetical group remapping."""
     # The cache only contains relevant public bulletins. Refuse attachments,
@@ -229,7 +248,7 @@ def reconcile(entries,post,periods=None,*,previous_base=(),previous_schedule=())
         return copy.deepcopy(entries),{'status':'review','reason':'Не разобрана часть публикации','operations':[]}
     failed=False
     url=f"https://vk.com/wall{post.get('owner_id','')}_{post['id']}"
-    for op in target:
+    for op in (item for original in target for item in expand_explicit_cancellation(original)):
         try:
             n,reason=resolve_operation(trial,op,url,periods,previous_base=previous_base,previous_schedule=previous_schedule)
             report.append({'type':op['type'],'status':'applicable','affected':n,'reason':reason})
