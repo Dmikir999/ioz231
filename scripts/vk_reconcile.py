@@ -113,7 +113,7 @@ def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedul
     if typ=='transfer' and not op['teachers']:raise ValueError('Не указан преподаватель изменения')
     if typ=='room' and not op['teachers'] and not (a and len(op['groups'])==1 and op.get('subject_evidence')):
         raise ValueError('Не указан преподаватель изменения')
-    if typ=='cancel' and not op['teachers'] and not op.get('all_day') and not (a and len(op['groups'])==1):raise ValueError('Не указано, чьи занятия отменены')
+    if typ=='cancel' and not op['teachers'] and not op.get('all_day') and not (a and len(op['groups'])==1 and re.match(r'^\s*(?:[IVX]+|\d+)\s*[-–]?\s*(?:я\s+)?пара\b',op['text'],re.I)):raise ValueError('Не указано, чьи занятия отменены')
     if not op['teachers'] and not (a or op.get('all_day')):raise ValueError('Не определена исходная запись')
     if len(op['rooms'])>1:raise ValueError('Не определено распределение аудиторий')
     if any(t not in ENDS for t in a+b):raise ValueError('Время не подтверждено сеткой пар ИОЗ-231')
