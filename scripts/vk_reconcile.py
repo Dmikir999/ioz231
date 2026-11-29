@@ -179,7 +179,7 @@ def reconcile(entries,post,periods=None,*,previous_base=(),previous_schedule=())
     # Explicit target references must not be lost by malformed group headers.
     text=normalize(post.get('text',''))
     mentions_target=old._target(text)
-    if post.get('attachments'):
+    if post.get('attachments') or post.get('copy_history'):
         return copy.deepcopy(entries),{'status':'review' if mentions_target else 'irrelevant','reason':'Вложение требует проверки','operations':[]}
     if post.get('owner_id')!=-70091881 or not isinstance(post.get('id'),int) or not post.get('date'):
         return copy.deepcopy(entries),{'status':'review','reason':'Некорректный источник публикации','operations':[]}
