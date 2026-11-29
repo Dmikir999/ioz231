@@ -43,11 +43,41 @@ def checked_items(value):
     return items
 
 
-def fetch_vk_posts():
-    result=request('wall.get',{'owner_id':OWNER,'count':100})
-    if not isinstance(result,dict) or type(result.get('count')) is not int:
-        raise ValueError('Некорректный ответ стены VK')
-    return checked_items(result)
+def fetch_vk_posts(*, since=None, max_pages=100):
+    """Read overlapping pages up to a time boundary; fail closed on gaps."""
+    def page(offset):
+        params={'owner_id':OWNER,'count':100}
+        if offset:
+            params['offset']=offset
+        result=request('wall.get',params)
+        if not isinstance(result,dict) or type(result.get('count')) is not int or result['count']<0:
+            raise ValueError('Некорректный ответ стены VK')
+        items=checked_items(result)
+        if len(items)>100 or len({p['id'] for p in items})!=len(items):
+            raise ValueError('Некорректная страница VK')
+        return result['count'],items
+
+    total,first=page(0)
+    if since is None:
+        return first
+    rows={}
+    previous=None
+    offset=0
+    for _ in range(max_pages):
+        count,items=(total,first) if offset==0 else page(offset)
+        if count!=total or len(items)!=min(100,max(0,total-offset)):
+            raise RuntimeError('История VK изменилась или неполна')
+        if previous is not None and [p['id'] for p in previous[-10:]] != [p['id'] for p in items[:10]]:
+            raise RuntimeError('Разрыв страниц VK')
+        rows.update((p['id'],p) for p in items)
+        dated=[p['date'] for p in items if not p.get('is_deleted') and not p.get('is_pinned')]
+        if offset+len(items)>=total or (dated and max(dated)<since):
+            if page(0)!=(total,first):
+                raise RuntimeError('Стена VK изменилась во время проверки')
+            return list(rows.values())
+        previous=items
+        offset+=90
+    raise RuntimeError('Превышен предел восстановления истории VK')
 
 
 def fetch_known_posts(ids):
