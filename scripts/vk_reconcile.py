@@ -42,7 +42,55 @@ def target_rows(entries,op,day,wanted):
     if teacher_names and set(identities)-{e.get('teacher') for e in pool}:return []
     return pool
 
-def resolve_operation(entries,op,url,periods):
+def lesson_identity(row):
+    """Exact academic identity, independent of date, room and row number."""
+    return tuple(old._norm(row.get(k)).casefold().replace('ё','е')
+                 for k in ('group','teacher','subject','kind'))
+
+
+def same_lesson(left,right):
+    identity=lesson_identity(left)
+    return all(identity) and identity==lesson_identity(right)
+
+
+def verify_reflected_transfer(done,op,source,destination,a,b,url,previous_base,previous_schedule):
+    """A current destination alone cannot prove that an original lesson moved.
+
+    Accept either the same previously published, explicitly attributed record,
+    or a unique transition from an earlier Excel snapshot where all original
+    lessons existed and all destination slots were empty.
+    """
+    ordered=sorted(done,key=lambda e:e['time'])
+    if len(a)!=len(b) or not a or a!=sorted(set(a)) or b!=sorted(set(b)):
+        return False
+    if len({lesson_identity(e) for e in ordered})!=1:
+        return False
+    def published_match(e,t):
+        candidates=[p for p in previous_schedule if p.get('id') and p.get('id')==e.get('id')
+                    and p.get('change_url')==url and p.get('changed') is True
+                    and not p.get('cancelled') and not p.get('parallel_id')
+                    and p.get('date')==destination and p.get('time')==e['time']
+                    and p.get('previous_date')==source and p.get('previous_time')==t
+                    and same_lesson(p,e)]
+        return len(candidates)==1
+    if all(published_match(e,t) for e,t in zip(ordered,a)):
+        return True
+    if not previous_base:
+        return False
+    old_source=target_rows(previous_base,op,source,a)
+    if len(old_source)!=len(a) or {e['time'] for e in old_source}!=set(a):
+        return False
+    if any(e.get('parallel_id') for e in old_source):
+        return False
+    # No independent lesson may have occupied the destination previously.
+    if any(p.get('group')==old.GROUP and not p.get('cancelled')
+           and p.get('date')==destination and p.get('time') in b
+           for p in previous_base):
+        return False
+    return all(same_lesson(p,e) for p,e in zip(sorted(old_source,key=lambda x:x['time']),ordered))
+
+
+def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedule=()):
     if op.get('subgroup') or 'ИОЗ-231' not in op.get('groups',[]):
         raise ValueError('Не подтверждена принадлежность подгруппе')
     unresolved=[x for x in op['flags'] if x not in CONTEXT_FLAGS]
@@ -94,6 +142,8 @@ def resolve_operation(entries,op,url,periods):
             done=target_rows(entries,op,destination,b)
             if len(done)!=len(b) or {e['time'] for e in done}!=set(b) or any(e.get('parallel_id') for e in done):raise ValueError('Перенос не подтверждён в Excel')
             if any(e not in done and not e.get('cancelled') and e['date']==destination and e['time'] in b for e in entries):raise ValueError('Конфликт в новом времени')
+            if not verify_reflected_transfer(done,op,source,destination,a,b,url,previous_base,previous_schedule):
+                raise ValueError('Занятие на новой дате найдено, но его связь с исходной парой не подтверждена историей Excel или календаря')
             for e,t in zip(sorted(done,key=lambda x:x['time']),a):
                 if room:old._set_room(e,room)
                 e.update(previous_date=source,previous_time=t,changed=True,change_url=url)
@@ -125,7 +175,7 @@ def resolve_operation(entries,op,url,periods):
         e.update(changed=True,change_url=url)
     return len(matches),'Подтверждено расписанием Excel'
 
-def reconcile(entries,post,periods=None):
+def reconcile(entries,post,periods=None,*,previous_base=(),previous_schedule=()):
     """Atomic per-post, never applies data to disk; no hypothetical group remapping."""
     # The cache only contains relevant public bulletins. Refuse attachments,
     # missing identity, unparsed group scope and partial publications.
@@ -149,7 +199,7 @@ def reconcile(entries,post,periods=None):
     url=f"https://vk.com/wall{post.get('owner_id','')}_{post['id']}"
     for op in target:
         try:
-            n,reason=resolve_operation(trial,op,url,periods)
+            n,reason=resolve_operation(trial,op,url,periods,previous_base=previous_base,previous_schedule=previous_schedule)
             report.append({'type':op['type'],'status':'applicable','affected':n,'reason':reason})
         except ValueError as exc:
             failed=True;report.append({'type':op['type'],'status':'review','reason':str(exc)})

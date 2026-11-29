@@ -31,12 +31,61 @@ class ProductionSafetyTests(unittest.TestCase):
         posts=base['posts']
         periods=[tuple(map(date.fromisoformat,p)) for p in base['semester']['periods']]
         old,old_notices,old_applied=apply_changes(base['entries'],posts,periods)
-        new,notices,applied=apply_verified_changes(base['entries'],posts,periods)
+        archive=json.loads((ROOT/'tests/autumn_2026.json').read_text(encoding='utf-8'))
+        new,notices,applied=apply_verified_changes(base['entries'],posts,periods,previous_base=archive['entries'])
         self.assertEqual(new,old)
         self.assertEqual(set(applied),set(old_applied))
         self.assertEqual({n['post_id'] for n in notices},{n['post_id'] for n in old_notices})
         self.assertEqual(len({x['id'] for x in new}),len(new))
         print('PRODUCTION_REAL_CACHE',json.dumps({'lessons':len(new),'applied':applied,'review':[{'id':n['post_id'],'reason':n['reason']} for n in notices],'same_schedule':True},ensure_ascii=False))
+
+    def test_destination_match_alone_is_not_proof(self):
+        p=bulletin('#ИОЗ_231 — занятие доц. Нидерман перенесено с VIII пары 11.12 на VII пару 27.11.')
+        self.assert_rejected([row('2026-11-27','18:40','new')],p)
+
+    def test_previous_excel_confirms_reflected_transfer(self):
+        p=bulletin('#ИОЗ_231 — занятие доц. Нидерман перенесено с VIII пары 11.12 на VII пару 27.11.')
+        previous=[row('2026-12-11','20:10','old')]
+        current=[row('2026-11-27','18:40','new')]
+        result,notices,applied=apply_verified_changes(current,[p],previous_base=previous)
+        self.assertFalse(notices)
+        self.assertEqual(len(applied),1)
+        self.assertEqual(result[0]['id'],'new')
+        self.assertEqual(result[0]['previous_date'],'2026-12-11')
+        self.assertEqual(result[0]['previous_time'],'20:10')
+        # The next refresh can rely on the exact previously published record.
+        again,notices,applied2=apply_verified_changes(current,[p],previous_base=current,previous_schedule=result)
+        self.assertEqual(result,again)
+        self.assertEqual(applied,applied2)
+        self.assertFalse(notices)
+
+    def test_previous_excel_different_subject_does_not_confirm(self):
+        p=bulletin('#ИОЗ_231 — занятие доц. Нидерман перенесено с VIII пары 11.12 на VII пару 27.11.')
+        previous=[row('2026-12-11','20:10','old')]
+        current=[{**row('2026-11-27','18:40','new'),'subject':'Другой предмет'}]
+        result,notices,applied=apply_verified_changes(current,[p],previous_base=previous)
+        self.assertEqual(result,current)
+        self.assertFalse(applied)
+        self.assertEqual(len(notices),1)
+
+    def test_preexisting_destination_is_not_proof(self):
+        p=bulletin('#ИОЗ_231 — занятие доц. Нидерман перенесено с VIII пары 11.12 на VII пару 27.11.')
+        current=[row('2026-11-27','18:40','new')]
+        previous=[*current,row('2026-12-11','20:10','old')]
+        result,notices,applied=apply_verified_changes(current,[p],previous_base=previous)
+        self.assertEqual(result,current)
+        self.assertFalse(applied)
+        self.assertEqual(len(notices),1)
+
+    def test_previous_publication_for_different_post_is_not_proof(self):
+        p=bulletin('#ИОЗ_231 — занятие доц. Нидерман перенесено с VIII пары 11.12 на VII пару 27.11.')
+        current=[row('2026-11-27','18:40','new')]
+        previous=[dict(current[0],changed=True,previous_date='2026-12-11',
+                       previous_time='20:10',change_url='https://vk.com/wall-70091881_100')]
+        result,notices,applied=apply_verified_changes(current,[p],previous_schedule=previous)
+        self.assertEqual(result,current)
+        self.assertFalse(applied)
+        self.assertEqual(len(notices),1)
 
     def test_duplicate_and_edited_bulletins(self):
         entries=[row('2026-12-11','20:10','a')]

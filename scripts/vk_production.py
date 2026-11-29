@@ -6,7 +6,7 @@ from scripts import domain as old
 from scripts.vk_language import parse_post
 from scripts.vk_reconcile import reconcile
 
-def apply_verified_changes(entries,posts,periods=None):
+def apply_verified_changes(entries,posts,periods=None,*,previous_base=(),previous_schedule=()):
     schedule=copy.deepcopy(entries);notices=[];applied=[]
     unique={}
     for p in posts:
@@ -17,7 +17,7 @@ def apply_verified_changes(entries,posts,periods=None):
         if not old._target(p.get('text','')):continue
         url=f"https://vk.com/wall{p.get('owner_id','')}_{p['id']}"
         try:
-            candidate,report=reconcile(schedule,p,periods)
+            candidate,report=reconcile(schedule,p,periods,previous_base=previous_base,previous_schedule=previous_schedule)
             if report['status']=='applicable':
                 # Preserve all original lesson identities; no generated lessons.
                 before=sorted(e['id'] for e in schedule)
