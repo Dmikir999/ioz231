@@ -37,7 +37,7 @@ jobs:
 
   update:
     needs: check
-    if: always() && !cancelled() && github.event_name != 'push' && (needs.check.result == 'success' || (github.event_name == 'schedule' && needs.check.result == 'skipped'))
+    if: always() && !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'push' && (needs.check.result == 'success' || (github.event_name == 'schedule' && needs.check.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -89,7 +89,7 @@ jobs:
 
   deploy:
     needs: [check, update]
-    if: always() && !cancelled() && (needs.check.result == 'success' || (github.event_name == 'schedule' && needs.check.result == 'skipped')) && (needs.update.result == 'success' || github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: always() && !cancelled() && github.ref == 'refs/heads/main' && (needs.check.result == 'success' || (github.event_name == 'schedule' && needs.check.result == 'skipped')) && (needs.update.result == 'success' || github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
