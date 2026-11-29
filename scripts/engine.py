@@ -100,7 +100,12 @@ def run():
         # Avoid publishing API URLs or credentials from exception messages.
         errors.append('VK: '+type(exc).__name__)
         relevant=active_posts(known, periods)
-        LOG.warning('VK unavailable: %s',type(exc).__name__)
+        LOG.warning('VK unavailable: %s; reason=%s', type(exc).__name__,
+                    str(exc) if type(exc) is RuntimeError and str(exc) in (
+                        'Не задан VK_TOKEN', 'VK не подтвердил запрос',
+                        'История VK изменилась или неполна', 'Разрыв страниц VK',
+                        'Стена VK изменилась во время проверки',
+                        'Превышен предел восстановления истории VK') else 'transport_or_validation_failure')
     # Only the verified production adapter can modify published VK lesson rows.
     from scripts.vk_production import apply_verified_changes
     previous_base=base.get('entries',[]) if not switching and base.get('group')==GROUP else []
