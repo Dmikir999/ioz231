@@ -1,6 +1,7 @@
 """Measure real target-post acceptance without mutating published data."""
 import json
 from collections import Counter
+from datetime import date
 from pathlib import Path
 from scripts import domain
 from scripts.vk_language import parse_post
@@ -9,12 +10,15 @@ from scripts.vk_reconcile import reconcile
 def evaluate(entries, posts, periods=None, *, previous_base=(), previous_schedule=()):
     rows=[]
     trial=entries
-    seen=set()
-    for post in sorted(posts,key=lambda p:(p.get('date',0),p.get('id',0))):
+    unique={}
+    for post in posts:
         key=(post.get('owner_id'),post.get('id'))
-        if key in seen or not domain._target(post.get('text','')):
+        if key not in unique or post.get('edited',0)>=unique[key].get('edited',0):
+            unique[key]=post
+    for post in sorted(unique.values(),key=lambda p:(p.get('date',0),p.get('id',0))):
+        key=(post.get('owner_id'),post.get('id'))
+        if not domain._target(post.get('text','')):
             continue
-        seen.add(key)
         parsed=parse_post(post)
         candidate,report=reconcile(trial,post,periods,previous_base=previous_base,previous_schedule=previous_schedule)
         status=report['status']
@@ -36,6 +40,9 @@ if __name__=='__main__':
     args=p.parse_args()
     entries=json.loads(args.entries.read_text())
     posts=json.loads(args.posts.read_text())
-    if isinstance(entries,dict): entries=entries['entries']
-    if isinstance(posts,dict): posts=posts['posts']
-    print(json.dumps(evaluate(entries,posts),ensure_ascii=False,indent=2))
+    periods=None
+    if isinstance(entries,dict):
+        periods=[tuple(map(date.fromisoformat,p)) for p in entries.get('semester',{}).get('periods',[])]
+        entries=entries['entries']
+    if isinstance(posts,dict): posts=posts.get('items',posts.get('posts'))
+    print(json.dumps(evaluate(entries,posts,periods),ensure_ascii=False,indent=2))
