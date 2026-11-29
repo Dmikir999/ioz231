@@ -15,6 +15,7 @@ from scripts.legacy_vk import detect_change, apply_changes, apply_numbered_trans
 from scripts.validation import validate_entries, check_import_size, check_times
 from scripts.storage import read_json, write_json
 from scripts.publication import should_publish
+from scripts.diagnostics import diagnostics
 from scripts.vk_source import fetch_vk_posts, fetch_known_posts, sync_history, active_posts, retained_links
 
 ROOT=Path(__file__).resolve().parent.parent
@@ -108,6 +109,7 @@ def run():
         fallback={**old,'source_live':False,'vk_ok':False,
                   'warnings':list(dict.fromkeys([message]+warnings+old.get('warnings',[]))),
                   'errors':list(dict.fromkeys(errors+old.get('errors',[])))}
+        fallback['diagnostics']=diagnostics(fallback,datetime.now(TZ))
         validate_entries(fallback['entries'],periods)
         write_json(DOCS/'schedule.json',fallback)
         LOG.warning('%s',message)
@@ -127,6 +129,7 @@ def run():
              'applied_change_links':sorted(set(applied)),
              'change_history':change_history,
              'warnings':warnings,'errors':errors}
+    payload['diagnostics']=diagnostics(payload,now)
     destination=DOCS/'schedule.json'
     # Do not advance source snapshots until the entire candidate passed validation.
     if pending_base is not None:write_json(DATA/'base.json', pending_base)
