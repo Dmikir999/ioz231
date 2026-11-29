@@ -3,7 +3,7 @@ import { bindCalendarGestures } from './gestures.mjs';
 import { createRefresh } from './refresh.mjs';
 import { renderScheduleView } from './schedule-view.mjs';
 import { fmt, shortFmt, dnames, longNames, todayMoscow, date, iso, daysFrom, monday, weekNavigationTarget, monthFmt, capitalize, calendarLabel, plural, monthShift, subjectKey, calendarKind, calendarEntries, buildCalendarCounts, calendarCountLabel, emptyScheduleCopy } from './domain.mjs';
-import { validDate, validTime, validStamp, fullCheckTime, usableSchedule, readScheduleCache, writeScheduleCache, fetchSchedule, isOlderSchedule, sameSchedule } from './data.mjs';
+import { validDate, validTime, validStamp, fullCheckTime, usableSchedule, readScheduleCache, writeScheduleCache, fetchSchedule } from './data.mjs';
 
 const $=id=>document.getElementById(id);
 const selectedStorageKey='ioz231:selectedDate';
@@ -291,7 +291,7 @@ function render(){
 }
 
 let refreshError=false,loadFlight=null,lastFetchAttempt=0;
-function load({background=false}={}){
+function load(){
  if(loadFlight)return loadFlight;
  lastFetchAttempt=Date.now();
  const button=$('refresh');button.disabled=true;$('refreshLabel').textContent='Обновляем…';button.setAttribute('aria-busy','true');
@@ -301,11 +301,9 @@ function load({background=false}={}){
   try{
    const next=await fetchSchedule();
    if(!usableSchedule(next))throw Error('Расписание недоступно или некорректно');
-   if(isOlderSchedule(next,schedule))throw Error('Получена устаревшая версия расписания');
-   if(sameSchedule(next,schedule)&&!refreshError){ok=true;return ok}
    const hadContent=$('lessons').childElementCount>0;
    schedule=next;refreshError=false;
-   const oldLessonHeight=measureLessonHeight();const changed=render();writeScheduleCache(next);if(!background&&hadContent&&changed)animateLessons(oldLessonHeight);
+   const oldLessonHeight=measureLessonHeight();const changed=render();writeScheduleCache(next);if(hadContent&&changed)animateLessons(oldLessonHeight);
    ok=true;
   }catch(err){
    console.error(err);refreshError=true;
@@ -392,14 +390,9 @@ function updateCalendarToday(){
  if(wasToday){selected=current;viewMonth=current.slice(0,7)+'-01';saveSelectedDate();render()}
  else renderCalendar();
 }
-function backgroundCheck(minAge=120000){
- if(document.hidden||navigator.onLine===false||refresh.isBusy()||loadFlight||monthTouching)return;
- if(Date.now()-lastFetchAttempt>=minAge)load({background:true});
-}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateCalendarToday();backgroundCheck(60000)}});
-window.addEventListener('pageshow',()=>{updateCalendarToday();backgroundCheck(60000)});
-window.addEventListener('online',()=>backgroundCheck(0));
-setInterval(()=>{if(!document.hidden){updateCalendarToday();backgroundCheck()}},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateCalendarToday();if(Date.now()-lastFetchAttempt>=60000&&!refresh.isBusy())load()}});
+window.addEventListener('pageshow',updateCalendarToday);
+setInterval(()=>{if(!document.hidden)updateCalendarToday()},60000);
 
 const initialBuild=document.querySelector('meta[name="app-build"]')?.content;
 const refresh=createRefresh({ $, load, saveSelectedDate, initialBuild });

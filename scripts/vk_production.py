@@ -28,7 +28,7 @@ def change_events(before,after,post,url):
     return events
 
 
-def apply_verified_changes(entries,posts,periods=None,*,previous_base=(),previous_schedule=(),journal=None,outcomes=None):
+def apply_verified_changes(entries,posts,periods=None,*,previous_base=(),previous_schedule=(),journal=None):
     schedule=copy.deepcopy(entries);notices=[];applied=[]
     events=[]
     unique={}
@@ -48,13 +48,10 @@ def apply_verified_changes(entries,posts,periods=None,*,previous_base=(),previou
                 if before!=after:raise ValueError('Нарушена идентичность занятий')
                 events.extend(change_events(schedule,candidate,p,url))
                 schedule=candidate;applied.append(url);continue
-            if report['status']=='irrelevant':
-                if outcomes is not None:outcomes[url]='irrelevant'
-                continue
+            if report['status']=='irrelevant':continue
             reason=report.get('reason') or '; '.join(x.get('reason','') for x in report['operations'] if x['status']=='review')
         except (ValueError,TypeError,KeyError,IndexError,OverflowError) as exc:
             reason='Не удалось безопасно обработать публикацию: '+type(exc).__name__
-            if outcomes is not None:outcomes[url]='error'
         try:lesson_dates=date_values(p.get('text',''),p.get('date') or datetime.now(old.TZ).timestamp())
         except (ValueError,TypeError,OverflowError,OSError):lesson_dates=[]
         notices.append({'post_id':p['id'],'post_owner':p.get('owner_id',0),'text':old._norm(p.get('text',''))[:600],

@@ -39,13 +39,4 @@ async function fetchSchedule(){
  }finally{clearTimeout(timeout)}
 }
 
-// Only compare authoritative snapshot timestamps when both are available.
-function isOlderSchedule(next,current){
- const a=next?.checked_at,b=current?.checked_at;
- return validStamp(a)&&validStamp(b)&&Date.parse(a)<Date.parse(b);
-}
-function sameSchedule(next,current){
- return JSON.stringify(next)===JSON.stringify(current);
-}
-
-export { isOlderSchedule, sameSchedule, validDate, validTime, validStamp, fullCheckTime, usableSchedule, readScheduleCache, writeScheduleCache, fetchSchedule };
+export { validDate, validTime, validStamp, fullCheckTime, usableSchedule, readScheduleCache, writeScheduleCache, fetchSchedule };

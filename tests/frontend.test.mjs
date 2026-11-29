@@ -27,5 +27,3 @@ test('published schedule validates and malformed payload is refused',()=>{
  assert.equal(usableSchedule({...data,entries:[row,row]}),false);
  assert.ok(usableSchedule({...data,entries:[{...row,end:''}]}));
 });
-
-import './snapshot-order.test.mjs';
