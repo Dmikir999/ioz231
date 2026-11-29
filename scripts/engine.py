@@ -33,7 +33,7 @@ def fetch_mail_xlsx(source, validate=None):
 def run():
     DATA.mkdir(parents=True,exist_ok=True);DOCS.mkdir(parents=True,exist_ok=True)
     now=datetime.now(TZ)
-    base=read_json(DATA/'base.json',{})
+    base=read_json(DATA/'base.json',{},strict=True)
     config = json.loads((ROOT/'semester.json').read_text(encoding='utf-8'))
     source = config['source'].strip().rstrip('/')
     if not re.fullmatch(r'https://cloud\.mail\.ru/public/[\w-]+/[\w-]+', source):
@@ -74,9 +74,9 @@ def run():
         if not entries:LOG.error('No verified baseline and Mail unavailable: %s',exc)
         else:LOG.warning('Using saved verified baseline: %s',exc)
         warnings.extend(base.get('warnings',[]))
-    posts_history=read_json(DATA/'posts.json',{'group':GROUP,'items':[]})
+    posts_history=read_json(DATA/'posts.json',{'group':GROUP,'items':[]},strict=True)
     known=posts_history.get('items',[]) if posts_history.get('group')==GROUP else []
-    old=read_json(DOCS/'schedule.json',{})
+    old=read_json(DOCS/'schedule.json',{},strict=True)
     prior_links=old.get('applied_change_links',[]) if not switching and old.get('group')==GROUP else []
     history=known
     vk_ok=False
