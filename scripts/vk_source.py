@@ -85,7 +85,7 @@ def fetch_known_posts(ids):
     for offset in range(0,len(ids),50):
         batch=ids[offset:offset+50]
         result=checked_items(request('wall.getById',{'posts':','.join(f'{OWNER}_{i}' for i in batch)}))
-        if any(p['id'] not in batch for p in result):
+        if len({p['id'] for p in result})!=len(result) or any(p['id'] not in batch for p in result):
             raise ValueError('Неожиданная публикация VK')
         rows.extend(result)
     return rows
@@ -130,11 +130,14 @@ def retained_links(history, periods):
 def sync_history(previous, recent, lookup, periods, *, applied_links=()):
     applied_links=set(applied_links)
     known={p['id']:dict(p) for p in previous if isinstance(p,dict) and type(p.get('id')) is int and p.get('owner_id')==OWNER}
-    visible={p['id']:p for p in checked_items(recent)}
+    recent=checked_items(recent)
+    if len({p['id'] for p in recent})!=len(recent):
+        raise ValueError('Повторяющиеся публикации VK')
+    visible={p['id']:p for p in recent}
     missing=sorted(i for i,p in known.items() if i not in visible and in_semester(p,periods))
     if missing:
         found=checked_items(lookup(missing))
-        if any(p['id'] not in missing for p in found):
+        if len({p['id'] for p in found})!=len(found) or any(p['id'] not in missing for p in found):
             raise ValueError('Неожиданная публикация VK')
         visible.update((p['id'],p) for p in found)
     for ident in set(visible)|set(missing):
