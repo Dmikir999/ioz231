@@ -27,6 +27,9 @@ def evaluate(entries, posts, periods=None, *, previous_base=(), previous_schedul
         if status=='applicable':
             trial=candidate
         rows.append(dict(id=post['id'],status=status,parser_review=parsed['requires_review'],
+                         historical_snapshot_at=max((stamp for stamp,_ in eligible),default=None),
+                         historical_snapshot_count=len(eligible),
+                         target_operations=[{k:o.get(k) for k in ('type','groups','teachers','source_dates','source_pairs','destination_dates','destination_pairs','flags')} for o in parsed['operations'] if domain.GROUP in o.get('groups',[])],
                          reasons=[report.get('reason')] if report.get('reason') else
                          [o.get('reason') for o in report['operations'] if o['status']=='review']))
     counts=Counter(r['status'] for r in rows)
