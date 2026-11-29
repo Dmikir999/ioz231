@@ -38,6 +38,10 @@ SENTENCE=re.compile(r';|\n+|(?<=\.)(?<!практ\.)(?<!лекц\.)(?<!доц\.)
 def normalize(text):
     text=unicodedata.normalize('NFKC',text or '').replace('\u00a0',' ')
     text=re.sub(r'\bдоцю\s+', 'доц. ',text,flags=re.I)
+    # Normalize only explicit, conventional slot abbreviations.
+    text=re.sub(r'(?<!\w)('+PAIR+r')\s*(?:-|–|—)\s*('+PAIR+r')\s*п\.(?=\s|[,;)]|$)',r'\1–\2 пары',text,flags=re.I)
+    text=re.sub(r'(?<!\w)('+PAIR+r')\s*(?:-?(?:я|й|ю|ой)\s*)?п\.(?=\s|[,;)]|$)',r'\1 пара',text,flags=re.I)
+    text=re.sub(r'\b(?:переносится|переносятся|перенести)\b','перенесено',text,flags=re.I)
     text=re.sub(r'('+PAIR+r')\s+парад\b',r'\1 пара',text,flags=re.I)
     text=re.sub(r'(?<=\.)\s*(?=#)', '\n', text)
     # Repeated predicates and explicit teacher/room clauses are independent.
@@ -61,7 +65,27 @@ def time_values(text):
 
 def date_values(text,stamp):
     ref=datetime.fromtimestamp(stamp,old.TZ).date()
-    out=old.parse_dates(text,ref.year)
+    out=[]
+    for pattern in (old.DATE_RE,old.MONTH_RE):
+        for m in pattern.finditer(text):
+            day,month,year=m.groups()
+            month=int(month) if pattern is old.DATE_RE else old.MONTHS[month.lower()]
+            if year:
+                yy=int(year)
+                if yy<100:yy+=2000
+                out.append(date(yy,month,int(day)).isoformat())
+            else:
+                candidates=[]
+                for yy in (ref.year-1,ref.year,ref.year+1):
+                    try:candidates.append(date(yy,month,int(day)))
+                    except ValueError:pass
+                if not candidates:raise ValueError('Некорректная дата в публикации')
+                candidates.sort(key=lambda d:abs((d-ref).days))
+                if len(candidates)>1 and abs((candidates[0]-ref).days)==abs((candidates[1]-ref).days):
+                    raise ValueError('Неоднозначный год даты')
+                if abs((candidates[0]-ref).days)>183:
+                    raise ValueError('Год даты требует явного указания')
+                out.append(candidates[0].isoformat())
     for word,delta in [('сегодня',0),('завтра',1),('послезавтра',2)]:
         if re.search(r'\b'+word+r'\b',text,re.I):out.append((ref+timedelta(days=delta)).isoformat())
     return list(dict.fromkeys(out))
@@ -78,7 +102,7 @@ def date_one(text,stamp,flags):
 
 def sections(text):
     """Retain original groups including course-wide tags, subgroup IDs and headings."""
-    header=[];groups=[];sub=None;out=[]
+    header=[];groups=[];sub=None;out=[];qualifiers=[]
     for line in normalize(text).splitlines():
         line=line.strip()
         if not line:continue
@@ -95,15 +119,18 @@ def sections(text):
             continue
         m=GROUP_LINE.match(line)
         if m:
-            groups=[group_id(x.strip()) for x in m['id'].split(',')];sub=None;continue
+            groups=[group_id(x.strip()) for x in m['id'].split(',')];sub=None;qualifiers=[];continue
         if line.upper().startswith('ВНИМАНИЕ') and TAG.search(line):
-            groups=[group_id(t['id']) for t in TAG.finditer(line)];sub=None;continue
+            groups=[group_id(t['id']) for t in TAG.finditer(line)];sub=None;qualifiers=[(group_id(t['id']),t['sub']) for t in QUALIFIED_TAG.finditer(line)];continue
         if not groups:
             header.append(line);continue
         if TAG.search(line):
             # Do not silently inherit a previous group's scope.
             groups=[group_id(t['id']) for t in TAG.finditer(line)];sub=None
-        out.append((groups[:],sub,' '.join(header),line))
+            qualifiers=[(group_id(t['id']),t['sub']) for t in QUALIFIED_TAG.finditer(line)]
+        if qualifiers and any(q for _,q in qualifiers):
+            for g,q in qualifiers:out.append(([g],q,' '.join(header),line))
+        else:out.append((groups[:],sub,' '.join(header),line))
     return out
 
 def parse_statement(text,header,stamp):
@@ -219,6 +246,9 @@ def parse_statement(text,header,stamp):
     elif result['type']!='pending' and not result['source_date']:flags.append('Дата не указана')
     if not names and result['type']=='room' and not result['source_pairs'] and not result['source_times']:
         flags.append('Преподаватель или номер пары не указан')
+    # Conditional or tentative announcements are not confirmed timetable changes.
+    if re.search(r'\b(?:предварительно|ориентировочно|возможно|под\s+вопросом|при\s+условии|если)\b',text,re.I):
+        flags.append('Условное или предварительное изменение требует подтверждения')
     result['flags']=list(dict.fromkeys(flags))
     # Preserve missing fields as missing, not as recognition errors. They remain
     # blocking flags for the independent reconciliation stage.
@@ -270,7 +300,11 @@ def parse_post(post):
             if not clause:continue
             try:
                 op=parse_statement(clause,header,post['date'])
-                inline_sub=re.search(r'\bдля\s+(\d+)(?:-й)?\s+подгруппы\b',clause,re.I)
+                inline_sub=re.search(r'\b(?:для\s+)?(\d+)(?:-й|-ой|-я|-ая)?\s+подгрупп[аыоеу]\b',clause,re.I)
+                if not inline_sub:
+                    inline_sub=re.search(r'\bподгрупп[аыоеу]\s*(?:№\s*)?(\d+)\b',clause,re.I)
+                if not sub and not inline_sub and re.search(r'\bподгрупп\w*\b',clause,re.I):
+                    sub='неуточнённая подгруппа'
                 op.update(groups=groups,subgroup=sub or ('подгруппа '+inline_sub[1] if inline_sub else None),text=clause)
                 # Keep the pairing between individual dates and slots rather than
                 # collapsing two destinations into a flat date/slot cross product.

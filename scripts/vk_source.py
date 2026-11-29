@@ -4,7 +4,8 @@ import os
 from datetime import datetime, timedelta, date
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
-from scripts.domain import GROUP, TZ, _target, parse_dates
+from scripts.domain import GROUP, TZ, _target
+from scripts.vk_language import date_values
 
 OWNER=-70091881
 
@@ -63,7 +64,10 @@ def fetch_known_posts(ids):
 def in_semester(post, periods):
     try:
         stamp=datetime.fromtimestamp(post['date'],TZ).date()
-        mentioned=[date.fromisoformat(d) for d in parse_dates(post.get('text',''),stamp.year)]
+        try:
+            mentioned=[date.fromisoformat(d) for d in date_values(post.get('text',''),post['date'])]
+        except ValueError:
+            mentioned=[]
     except (ValueError, TypeError, KeyError, OverflowError, OSError):
         return False
     return any(a<=d<=b for a,b in periods for d in mentioned) or periods[0][0]-timedelta(days=30)<=stamp<=periods[-1][1]

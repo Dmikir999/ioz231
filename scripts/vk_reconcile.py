@@ -101,12 +101,7 @@ def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedul
         raise ValueError('Дополнительные условия публикации требуют проверки')
     if re.search(r'\bпо\s+дисциплин[еы]\b',op['text'],re.I) and not op.get('subject_evidence'):
         raise ValueError('Не удалось однозначно определить дисциплину')
-    # Invalid date tokens must never be treated as an omitted source date.
-    for token in old.DATE_RE.finditer(op['text']):
-        day,month,year=token.groups()
-        try:
-            date(int(year or 2026)+(2000 if year and len(year)==2 else 0),int(month),int(day))
-        except ValueError:raise ValueError('Некорректная дата в публикации')
+    # Date tokens are validated by the language parser against publication time.
     if typ not in ('room','cancel','transfer','scheduled'):raise ValueError('Тип изменения требует отдельной сверки')
     source=op['source_date'];destination=op['destination_date']
     for d in (source,destination):
@@ -149,7 +144,9 @@ def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedul
                 e.update(previous_date=source,previous_time=t,changed=True,change_url=url)
             return len(done),'Перенос уже отражён в Excel'
         if len(matches)!=len(b) or len({e['time'] for e in matches})!=len(matches) or (a and {e['time'] for e in matches}!=set(a)):
-            raise ValueError(f'Число или состав исходных пар неоднозначны: найдено {len(matches)}, указано новых {len(b)}')
+            raise ValueError(f'Число или состав исходных пар неоднозначны: найдено {len(matches)}, указано новых {len(b)}'
+                             + ('; общий диапазон для нескольких групп не определяет пару ИОЗ-231'
+                                if len(op['groups'])>1 else ''))
         if any(e.get('parallel_id') for e in matches):raise ValueError('Параллельные занятия требуют проверки')
         matches.sort(key=lambda x:x['time'])
         for e,t in zip(matches,b):
