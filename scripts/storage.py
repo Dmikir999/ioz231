@@ -5,7 +5,9 @@ import tempfile
 
 def read_json(path,default,*,strict=False):
     try:
-        value=json.loads(path.read_text(encoding='utf-8'))
+        def reject_constant(value):
+            raise ValueError('Invalid JSON constant: '+value)
+        value=json.loads(path.read_text(encoding='utf-8'), **({'parse_constant':reject_constant} if strict else {}))
         if strict and not isinstance(value,type(default)):
             raise ValueError('Unexpected snapshot type')
         return value
