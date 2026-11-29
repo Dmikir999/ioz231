@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   check:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -36,7 +37,7 @@ jobs:
 
   update:
     needs: check
-    if: github.event_name != 'push'
+    if: always() && !cancelled() && github.event_name != 'push' && (needs.check.result == 'success' || (github.event_name == 'schedule' && needs.check.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -88,7 +89,7 @@ jobs:
 
   deploy:
     needs: [check, update]
-    if: always() && !cancelled() && needs.check.result == 'success' && (needs.update.result == 'success' || github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: always() && !cancelled() && (needs.check.result == 'success' || (github.event_name == 'schedule' && needs.check.result == 'skipped')) && (needs.update.result == 'success' || github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
@@ -195,3 +196,17 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: ${{ env.PAGES_ARTIFACT }}
+
+      - name: Подтвердить доступность опубликованного расписания
+        if: steps.publish.outputs.needed == 'true'
+        shell: bash
+        run: |
+          for attempt in {1..5}; do
+            if python -m scripts.compare_published; then
+              echo "Опубликованные данные и версия приложения подтверждены" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [ "$attempt" -lt 5 ]; then sleep 10; fi
+          done
+          echo '::error::GitHub Pages не подтвердил опубликованный снимок'
+          exit 1

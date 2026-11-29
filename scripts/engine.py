@@ -5,7 +5,7 @@ import json
 import logging
 import os
 import re
-from datetime import datetime, date, timezone
+from datetime import datetime, date, timezone, timedelta
 from pathlib import Path
 
 from scripts.xlsx_reader import parse_xlsx
@@ -15,6 +15,7 @@ from scripts.legacy_vk import detect_change, apply_changes, apply_numbered_trans
 from scripts.validation import validate_entries, check_import_size, check_times
 from scripts.storage import read_json, write_json
 from scripts.publication import should_publish
+from scripts.diagnostics import diagnostics
 from scripts.vk_source import fetch_vk_posts, fetch_known_posts, sync_history, active_posts, retained_links
 
 ROOT=Path(__file__).resolve().parent.parent
@@ -33,7 +34,7 @@ def fetch_mail_xlsx(source, validate=None):
 def run():
     DATA.mkdir(parents=True,exist_ok=True);DOCS.mkdir(parents=True,exist_ok=True)
     now=datetime.now(TZ)
-    base=read_json(DATA/'base.json',{})
+    base=read_json(DATA/'base.json',{},strict=True)
     config = json.loads((ROOT/'semester.json').read_text(encoding='utf-8'))
     source = config['source'].strip().rstrip('/')
     if not re.fullmatch(r'https://cloud\.mail\.ru/public/[\w-]+/[\w-]+', source):
@@ -74,14 +75,15 @@ def run():
         if not entries:LOG.error('No verified baseline and Mail unavailable: %s',exc)
         else:LOG.warning('Using saved verified baseline: %s',exc)
         warnings.extend(base.get('warnings',[]))
-    posts_history=read_json(DATA/'posts.json',{'group':GROUP,'items':[]})
+    posts_history=read_json(DATA/'posts.json',{'group':GROUP,'items':[]},strict=True)
     known=posts_history.get('items',[]) if posts_history.get('group')==GROUP else []
-    old=read_json(DOCS/'schedule.json',{})
+    old=read_json(DOCS/'schedule.json',{},strict=True)
     prior_links=old.get('applied_change_links',[]) if not switching and old.get('group')==GROUP else []
     history=known
     vk_ok=False
     try:
-        history, history_warnings=sync_history(known, fetch_vk_posts(), fetch_known_posts, periods, applied_links=prior_links)
+        since=int(datetime.combine(periods[0][0]-timedelta(days=30), datetime.min.time(), tzinfo=TZ).timestamp())
+        history, history_warnings=sync_history(known, fetch_vk_posts(since=since), fetch_known_posts, periods, applied_links=prior_links)
         relevant=active_posts(history, periods)
         warnings.extend(history_warnings)
         pending_history={'group':GROUP,'items':history}
@@ -95,9 +97,10 @@ def run():
     from scripts.vk_production import apply_verified_changes
     previous_base=base.get('entries',[]) if not switching and base.get('group')==GROUP else []
     previous_schedule=old.get('entries',[]) if not switching and old.get('group')==GROUP and old.get('periods')==config['periods'] else []
-    change_history=[]
+    from scripts.vk_registry import build_registry
+    change_history=[]; outcomes={}
     processed,notices,applied=apply_verified_changes(entries,relevant,periods,
-        previous_base=previous_base,previous_schedule=previous_schedule,journal=change_history)
+        previous_base=previous_base,previous_schedule=previous_schedule,journal=change_history,outcomes=outcomes)
     # If an unavailable previously applied bulletin cannot be replayed safely,
     # do not silently publish a reverted timetable or advance either source cache.
     lost=retained_links(history,periods)-set(applied)
@@ -108,6 +111,7 @@ def run():
         fallback={**old,'source_live':False,'vk_ok':False,
                   'warnings':list(dict.fromkeys([message]+warnings+old.get('warnings',[]))),
                   'errors':list(dict.fromkeys(errors+old.get('errors',[])))}
+        fallback['diagnostics']=diagnostics(fallback,datetime.now(TZ))
         validate_entries(fallback['entries'],periods)
         write_json(DOCS/'schedule.json',fallback)
         LOG.warning('%s',message)
@@ -126,7 +130,9 @@ def run():
              'entries':processed,'notices':notices,
              'applied_change_links':sorted(set(applied)),
              'change_history':change_history,
+             'change_registry':build_registry(history,periods,applied,notices,change_history,outcomes),
              'warnings':warnings,'errors':errors}
+    payload['diagnostics']=diagnostics(payload,now)
     destination=DOCS/'schedule.json'
     # Do not advance source snapshots until the entire candidate passed validation.
     if pending_base is not None:write_json(DATA/'base.json', pending_base)
