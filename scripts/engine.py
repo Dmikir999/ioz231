@@ -13,7 +13,7 @@ from scripts.domain import (GROUP, TZ, MAIL, VK, GROUP_RE, ANY_GROUP_RE, DATE_RE
                             MONTH_RE, WEEKDAYS, PAIR_TIMES, _norm, _target, parse_dates, parse_time, _set_room)
 from scripts.legacy_vk import detect_change, apply_changes, apply_numbered_transfer, teacher_room_change
 from scripts.validation import validate_entries, check_import_size, check_times
-from scripts.storage import read_json, write_json
+from scripts.storage import read_json, write_json, write_snapshots
 from scripts.publication import should_publish
 from scripts.diagnostics import diagnostics
 from scripts.vk_source import fetch_vk_posts, fetch_known_posts, sync_history, active_posts, retained_links, in_semester
@@ -137,12 +137,14 @@ def run():
     # Never overwrite a published snapshot with an empty candidate.
     if not entries:raise SystemExit('Не найдено безопасного расписания ИОЗ-231')
     # Do not advance source snapshots until the entire candidate passed validation.
-    if pending_base is not None:write_json(DATA/'base.json', pending_base)
-    if pending_history is not None and pending_history!=posts_history:write_json(DATA/'posts.json', pending_history)
+    snapshots=[]
+    if pending_base is not None:snapshots.append((DATA/'base.json',pending_base))
+    if pending_history is not None and pending_history!=posts_history:snapshots.append((DATA/'posts.json',pending_history))
     if should_publish(old, payload, now, force=os.getenv('FORCE_SNAPSHOT')=='1'):
-        write_json(destination, payload)
+        snapshots.append((destination,payload))
     else:
         LOG.info('Unchanged schedule; timestamp-only publication deferred until 15-minute heartbeat')
+    write_snapshots(snapshots)
     LOG.info('Source check completed at %s: Excel=%s VK=%s', now.isoformat(), source_live, vk_ok)
     LOG.info('Loaded %d ИОЗ-231 lessons, %d applied changes, %d review notices',len(entries),len(applied),len(notices))
  
