@@ -71,7 +71,7 @@ def in_semester(post, periods):
 
 def active_posts(history, periods):
     return [p for p in history if isinstance(p,dict) and p.get('owner_id')==OWNER
-            and p.get('state','active')=='active' and _target(p.get('text','')) and in_semester(p,periods)]
+            and (p.get('state','active')=='active' or p.get('state')=='unavailable' and p.get('retain_applied') is True) and _target(p.get('text','')) and in_semester(p,periods)]
 
 
 def snapshot(post):
@@ -79,7 +79,17 @@ def snapshot(post):
             'text':post['text'],'attachments':[{'type':a.get('type','')} for a in post.get('attachments',[]) if isinstance(a,dict)]}
 
 
-def sync_history(previous, recent, lookup, periods):
+def post_url(post):
+    return f"https://vk.com/wall{OWNER}_{post['id']}"
+
+
+def retained_links(history, periods):
+    return {post_url(p) for p in active_posts(history, periods)
+            if p.get('state')=='unavailable' and p.get('retain_applied') is True}
+
+
+def sync_history(previous, recent, lookup, periods, *, applied_links=()):
+    applied_links=set(applied_links)
     known={p['id']:dict(p) for p in previous if isinstance(p,dict) and type(p.get('id')) is int and p.get('owner_id')==OWNER}
     visible={p['id']:p for p in checked_items(recent)}
     missing=sorted(i for i,p in known.items() if i not in visible and in_semester(p,periods))
@@ -93,13 +103,22 @@ def sync_history(previous, recent, lookup, periods):
         old=known.get(ident)
         if post is None or post.get('is_deleted'):
             if old:
-                known[ident]={**old,'state':'unavailable'}
+                known[ident]={**old,'state':'unavailable',
+                              'unavailable_reason':'deleted' if post is not None else 'missing',
+                              'retain_applied':old.get('state','active') in ('active','unavailable')
+                              and (post_url(old) in applied_links or old.get('retain_applied') is True)}
             continue
         if not _target(post['text']):
             if old:
                 known[ident]={**snapshot(post),'state':'irrelevant'}
             continue
         known[ident]=snapshot(post)
-    warnings=[f'Публикация VK №{p["id"]} больше не доступна; ранее применённое изменение требует сверки.'
-              for p in known.values() if p.get('state')=='unavailable' and in_semester(p,periods)]
+    warnings=[]
+    for p in known.values():
+        if p.get('state')!='unavailable' or not in_semester(p,periods):
+            continue
+        cause='удалена' if p.get('unavailable_reason')=='deleted' else 'не возвращается API'
+        action=('Сохранено последнее подтверждённое изменение; требуется сверка.'
+                if p.get('retain_applied') else 'Изменение не применяется; требуется сверка.')
+        warnings.append(f'Публикация VK №{p["id"]}: {cause}. {action}')
     return sorted(known.values(),key=lambda p:p['id']),warnings
