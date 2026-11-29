@@ -11,7 +11,7 @@ from scripts.vk_language import date_values
 OWNER=-70091881
 
 
-def request(method, params):
+def _request_once(method, params):
     token=os.getenv('VK_TOKEN','').strip()
     if not token:
         raise RuntimeError('Не задан VK_TOKEN')
@@ -30,6 +30,16 @@ def request(method, params):
     return doc['response']
 
 
+def request(method, params):
+    for attempt in range(3):
+        try:
+            return _request_once(method, params)
+        except RuntimeError as exc:
+            if attempt == 2 or str(exc) == 'Не задан VK_TOKEN':
+                raise
+            time.sleep(2 ** attempt)
+
+
 def checked_items(value):
     items=value.get('items') if isinstance(value,dict) else value
     if not isinstance(items,list):
@@ -44,7 +54,7 @@ def checked_items(value):
     return items
 
 
-def _fetch_vk_posts_once(*, since=None, max_pages=100):
+def fetch_vk_posts(*, since=None, max_pages=100):
     """Read overlapping pages up to a time boundary; fail closed on gaps."""
     def page(offset):
         params={'owner_id':OWNER,'count':100}
@@ -79,17 +89,6 @@ def _fetch_vk_posts_once(*, since=None, max_pages=100):
         previous=items
         offset+=90
     raise RuntimeError('Превышен предел восстановления истории VK')
-
-
-def fetch_vk_posts(*, since=None, max_pages=100):
-    """Retry a complete snapshot; never merge inconsistent attempts."""
-    for attempt in range(3):
-        try:
-            return _fetch_vk_posts_once(since=since, max_pages=max_pages)
-        except RuntimeError as exc:
-            if attempt == 2 or str(exc) == 'Не задан VK_TOKEN':
-                raise
-            time.sleep(2 ** attempt)
 
 
 def fetch_known_posts(ids):
