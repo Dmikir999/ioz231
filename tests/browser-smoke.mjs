@@ -60,6 +60,9 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await page.locator('#monthOverview .day.active').getAttribute('data-date'),overviewDate);
   assert.equal(await page.locator('#monthModes [data-mode="long"]').getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#monthScroll').isVisible(),false);
+  assert.ok(await page.locator('#monthOverview .overview-time').count()>0);
+  assert.ok(await page.locator('#monthOverview .overview-cell:empty').count()>0);
+  assert.equal(await page.locator('#monthOverview .overview-pair small').count(),0);
   const pair=page.locator('#monthOverview .overview-pair').first();
   await pair.click();
   await page.locator('.overview-dialog[open]').waitFor();
