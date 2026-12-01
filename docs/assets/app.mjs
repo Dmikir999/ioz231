@@ -339,7 +339,7 @@ const { clearSelectionMotion, animateSelection, clearWeekMotion, buildWeekPrevie
 function haptic(){try{if(typeof navigator.vibrate==='function')navigator.vibrate(8)}catch{}}
 function selectDate(dt,restoreFocus=false){
  if(dt===selected)return;
- if(detailed()){selected=dt;saveSelectedDate();haptic();render();return}
+ if(detailed()){selected=dt;saveSelectedDate();haptic();render();if(restoreFocus)$('monthOverview').querySelector('[data-date="'+selected+'"]')?.focus({preventScroll:true});return}
  const oldLessonHeight=measureLessonHeight();
  prepareCalendarAnimation();
  selected=dt;if(!expanded)viewMonth=selected.slice(0,7)+'-01';
@@ -380,7 +380,7 @@ function navigateWeek(delta,drag=0,velocity=0){
 function navigateMonth(delta){
  if(!expanded)return;
  const target=monthShift(viewMonth,delta);
- if(detailed()){viewMonth=target;renderCalendar();return}
+ if(detailed()){viewMonth=target;const today=todayMoscow();selected=today.slice(0,7)===target.slice(0,7)?today:target;saveSelectedDate();render();return}
  if(!findMonthPanel(target))extendMonths(delta<0);
  viewMonth=target;scrollToMonth(target,true);updateCalendarControls();
 }
@@ -402,7 +402,7 @@ function setMonthExpanded(value){
  expanded=value;viewMonth=selected.slice(0,7)+'-01';
  renderCalendar();if(fold)playMonthOpen(fold,height);else animateCalendar(0,height);
 }
-$('monthModes').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(!b||b.dataset.mode===monthMode)return;cancelCalendarAnimations();cancelMonthMotion();monthMode=b.dataset.mode;renderCalendar();});
+$('monthModes').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(!b||b.dataset.mode===monthMode)return;cancelCalendarAnimations();cancelMonthMotion();monthMode=b.dataset.mode;if(detailed()&&selected.slice(0,7)!==viewMonth.slice(0,7)){const today=todayMoscow();selected=today.slice(0,7)===viewMonth.slice(0,7)?today:viewMonth;saveSelectedDate();}render();});
 bindCalendarGestures({ $, getState, setMonthExpanded, navigateMonth, findMonthPanel, navigateWeek, clearWeekMotion, clearSelectionMotion, trackWeekDrag, settleWeekPair, getWeekPreview });
 let lastCalendarToday=todayMoscow();
 function updateCalendarToday(){
