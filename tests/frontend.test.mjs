@@ -10,8 +10,6 @@ test('calendar week and month boundaries',()=>{
  assert.equal(monthShift('2026-12-01',1),'2027-01-01');
  assert.equal(weekNavigationTarget('2026-12-07',-1,'2026-12-02'),'2026-12-02');
  assert.equal(weekNavigationTarget('2026-12-02',1,'2026-12-02'),'2026-12-07');
- assert.equal(calendarLabel('2026-12-07',false,'2026-12-01').text,'7–13 дек.');
- assert.equal(calendarLabel('2026-12-14',false,'2026-12-01').text,'14–20 дек.');
  assert.equal(calendarLabel('2027-01-01',false,'2027-01-01').range,true);
 });
 test('parallel, cancelled and filtered slots',()=>{

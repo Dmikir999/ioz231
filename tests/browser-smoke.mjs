@@ -43,10 +43,10 @@ async function checkCalendarNavigation(browser){
   assert.equal(await page.locator('#monthScroll button.day[tabindex="0"]').count(),1);
   const selected=await page.locator('#dateTitle').innerText();
   await page.locator('#monthNext').click();
-
+  const viewedMonth=await page.locator('#weekLabel').innerText();
   await page.locator('[data-mode="long"]').click();
   assert.equal(await page.locator('#dateTitle').innerText(),selected);
-  assert.equal(await page.locator('#monthOverview .active').getAttribute('data-date'),monday.toISOString().slice(0,10));
+  assert.equal(await page.locator('#weekLabel').innerText(),viewedMonth);
   await page.locator('#today').click();
   await page.locator('#monthOverview').evaluate(el=>el.scrollTop=el.scrollHeight);
   await page.locator('#today').click();
@@ -126,15 +126,8 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('#monthToggle').click();
   await page.locator('#days .day.active').waitFor();
   await page.locator('#calendarSubjectToggle').click();
-  await page.locator('#calendarSubjectList .subject-chip').first().click();
+  await page.locator('.subject-chip').first().click();
   await page.locator('#count .filter-reset').waitFor();
-  const subject=await page.locator('.subject-chip[aria-pressed=true]').innerText();
-  await page.locator('#calendarSubjectToggle').click();
-  assert.ok((await page.locator('#activeSubjectReset').innerText()).includes(subject));
-  await page.locator('#activeSubjectReset').click();
-  assert.equal(await page.locator('#activeSubjectReset').isVisible(),false);
-  await page.locator('#calendarSubjectToggle').click();
-  await page.locator('#calendarSubjectList .subject-chip').first().click();
   await page.locator('#count .filter-reset').click();
   assert.equal(await page.locator('#count .filter-reset').count(),0);
   await page.locator('#today').click();

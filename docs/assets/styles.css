@@ -669,7 +669,7 @@ header .group{flex:0 0 auto;font-size:clamp(14px,3.9vw,19px);font-weight:450;lin
 .calendar-section .month-toggle{flex:0 1 auto;justify-content:space-between;min-width:0;gap:8px;padding:0 12px}
 .calendar-section .month-toggle strong{font-size:clamp(14px,4.15vw,20px);font-weight:650;letter-spacing:-.02em}
 .calendar-section .month-toggle .range-label{font-size:clamp(12px,3.6vw,18px)}
-.calendar-section .month-toggle svg:last-child{width:18px;height:18px;color:var(--red)}
+.calendar-section .month-toggle svg:last-child{width:14px;height:14px;color:var(--red)}
 .calendar-section .week-nav{gap:3px;margin-left:auto;flex:0 0 auto}
 .calendar-section .week-nav .today-button{font-size:clamp(14px,3.8vw,18px);padding:0 10px;font-weight:500}
 .calendar-section :is(#days,.week-swipe-preview){grid-template-columns:repeat(7,minmax(0,1fr));gap:0;margin:0}
@@ -769,8 +769,8 @@ footer .footer-links a:active,.lesson a.change-badge:active{opacity:.65;transiti
 .calendar-subject-filter[hidden]{display:none!important}
 .calendar-subject-filter select{display:block;width:100%;min-height:36px;border:1px solid #e8dfe2;border-radius:12px;padding:6px 30px 6px 11px;font:inherit;font-size:14px;color:var(--ink);background:#fff;overflow:hidden;text-overflow:ellipsis}
 .calendar-subject-filter select:focus-visible{outline:2px solid var(--red);outline-offset:2px}
-.calendar-section .day i.pair-indicator,.calendar-fold-layer .day i.pair-indicator,.calendar-open-layer .day i.pair-indicator{display:block;flex:none;width:34px;max-width:100%;height:12px;margin:0;background:transparent!important;border-radius:0;line-height:12px;font-style:normal}
-.day i.pair-indicator{font-size:11px;font-weight:500;text-align:center;color:var(--muted)}
+.calendar-section .day i.pair-indicator,.calendar-fold-layer .day i.pair-indicator,.calendar-open-layer .day i.pair-indicator{display:block;flex:none;width:34px;max-width:100%;height:12px;margin:0;background:transparent!important;border-radius:0;line-height:0;font-style:normal}
+.pair-indicator svg{display:block;width:100%;height:12px;overflow:visible}
 .calendar-section :is(#days,.week-swipe-preview) .day,.calendar-open-layer .day{gap:3px;padding-bottom:3px}
 .calendar-section :is(#days,.week-swipe-preview) .day i.pair-indicator,.calendar-open-layer .day i.pair-indicator{margin-top:2px}
 .calendar-section .month-panel .days.month-view,.calendar-fold-layer .month-panel .days.month-view{row-gap:0}
@@ -830,7 +830,7 @@ footer .verification .source-tag.bad{color:var(--danger-ink)}
 .calendar-section .week-nav :is(.icon-button,.month-step){color:var(--muted)}
 .calendar-section .week-nav :is(.icon-button,.month-step)::before{background:transparent;border:0;box-shadow:none}
 .calendar-section .week-nav .today-button{color:var(--action-ink);font-weight:var(--weight-semibold,600)}
-.calendar-section .week-nav .today-button::before{background:transparent;border:0;box-shadow:none}
+.calendar-section .week-nav .today-button::before{background:var(--action-fill);border:0;box-shadow:none}
 /* Today is an ordinary navigation label when there is nothing to return to. */
 .calendar-section .week-nav .today-button[data-return-needed="false"]{color:var(--muted);font-weight:var(--weight-medium,500)}
 .calendar-section .week-nav .today-button[data-return-needed="false"]::before{background:transparent}
@@ -892,7 +892,7 @@ header .group{font-size:var(--type-group);font-weight:var(--weight-regular);line
  width:min(100%,var(--week-date-diameter));height:auto;aspect-ratio:1;
  font-size:var(--type-week-number);font-weight:var(--weight-semibold);letter-spacing:-.02em;
 }
-
+.pair-indicator svg text[font-size="9.5"]{font-size:10px}
 .lesson{grid-template-columns:var(--lesson-time-column) minmax(0,1fr);column-gap:var(--lesson-column-gap);border-radius:var(--lesson-radius)}
 .lesson .time-start{font-size:var(--type-start);font-weight:var(--weight-semibold);line-height:var(--lh-time);letter-spacing:-.02em}
 .lesson .time-end{font-size:var(--type-end);font-weight:var(--weight-regular);line-height:var(--lh-time)}
@@ -941,7 +941,7 @@ footer .footer-links .source-arrow{margin-top:calc((var(--type-support)*1.5 - 12
 }
 
 /* Header subject filter: neutral navigation icon, blue selection state. */
-header{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr) auto;align-items:center;justify-content:stretch;column-gap:clamp(6px,2.5vw,18px);row-gap:0}
+header{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr) 44px;align-items:center;justify-content:stretch;column-gap:clamp(6px,2.5vw,18px);row-gap:0}
 /* Align title and group by their text baselines, not their box centers. */
 header .appname{grid-column:1;grid-row:1;align-self:baseline}
 header .group{grid-column:2;grid-row:1;justify-self:start;align-self:baseline}
@@ -949,7 +949,7 @@ header .calendar-subject-filter{display:contents;color:var(--ink)}
 header .calendar-subject-picker{grid-column:3;grid-row:1;position:relative;display:grid;place-items:center;width:var(--control-hit);height:var(--control-hit);min-width:var(--control-hit);margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);box-shadow:none;cursor:pointer;transition:background-color var(--motion-release) ease,color var(--motion-release) ease;-webkit-tap-highlight-color:transparent}
 header .calendar-subject-picker .filter-icon{position:static;transform:none;width:22px;height:22px;pointer-events:none}
 header .calendar-subject-picker:focus-visible{outline:2px solid var(--focus-ink);outline-offset:2px}
-header .calendar-subject-picker[aria-expanded="true"]{background:transparent;color:var(--selected-date)}
+header .calendar-subject-picker[aria-expanded="true"]{background:var(--selection-fill);color:var(--selected-date)}
 header .calendar-subject-filter[data-active="true"] .calendar-subject-picker{color:var(--selected-date)}
 header .calendar-subject-filter[data-active="true"] .calendar-subject-picker::after{content:"";position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--selected-date);pointer-events:none}
 header .calendar-subject-picker:active{background:var(--control-pressed)}
@@ -988,11 +988,7 @@ header .subject-strip-track[data-left="true"]::before,header .subject-strip-trac
 /* One-time subject-filter coachmark: anchored to its control, no layout shift. */
 header{position:relative}
 header .calendar-subject-picker{color:var(--ink)}
-header .calendar-subject-filter[data-coach="true"] .calendar-subject-picker{background:transparent;color:var(--selected-date)}
-header .calendar-subject-picker{display:inline-flex;justify-content:center;align-items:center;gap:4px;width:auto;min-width:44px;font-size:var(--type-meta)}
-header .active-subject-reset{grid-column:1/-1;grid-row:3;justify-self:start;max-width:100%;white-space:normal;color:var(--selected-date);text-align:left}
-header .active-subject-reset::before{background:var(--selection-fill)}
-header .active-subject-reset[hidden]{display:none}
+header .calendar-subject-filter[data-coach="true"] .calendar-subject-picker{background:var(--selection-fill);color:var(--selected-date)}
 header .subject-hint{position:relative;grid-column:1/-1;grid-row:3;justify-self:end;margin-top:8px;width:min(268px,100%);display:flex;align-items:flex-start;gap:2px;padding:12px 5px 12px 14px;background:var(--selected-date);color:#fff;border-radius:14px;box-shadow:0 5px 18px #1C1C1E20;font-size:var(--type-meta);line-height:1.4}
 header .subject-hint[hidden]{display:none!important}
 header .subject-hint::before{content:"";position:absolute;right:15px;top:-6px;width:12px;height:12px;border-radius:2px;background:var(--selected-date);transform:rotate(45deg);pointer-events:none}
