@@ -1069,3 +1069,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:var(--status-bar-sa
 #monthOverview .overview-pair{font-weight:var(--weight-semibold);box-sizing:border-box;min-width:0}
 .overview-dialog .overview-detail-date,.overview-detail-meta p,.overview-detail-teacher{font-size:var(--type-meta);line-height:var(--lh-meta)}
 .overview-dialog .overview-close{min-width:44px}
+
+/* Detailed month uses the same bounded scrolling window as the compact month. */
+#monthOverview{position:relative;min-width:0;max-height:min(440px,52vh);max-height:min(440px,52dvh);overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom;scrollbar-width:none;overflow-anchor:none;--month-fade-top:12px;--month-fade-bottom:18px;padding-block:var(--month-fade-top) var(--month-fade-bottom);scroll-padding-block:var(--month-fade-top) var(--month-fade-bottom);-webkit-mask-image:linear-gradient(to bottom,transparent,#000 var(--month-fade-top),#000 calc(100% - var(--month-fade-bottom)),transparent);mask-image:linear-gradient(to bottom,transparent,#000 var(--month-fade-top),#000 calc(100% - var(--month-fade-bottom)),transparent)}
+#monthOverview::-webkit-scrollbar{display:none}
+@media(min-width:851px){#monthOverview{max-height:min(500px,55vh)}}
+@media(max-width:360px){#monthOverview{max-height:min(360px,48vh);max-height:min(360px,48dvh)}}
+#monthOverview .month-weekday{text-align:center}
