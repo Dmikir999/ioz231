@@ -1061,3 +1061,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:var(--status-bar-sa
 .overview-dialog .overview-detail-kind[data-kind="1"]{color:var(--practice-ink)}
 
 .overview-detail-meta{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.overview-detail-meta p,.overview-detail-teacher{display:flex;align-items:center;gap:7px;color:var(--muted);margin:0 0 12px}.overview-detail-meta svg,.overview-detail-teacher svg{width:18px;height:18px;flex:none}.overview-dialog .overview-close{color:var(--muted)}
+
+/* Detailed month only: compact labels and inactive boundary cells. */
+#monthOverview .overview-cell.overview-outside:empty{background:transparent}
+#monthOverview .overview-pair-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;max-width:100%;overflow-wrap:anywhere}
+#monthOverview .overview-week .day:nth-child(n+7):not(.active):not(.today) strong{color:var(--ink)}
