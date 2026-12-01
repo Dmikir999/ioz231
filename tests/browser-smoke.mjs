@@ -49,6 +49,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   }
   assert.equal(await page.locator('#monthScroll .month-panel').first().evaluate(el=>getComputedStyle(el).borderBottomWidth),'0px');
   assert.equal(await page.locator('#monthScroll .month-week-row').first().evaluate(el=>getComputedStyle(el).borderTopWidth),'1px');
+  await page.locator('#viewToggle').click();
   await page.locator('#monthModes [data-mode="long"]').click();
   await page.locator('#monthOverview .overview-week').first().waitFor();
   assert.equal(await page.locator('#monthOverview .month-weekday').count(),7);
@@ -73,6 +74,13 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.ok(await page.locator('#monthOverview .day.active').isVisible(),'Navigating month selects a visible date');
   await page.locator('#monthPrev').click();
   assert.equal(await page.locator('#monthModes [data-mode="long"]').getAttribute('aria-pressed'),'true');
+  await page.locator('#monthToggle').click();
+  assert.equal(await page.locator('#monthOverview .overview-week').count(),1);
+  await page.locator('#next').click();
+  assert.equal(await page.locator('#monthOverview .overview-week').count(),1);
+  await page.locator('#monthToggle').click();
+  assert.ok(await page.locator('#monthOverview .overview-week').count()>=4);
+  await page.locator('#viewToggle').click();
   await page.locator('#monthModes [data-mode="short"]').click();
   await page.locator('#monthScroll').waitFor();
   await page.evaluate(()=>document.documentElement.style.setProperty('--status-bar-safe-top','44px'));
