@@ -20,7 +20,7 @@ let foldGesture=null,foldSuppressUntil=0;
 function calendarKeydown(e){
  if(getState().expanded&&(e.key==='PageUp'||e.key==='PageDown')){
   e.preventDefault();navigateMonth(e.key==='PageUp'?-1:1);
-  (getState().detailed?$('monthOverview').querySelector('[data-month="'+getState().viewMonth+'"]'):findMonthPanel(getState().viewMonth))?.querySelector('.day.active,.day:not(.outside)')?.focus({preventScroll:true});return;
+  (getState().detailed?$('monthOverview'):findMonthPanel(getState().viewMonth))?.querySelector('.day.active,.day:not(.outside)')?.focus({preventScroll:true});return;
  }
  const current=e.target.closest('[data-date]');
  if(!current)return;

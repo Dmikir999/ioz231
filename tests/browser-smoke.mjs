@@ -44,7 +44,6 @@ async function checkCalendarNavigation(browser){
   const selected=await page.locator('#dateTitle').innerText();
   await page.locator('#monthNext').click();
   const viewedMonth=await page.locator('#weekLabel').innerText();
-  await page.locator('#calendarFormatToggle').click();
   await page.locator('[data-mode="long"]').click();
   assert.equal(await page.locator('#dateTitle').innerText(),selected);
   assert.equal(await page.locator('#weekLabel').innerText(),viewedMonth);
@@ -57,17 +56,6 @@ async function checkCalendarNavigation(browser){
    return cell.top>=box.top-1&&cell.bottom<=box.bottom+1;
   });
   assert.ok(visible,'Today brings the selected date into the detailed calendar viewport');
-  const overview=page.locator('#monthOverview');
-  const months=()=>overview.locator('.overview-month').evaluateAll(nodes=>nodes.map(node=>node.dataset.month));
-  const initial=await months();
-  await overview.evaluate(el=>el.scrollTop=0);
-  await page.waitForFunction(old=>document.querySelector('#monthOverview').firstElementChild.dataset.month<old,initial[0]);
-  await overview.evaluate(el=>el.scrollTop=el.scrollHeight);
-  await page.waitForFunction(old=>document.querySelector('#monthOverview').lastElementChild.dataset.month>old,initial.at(-1));
-  assert.equal(await page.locator('#agendaJump').innerText(),'К расписанию на '+await page.locator('#dateTitle').innerText());
-  await page.locator('#agendaJump').click();
-  assert.equal(await page.evaluate(()=>document.activeElement.id),'dateTitle');
-
  }finally{await context.close()}
 }
 
@@ -105,14 +93,12 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   }
   assert.equal(await page.locator('#monthScroll .month-panel').first().evaluate(el=>getComputedStyle(el).borderBottomWidth),'0px');
   assert.equal(await page.locator('#monthScroll .month-week-row').first().evaluate(el=>getComputedStyle(el).borderTopWidth),'1px');
-  await page.locator('#calendarFormatToggle').click();
   await page.locator('#monthModes [data-mode="long"]').click();
-  const month=page.locator('#monthOverview .overview-month').filter({has:page.locator('.day.active')});
-  await month.locator('.overview-week').first().waitFor();
-  assert.equal(await month.locator('.month-weekday').count(),7);
-  const widths=await month.locator('.month-weekday').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().width));
+  await page.locator('#monthOverview .overview-week').first().waitFor();
+  assert.equal(await page.locator('#monthOverview .month-weekday').count(),7);
+  const widths=await page.locator('#monthOverview .month-weekday').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().width));
   assert.ok(Math.max(...widths)-Math.min(...widths)<=1);
-  const overviewDay=month.locator('.day').first();
+  const overviewDay=page.locator('#monthOverview .day').first();
   const overviewDate=await overviewDay.getAttribute('data-date');
   await overviewDay.click();
   assert.equal(await page.locator('#monthOverview .day.active').getAttribute('data-date'),overviewDate);
@@ -131,7 +117,6 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.ok(await page.locator('#monthOverview .day.active').isVisible(),'Navigating month selects a visible date');
   await page.locator('#monthPrev').click();
   assert.equal(await page.locator('#monthModes [data-mode="long"]').getAttribute('aria-pressed'),'true');
-  await page.locator('#calendarFormatToggle').click();
   await page.locator('#monthModes [data-mode="short"]').click();
   await page.locator('#monthScroll').waitFor();
   await page.evaluate(()=>document.documentElement.style.setProperty('--status-bar-safe-top','44px'));

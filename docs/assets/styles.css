@@ -1076,16 +1076,3 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:var(--status-bar-sa
 @media(min-width:851px){#monthOverview{max-height:min(500px,55vh)}}
 @media(max-width:360px){#monthOverview{max-height:min(360px,48vh);max-height:min(360px,48dvh)}}
 #monthOverview .month-weekday{text-align:center}
-
-.calendar-format{position:relative;width:max-content;margin:0 auto 8px;z-index:3}
-.calendar-format summary,.agenda-jump{min-height:44px;color:var(--selected-date)}
-.calendar-format summary{display:flex;align-items:center;gap:7px;list-style:none;padding-inline:12px;cursor:pointer;font-size:var(--type-support);font-weight:600}
-.calendar-format summary::-webkit-details-marker{display:none}
-.calendar-format[open] summary span{transform:rotate(180deg)}
-.calendar-format .month-modes{position:absolute;top:100%;left:50%;transform:translateX(-50%);width:max-content;max-width:none;margin:0;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:24px;box-shadow:0 5px 18px #1c1c1e20}
-.calendar-format:not([open]) .month-modes{display:none}
-.overview-month+.overview-month{margin-top:24px}
-.overview-month .month-panel-title{margin:0 0 8px}
-.agenda-jump{display:block;margin:8px auto 0;padding:0 16px;border:1px solid var(--line);border-radius:22px;background:var(--surface);font-size:var(--type-support);font-weight:600;cursor:pointer}
-.agenda-jump[hidden]{display:none}
-#dateTitle{scroll-margin-top:16px}
