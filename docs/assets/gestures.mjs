@@ -20,20 +20,21 @@ let foldGesture=null,foldSuppressUntil=0;
 function calendarKeydown(e){
  if(getState().expanded&&(e.key==='PageUp'||e.key==='PageDown')){
   e.preventDefault();navigateMonth(e.key==='PageUp'?-1:1);
-  findMonthPanel(getState().viewMonth)?.querySelector('.day:not(.outside)')?.focus({preventScroll:true});return;
+  (getState().detailed?$('monthOverview'):findMonthPanel(getState().viewMonth))?.querySelector('.day.active,.day:not(.outside)')?.focus({preventScroll:true});return;
  }
  const current=e.target.closest('[data-date]');
  if(!current)return;
  const offsets={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7};
  if(!Object.hasOwn(offsets,e.key))return;
  const target=daysFrom(current.dataset.date,offsets[e.key]);
- const region=getState().expanded?$('monthScroll'):$('days');
+ const region=getState().detailed?$('monthOverview'):getState().expanded?$('monthScroll'):$('days');
  const matches=[...region.querySelectorAll('[data-date="'+target+'"]')];
  const next=matches.find(el=>!el.classList.contains('outside'))||matches[0];
  if(next){e.preventDefault();next.focus({preventScroll:!getState().expanded})}
 }
 $('days').addEventListener('keydown',calendarKeydown);
 $('monthScroll').addEventListener('keydown',calendarKeydown);
+$('monthOverview').addEventListener('keydown',calendarKeydown);
 let swipe=null,suppressTapUntil=0,weekDragFrame=0;
 function stopWeekDragFrame(){if(weekDragFrame)cancelAnimationFrame(weekDragFrame);weekDragFrame=0}
 function dragWeek(dx){
