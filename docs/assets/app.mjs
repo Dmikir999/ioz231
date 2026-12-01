@@ -18,6 +18,8 @@ let monthMode='short';
 const detailed=()=>expanded&&monthMode==='long';
 function updateCalendarControls(){
  $('monthModes').hidden=!expanded;
+ $('agendaJump').hidden=!expanded;
+ $('agendaJump').setAttribute('aria-label','К занятиям '+fmt.format(date(selected)));
  $('monthModes').dataset.mode=monthMode;
  for(const b of $('monthModes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.mode===monthMode));
  const label=calendarLabel(selected,expanded,viewMonth),labelEl=$('weekLabel');
@@ -389,6 +391,11 @@ $('next').onclick=()=>navigateWeek(1);
 $('today').onclick=returnToday;
 $('monthPrev').onclick=()=>navigateMonth(-1);
 $('monthNext').onclick=()=>navigateMonth(1);
+$('agendaJump').onclick=()=>{
+ const title=$('dateTitle');
+ title.focus({preventScroll:true});
+ title.scrollIntoView({block:'start',behavior:reducedMotion()?'instant':'smooth'});
+};
 function setMonthExpanded(value){
  if(expanded===value)return;
  if(monthMode==='long'){cancelCalendarAnimations();expanded=value;viewMonth=selected.slice(0,7)+'-01';renderCalendar();if(!value&&$('monthToggle').getBoundingClientRect().top<0)$('monthToggle').scrollIntoView({block:'start',behavior:'instant'});return}

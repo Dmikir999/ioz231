@@ -30,8 +30,12 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.locator('.lesson').first().waitFor();
   assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),day);
+  assert.equal(await page.locator('#agendaJump').isVisible(),false);
   await page.locator('#monthToggle').click();
   await page.waitForFunction(()=>document.getElementById('monthToggle').getAttribute('aria-expanded')==='true');
+  await page.locator('#agendaJump').click();
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'dateTitle');
+  assert.equal(await page.locator('#monthToggle').getAttribute('aria-expanded'),'true');
   assert.equal(await page.locator('#monthScroll .month-day-label').count(),0);
   const expectedWeekday=dt=>new Intl.DateTimeFormat('ru-RU',{weekday:'long',timeZone:'UTC'}).format(new Date(dt+'T12:00:00Z')).replace(/^./,c=>c.toUpperCase());
   assert.equal(await page.locator('#agendaWeekday').textContent(),expectedWeekday(day));
