@@ -1049,15 +1049,26 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:var(--status-bar-sa
 #monthOverview .overview-grid{grid-template-columns:clamp(28px,8vw,42px) repeat(7,minmax(0,1fr));column-gap:3px;row-gap:4px}
 #monthOverview .overview-time{align-self:center;text-align:left;color:var(--muted);font-size:clamp(9px,2.6vw,12px);font-variant-numeric:tabular-nums;white-space:nowrap}
 #monthOverview .overview-cell{min-height:48px;display:grid;grid-auto-rows:minmax(48px,1fr)}
-#monthOverview .overview-cell:empty{background:#ededee;border-radius:7px}
+#monthOverview .overview-cell:empty{background:var(--control-hover);border-radius:7px}
 #monthOverview .overview-pair{min-height:48px;height:100%;padding:4px 2px;font-size:clamp(10px,2.8vw,13px)}
 #monthOverview .overview-week .day:nth-child(n+7):not(.active):not(.today) strong{color:var(--muted)}
-.overview-dialog{background:#fff;border-radius:26px 26px 0 0;padding-top:30px}
-.overview-dialog::before{content:'';position:absolute;top:10px;left:calc(50% - 16px);width:32px;height:4px;border-radius:4px;background:#d6d6d8}
+.overview-dialog{background:var(--surface);border-radius:var(--lesson-radius) var(--lesson-radius) 0 0;padding-top:30px;box-sizing:border-box}
+.overview-dialog::before{content:'';position:absolute;top:10px;left:calc(50% - 16px);width:32px;height:4px;border-radius:4px;background:var(--control-outline)}
 .overview-dialog .overview-detail-date{color:var(--muted);font-size:.875rem;margin:4px 0 16px}
-.overview-dialog h2{font-size:1.5rem;margin:0 0 12px}
-.overview-dialog .overview-detail-time{color:#c92135;font-size:1.35rem;font-weight:650;margin:0 0 16px}
+.overview-dialog h2{font-size:var(--type-date);font-weight:var(--weight-bold);line-height:var(--lh-heading);margin:0 0 12px;overflow-wrap:anywhere}
+.overview-dialog .overview-detail-time{color:var(--red);font-size:var(--type-start);font-weight:var(--weight-semibold);margin:0 0 16px}
 .overview-dialog .overview-detail-kind[data-kind="0"]{color:var(--lecture-ink)}
 .overview-dialog .overview-detail-kind[data-kind="1"]{color:var(--practice-ink)}
 
 .overview-detail-meta{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.overview-detail-meta p,.overview-detail-teacher{display:flex;align-items:center;gap:7px;color:var(--muted);margin:0 0 12px}.overview-detail-meta svg,.overview-detail-teacher svg{width:18px;height:18px;flex:none}.overview-dialog .overview-close{color:var(--muted)}
+
+/* Detailed month only: compact labels and inactive boundary cells. */
+#monthOverview .overview-cell.overview-outside:empty{background:transparent}
+#monthOverview .overview-pair-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;max-width:100%;overflow-wrap:anywhere}
+#monthOverview .overview-week .day:nth-child(n+7):not(.active):not(.today) strong{color:var(--muted)}
+
+#monthOverview .month-weekday{font-size:var(--type-weekday);font-weight:var(--weight-regular);line-height:1.3;padding-bottom:3px}
+#monthOverview .day{justify-content:center;align-items:center}
+#monthOverview .overview-pair{font-weight:var(--weight-semibold);box-sizing:border-box;min-width:0}
+.overview-dialog .overview-detail-date,.overview-detail-meta p,.overview-detail-teacher{font-size:var(--type-meta);line-height:var(--lh-meta)}
+.overview-dialog .overview-close{min-width:44px}

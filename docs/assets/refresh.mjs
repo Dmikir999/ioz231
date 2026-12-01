@@ -77,8 +77,8 @@ async function startRefresh(showRing=true,checkInterface=false){
  }
 }
 function canPull(target){
- if(document.querySelector('.m5-dialog[open]')||target.closest('.m5-dialog'))return false;
- return window.scrollY<=1&&!target.closest('input,textarea,select,[contenteditable],#days,#monthScroll,#calendarSubjectStrip,#calendarSubjectToggle,#monthToggle');
+ if(document.querySelector('dialog[open]')||target.closest('dialog'))return false;
+ return window.scrollY<=1&&!target.closest('input,textarea,select,[contenteditable],#days,#monthScroll,#monthOverview,#monthModes,#calendarSubjectStrip,#calendarSubjectToggle,#monthToggle');
 }
 document.addEventListener('touchstart',event=>{
  pullSuppressUntil=0;

@@ -61,6 +61,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await page.locator('#monthModes [data-mode="long"]').getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#monthScroll').isVisible(),false);
   assert.ok(await page.locator('#monthOverview .overview-time').count()>0);
+  assert.equal(await page.locator('#monthOverview .overview-week').evaluateAll(weeks=>weeks.some(w=>[...w.querySelectorAll('.overview-time')].some(t=>{let cell=t.nextElementSibling;for(let i=0;i<7&&cell;i++,cell=cell.nextElementSibling){if(cell.querySelector('.overview-pair'))return false}return true}))),false,'No entirely empty time rows');
   assert.ok(await page.locator('#monthOverview .overview-cell:empty').count()>0);
   assert.equal(await page.locator('#monthOverview .overview-pair small').count(),0);
   const pair=page.locator('#monthOverview .overview-pair').first();
@@ -68,8 +69,10 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('.overview-dialog[open]').waitFor();
   await page.locator('.overview-close').click();
   assert.equal(await page.locator('.overview-dialog[open]').count(),0);
+  assert.equal(await pair.evaluate(el=>document.activeElement===el),true,'Closing details restores focus');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
   await page.locator('#monthNext').click();
+  assert.ok(await page.locator('#monthOverview .day.active').isVisible(),'Navigating month selects a visible date');
   await page.locator('#monthPrev').click();
   assert.equal(await page.locator('#monthModes [data-mode="long"]').getAttribute('aria-pressed'),'true');
   await page.locator('#monthModes [data-mode="short"]').click();
