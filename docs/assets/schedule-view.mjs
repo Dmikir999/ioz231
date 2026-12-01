@@ -23,7 +23,7 @@ export function lessonChangeLabel(lesson, before) {
  return labels.join(' · ') || (lesson.changed ? 'Изменено' : '');
 }
 
-export function renderScheduleView({schedule,selected,calendarSubject,refreshError},{chooseCalendarSubject,cancelLessonMotion,syncSubjectHint}){
+export function renderScheduleView({schedule,selected,calendarSubject,refreshError},{cancelLessonMotion}){
  if (/^https:\/\/cloud\.mail\.ru\/public\/[\w-]+\/[\w-]+$/.test(schedule?.source)) {
   document.querySelectorAll('[data-source-link]').forEach(link=>{link.href=schedule.source});
  }
@@ -35,7 +35,8 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
  const d=date(selected);
  $('agendaWeekday').textContent=capitalize(longNames[d.getUTCDay()]);
  $('dateTitle').textContent=`${fmt.format(d)}`;
- const lessons=calendarEntries(schedule?.entries||[],calendarSubject).filter(x=>x.date===selected).sort((a,b)=>a.time.localeCompare(b.time));
+ const dayEntries=(schedule?.entries||[]).filter(entry=>entry.date===selected);
+ const lessons=calendarEntries(dayEntries,calendarSubject).sort((a,b)=>a.time.localeCompare(b.time));
  const semesterStart=schedule?.semester_start||'';
  const semesterEnd=schedule?.semester_end||'';
  const finalBySubject=new Map();
@@ -62,19 +63,10 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
  }
  const activeCount=(buildCalendarCounts(lessons).get(selected)||[]).reduce((total,n)=>total+n,0);
  const countEl=$('count');
- const totalCount=(buildCalendarCounts((schedule?.entries||[]).filter(e=>e.date===selected)).get(selected)||[]).reduce((total,n)=>total+n,0);
- if(calendarSubject&&usableSchedule(schedule)){
-  let reset=countEl.querySelector('.filter-reset');
-  if(!reset){
-   reset=document.createElement('button');reset.type='button';reset.className='filter-reset';
-   reset.innerHTML='<span></span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>';
-   reset.onclick=()=>{chooseCalendarSubject('');$('calendarSubjectToggle').focus({preventScroll:true})};
-   countEl.replaceChildren(reset);
-  }
-  reset.firstElementChild.textContent=activeCount+' из '+totalCount+' '+(totalCount%10===1&&totalCount%100!==11?'занятия':'занятий');
-  reset.setAttribute('aria-label',activeCount+' из '+totalCount+' занятий. Сбросить фильтр по предмету');
-  reset.title='Сбросить фильтр по предмету';
- }else countEl.textContent=cards.length?`${activeCount} ${plural(activeCount)}`:'';
+ const totalCount=(buildCalendarCounts(dayEntries).get(selected)||[]).reduce((total,n)=>total+n,0);
+ countEl.textContent=calendarSubject&&totalCount
+  ? `${activeCount} из ${totalCount} ${totalCount%10===1&&totalCount%100!==11?'занятия':'занятий'}`
+  : cards.length?`${activeCount} ${plural(activeCount)}`:'';
 
  let banner='';
  if(!schedule||schedule.status==='unavailable'){
@@ -95,9 +87,10 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
  $('banner').innerHTML=banner;
  const list=$('lessons'),nextList=document.createElement('div');
  if(!lessons.length){
-  const {title,msg}=emptyScheduleCopy(schedule,selected,semesterStart,semesterEnd,calendarSubject);
+  const {title,msg,showReset}=emptyScheduleCopy(schedule,selected,semesterStart,semesterEnd,Boolean(calendarSubject&&dayEntries.length));
   const empty=document.createElement('div');empty.className='empty';
-  empty.innerHTML=`<div class="symbol" aria-hidden="true">☕</div><strong>${h(title)}</strong><p>${h(msg)}</p>`;nextList.append(empty);
+  const reset=showReset?'<button type="button" class="agenda-subject-reset" data-reset-subject>Все предметы</button>':'';
+  empty.innerHTML=`<div class="symbol" aria-hidden="true">☕</div><strong>${h(title)}</strong><p>${h(msg)}</p>${reset}`;nextList.append(empty);
  }else for(const variants of cards){
   const e=variants[0];
   const el=document.createElement('article');
@@ -116,7 +109,6 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
  }
  const lessonsChanged=list.innerHTML!==nextList.innerHTML;
  if(lessonsChanged){cancelLessonMotion();list.replaceChildren(...nextList.childNodes)}
- syncSubjectHint($('calendarSubjectList').childElementCount>0);
  const tags=[];
  if(!schedule||schedule.status==='unavailable'){
   tags.push('<span class="source-tag bad">Расписание недоступно</span>');
