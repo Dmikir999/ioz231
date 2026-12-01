@@ -16,7 +16,7 @@ let foldGesture=null,foldSuppressUntil=0;
   else if(Math.hypot(dx,dy)>12)foldSuppressUntil=Date.now()+400;
  });
  for(const ev of ['pointercancel','lostpointercapture'])monthButton.addEventListener(ev,()=>{foldGesture=null});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&getState().expanded&&!document.querySelector('.m5-dialog[open]')){setMonthExpanded(false);monthButton.focus()}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&getState().expanded&&!document.querySelector('dialog[open]')){setMonthExpanded(false);monthButton.focus()}});
 function calendarKeydown(e){
  if(getState().expanded&&(e.key==='PageUp'||e.key==='PageDown')){
   e.preventDefault();navigateMonth(e.key==='PageUp'?-1:1);
