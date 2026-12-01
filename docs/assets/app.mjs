@@ -17,7 +17,10 @@ let selected=readSavedDate(),schedule=null,expanded=false,viewMonth=selected.sli
 let monthMode='short';
 const detailed=()=>expanded&&monthMode==='long';
 function updateCalendarControls(){
- $('monthModes').hidden=!expanded;
+ $('calendarFormat').hidden=!expanded;
+ if(!expanded)$('calendarFormat').open=false;
+ $('agendaJump').hidden=!expanded;
+ $('agendaJump').textContent='К расписанию на '+fmt.format(date(selected));
  $('monthModes').dataset.mode=monthMode;
  for(const b of $('monthModes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.mode===monthMode));
  const label=calendarLabel(selected,expanded,viewMonth),labelEl=$('weekLabel');
@@ -236,7 +239,7 @@ function scrollToMonth(month,animated=false){
 }
 function syncCalendarTabStop(focused=document.activeElement){
  const region=detailed()?$('monthOverview'):expanded?$('monthScroll'):$('days');
- const panel=expanded&&!detailed()?findMonthPanel(viewMonth):region;
+ const panel=detailed()?findOverviewPanel(viewMonth):expanded?findMonthPanel(viewMonth):region;
  if(!panel)return;
  const target=region.contains(focused)&&focused.matches('button.day')?focused:
   panel.querySelector('button.day.active')||panel.querySelector('button.day');
@@ -260,7 +263,7 @@ function drawCalendar(){
  if(detailed()){
   cancelMonthMotion();week.hidden=true;scroller.hidden=true;$('monthViewport').hidden=true;
   updateCalendarControls();
-  renderMonthOverview($('monthOverview'),{month:viewMonth,selected,schedule,calendarSubject,dateSet,makeDateButton,updateDateButton,subjectShortNames});
+  drawOverview(dateSet);
   return;
  }
  if(!expanded){cancelMonthMotion();if(monthScrollFrame)cancelAnimationFrame(monthScrollFrame);monthScrollFrame=0}
@@ -288,6 +291,85 @@ function drawCalendar(){
  scroller.replaceChildren(fragment);
  scrollToMonth(viewMonth);
 }
+const overview=$('monthOverview');
+function findOverviewPanel(month){
+ return overview.querySelector('[data-month="'+month+'"]');
+}
+function renderOverviewPanel(panel,dateSet){
+ renderMonthOverview(panel,{month:panel.dataset.month,schedule,calendarSubject,dateSet,makeDateButton,updateDateButton,subjectShortNames});
+}
+function makeOverviewPanel(month,dateSet){
+ const panel=document.createElement('section');
+ panel.className='overview-month';
+ panel.dataset.month=month;
+ renderOverviewPanel(panel,dateSet);
+ return panel;
+}
+function scrollToOverviewMonth(month){
+ const panel=findOverviewPanel(month);
+ if(panel)overview.scrollTop=panel.offsetTop-overviewPadding();
+}
+function revealOverviewSelection(){
+ const cell=findOverviewPanel(viewMonth)?.querySelector('.day.active');
+ if(!cell)return;
+ const rect=cell.getBoundingClientRect(),bounds=overview.getBoundingClientRect();
+ const top=bounds.top+overviewPadding();
+ const bottom=bounds.bottom-overviewPadding();
+ if(rect.top<top)overview.scrollTop+=rect.top-top;
+ else if(rect.bottom>bottom)overview.scrollTop+=rect.bottom-bottom;
+}
+function overviewPadding(){
+ return parseFloat(getComputedStyle(overview).scrollPaddingTop)||0;
+}
+function drawOverview(dateSet){
+ const current=findOverviewPanel(viewMonth);
+ if(!current){
+  const months=Array.from({length:5},(_,i)=>makeOverviewPanel(monthShift(viewMonth,i-2),dateSet));
+  overview.replaceChildren(...months);
+  scrollToOverviewMonth(viewMonth);
+  return;
+ }
+ const previousTop=current.offsetTop;
+ for(const panel of overview.children)renderOverviewPanel(panel,dateSet);
+ overview.scrollTop+=current.offsetTop-previousTop;
+}
+let overviewFrame=0;
+overview.addEventListener('scroll',()=>{
+ if(overviewFrame)return;
+ overviewFrame=requestAnimationFrame(()=>{
+  overviewFrame=0;
+  if(!detailed()||!overview.firstElementChild)return;
+  const before=overview.scrollTop<140;
+  const after=overview.scrollHeight-overview.scrollTop-overview.clientHeight<180;
+  if(before||after){
+   const edge=before?overview.firstElementChild:overview.lastElementChild;
+   const dateSet=calendarDateSet();
+   const months=Array.from({length:3},(_,i)=>makeOverviewPanel(monthShift(edge.dataset.month,before?i-3:i+1),dateSet));
+   const previousTop=edge.offsetTop;
+   if(before){
+    overview.prepend(...months);
+    overview.scrollTop+=edge.offsetTop-previousTop;
+   }else overview.append(...months);
+  }
+  const panels=[...overview.children];
+  const top=overview.scrollTop+overviewPadding()+3;
+  let index=0;
+  while(index+1<panels.length&&panels[index+1].offsetTop<=top)index++;
+  const current=panels[index];
+  if(current.dataset.month!==viewMonth){
+   viewMonth=current.dataset.month;
+   updateCalendarControls();
+   syncCalendarTabStop();
+  }
+  if(panels.length<=11)return;
+  const start=Math.max(0,Math.min(index-5,panels.length-11));
+  const previousTop=current.offsetTop;
+  for(const [i,panel] of panels.entries()){
+   if((i<start||i>=start+11)&&!panel.contains(document.activeElement))panel.remove();
+  }
+  overview.scrollTop+=current.offsetTop-previousTop;
+ });
+},{passive:true});
 function extendMonths(before){
  const scroller=$('monthScroll'),edge=before?scroller.firstElementChild:scroller.lastElementChild;
  if(!edge)return;
@@ -373,11 +455,8 @@ function returnToday(){
   viewMonth=dt.slice(0,7)+'-01';
   saveSelectedDate();
   render();
-  const overview=$('monthOverview');
-  const cell=overview.querySelector('.day.active').getBoundingClientRect();
-  const bounds=overview.getBoundingClientRect();
-  if(cell.top<bounds.top)overview.scrollTop+=cell.top-bounds.top;
-  else if(cell.bottom>bounds.bottom)overview.scrollTop+=cell.bottom-bounds.bottom;
+  scrollToOverviewMonth(viewMonth);
+  revealOverviewSelection();
   return;
  }
  if(!expanded){selectDate(dt);return}
@@ -416,6 +495,7 @@ function navigateMonth(delta){
   selected=today.slice(0,7)===target.slice(0,7)?today:target;
   saveSelectedDate();
   render();
+  scrollToOverviewMonth(target);
   return;
  }
  if(!findMonthPanel(target))extendMonths(delta<0);
@@ -431,7 +511,7 @@ $('monthPrev').onclick=()=>navigateMonth(-1);
 $('monthNext').onclick=()=>navigateMonth(1);
 function setMonthExpanded(value){
  if(expanded===value)return;
- if(monthMode==='long'){cancelCalendarAnimations();expanded=value;viewMonth=selected.slice(0,7)+'-01';renderCalendar();if(!value&&$('monthToggle').getBoundingClientRect().top<0)$('monthToggle').scrollIntoView({block:'start',behavior:'instant'});return}
+ if(monthMode==='long'){cancelCalendarAnimations();expanded=value;viewMonth=selected.slice(0,7)+'-01';renderCalendar();if(value){scrollToOverviewMonth(viewMonth);revealOverviewSelection();}if(!value&&$('monthToggle').getBoundingClientRect().top<0)$('monthToggle').scrollIntoView({block:'start',behavior:'instant'});return}
  if(!value){
   const height=prepareCalendarAnimation(),fold=captureMonthFold(selected);
   expanded=false;viewMonth=selected.slice(0,7)+'-01';renderCalendar();
@@ -442,7 +522,32 @@ function setMonthExpanded(value){
  expanded=value;viewMonth=selected.slice(0,7)+'-01';
  renderCalendar();if(fold)playMonthOpen(fold,height);else animateCalendar(0,height);
 }
-$('monthModes').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(!b||b.dataset.mode===monthMode)return;cancelCalendarAnimations();cancelMonthMotion();monthMode=b.dataset.mode;render();});
+$('monthModes').addEventListener('click',event=>{
+ const option=event.target.closest('button[data-mode]');
+ if(!option)return;
+ $('calendarFormat').open=false;
+ $('calendarFormatToggle').focus({preventScroll:true});
+ if(option.dataset.mode===monthMode)return;
+ cancelCalendarAnimations();
+ cancelMonthMotion();
+ monthMode=option.dataset.mode;
+ render();
+ if(detailed()){scrollToOverviewMonth(viewMonth);revealOverviewSelection();}
+});
+document.addEventListener('click',event=>{
+ if(!event.target.closest('#calendarFormat'))$('calendarFormat').open=false;
+});
+$('calendarFormat').addEventListener('keydown',event=>{
+ if(event.key!=='Escape'||!$('calendarFormat').open)return;
+ event.stopPropagation();
+ $('calendarFormat').open=false;
+ $('calendarFormatToggle').focus();
+});
+$('agendaJump').addEventListener('click',()=>{
+ const heading=$('dateTitle');
+ heading.focus({preventScroll:true});
+ heading.scrollIntoView({block:'start',behavior:reducedMotion()?'instant':'smooth'});
+});
 bindCalendarGestures({ $, getState, selectDate, setMonthExpanded, navigateMonth, findMonthPanel, navigateWeek, clearWeekMotion, clearSelectionMotion, trackWeekDrag, settleWeekPair, getWeekPreview });
 let lastCalendarToday=todayMoscow();
 function updateCalendarToday(){

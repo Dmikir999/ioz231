@@ -1,4 +1,4 @@
-import { date, daysFrom, monday, calendarEntries, calendarKind, fmt } from './domain.mjs';
+import { date, daysFrom, monday, calendarEntries, calendarKind, calendarLabel } from './domain.mjs';
 export function monthOverviewModel(entries,month,subject=''){
  const d=date(month),prefix=month.slice(0,7),start=monday(month);
  const total=Math.ceil(((d.getUTCDay()+6)%7+new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate())/7)*7;
@@ -15,20 +15,16 @@ export function renderMonthOverview(root,{month,selected,schedule,calendarSubjec
  const entries=schedule?.entries||[],model=monthOverviewModel(entries,month,calendarSubject);
  const fingerprint=JSON.stringify([month,calendarSubject,schedule?.status,model.slots,[...model.layoutByDay],[...model.byDay]]);
  if(root.dataset.fingerprint===fingerprint){root.querySelectorAll('.day').forEach(b=>updateDateButton(b,dateSet));return}
- const sameMonth=root.dataset.renderedMonth===month;
- const anchor=sameMonth?[...root.querySelectorAll('.overview-week')].find(el=>el.getBoundingClientRect().bottom>root.getBoundingClientRect().top):null;
- const anchorDate=anchor?.querySelector('[data-date]')?.dataset.date;
- const anchorTop=anchor?.getBoundingClientRect().top;
  const focused=root.contains(document.activeElement)?document.activeElement?.dataset.date:null;
- root.dataset.fingerprint=fingerprint;root.dataset.renderedMonth=month;
+ root.dataset.fingerprint=fingerprint;
  const frag=document.createDocumentFragment(),grid=()=>{const el=document.createElement('div');el.className='overview-grid';return el};
+ const title=document.createElement('h3');title.className='month-panel-title';title.textContent=calendarLabel(month,true,month).text;frag.append(title);
  const header=grid();header.append(document.createElement('span'));for(const name of ['Пн','Вт','Ср','Чт','Пт','Сб','Вс']){const el=document.createElement('span');el.className='month-weekday';el.textContent=name;header.append(el)}frag.append(header);
  for(const week of model.weeks){const section=document.createElement('section');section.className='overview-week';const dates=grid();dates.append(document.createElement('span'));
  for(const day of week){dates.append(day.slice(0,7)===month.slice(0,7)?makeDateButton(day,dateSet,month):document.createElement('span'))}section.append(dates);
  const rows=grid();for(const slot of model.slots.filter(t=>week.some(day=>model.layoutByDay.has(day+'|'+t)))){const label=document.createElement('span');label.className='overview-time';label.textContent=slot||'—';rows.append(label);for(const day of week){const cell=document.createElement('div');cell.className='overview-cell';if(day.slice(0,7)!==month.slice(0,7))cell.classList.add('overview-outside');
  for(const entry of model.layoutByDay.get(day+'|'+slot)||[]){const b=document.createElement('div');const shown=(model.byDay.get(day+'|'+slot)||[]).includes(entry);if(!shown){b.style.visibility='hidden';b.setAttribute('aria-hidden','true')}b.className='overview-pair';b.dataset.kind=String(calendarKind(entry.kind));b.lang='ru';b.setAttribute('aria-label',[entry.subject,entry.time,entry.kind].filter(Boolean).join(', '));const name=subjectShortNames.get(String(entry.subject||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('ru-RU'))||entry.subject||'Занятие';const label=document.createElement('span');label.className='overview-pair-name';label.textContent=shortNames.get(name)||name;b.append(label);b.title=entry.subject||'Занятие';cell.append(b)}rows.append(cell)}}section.append(rows);frag.append(section)}
- if(!model.byDay.size){const note=document.createElement('p');note.className='overview-note';note.textContent=!schedule||schedule.status==='unavailable'?'Расписание пока недоступно':calendarSubject?'Нет занятий по выбранному предмету в этом месяце':'Нет занятий в доступном расписании на этот месяц';frag.prepend(note)}
+ if(!model.byDay.size){const note=document.createElement('p');note.className='overview-note';note.textContent=!schedule||schedule.status==='unavailable'?'Расписание пока недоступно':calendarSubject?'Нет занятий по выбранному предмету в этом месяце':'Нет занятий в доступном расписании на этот месяц';title.after(note)}
  root.replaceChildren(frag);
- if(anchorDate&&root.scrollTop>1){const next=root.querySelector('[data-date="'+anchorDate+'"]')?.closest('.overview-week');if(next)root.scrollTop+=next.getBoundingClientRect().top-anchorTop}
  if(focused)root.querySelector('[data-date="'+focused+'"]')?.focus({preventScroll:true});
 }
