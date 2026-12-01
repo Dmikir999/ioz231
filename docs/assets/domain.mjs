@@ -16,10 +16,7 @@ const capitalize=s=>s.charAt(0).toUpperCase()+s.slice(1);
 function calendarLabel(selected,expanded,viewMonth){
  const shown=date(expanded?viewMonth:selected);
  const monthLabel=capitalize(monthFmt.format(shown))+' '+shown.getUTCFullYear();
- if(expanded)return {text:monthLabel,range:false};
- const first=date(monday(selected)),last=date(daysFrom(monday(selected),6));
- if(first.getUTCMonth()===last.getUTCMonth()&&first.getUTCFullYear()===last.getUTCFullYear())return {text:monthLabel,range:false};
- return {text:shortFmt.format(first)+' – '+shortFmt.format(last),range:true,title:fmt.format(first)+' '+first.getUTCFullYear()+' — '+fmt.format(last)+' '+last.getUTCFullYear()};
+ return {text:monthLabel,range:false};
 }
 function plural(n){const a=n%10,b=n%100;return b>=11&&b<=14||a===0||a>=5?'занятий':a===1?'занятие':'занятия'}
 
