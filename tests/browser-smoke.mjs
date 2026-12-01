@@ -16,9 +16,53 @@ for(let attempt=0;attempt<20;attempt++){
  try{if((await fetch(url)).ok)break}catch{}
  await new Promise(r=>setTimeout(r,250));
 }
+async function checkCalendarNavigation(browser){
+ const context=await browser.newContext({...devices['iPhone 13'],reducedMotion:'reduce'});
+ try{
+  const page=await context.newPage();
+  const widths=[320,375,390];
+  for(const width of widths){
+   await page.setViewportSize({width,height:844});
+   await page.goto(url);
+   await page.evaluate(()=>localStorage.removeItem('ioz231:subjectFilterCoachSeen:v1'));
+   await page.reload();
+   await page.locator('#subjectHint').waitFor();
+   const selected=await page.locator('#days .active').getAttribute('data-date');
+   const next=await page.locator('#next').boundingBox();
+   await page.touchscreen.tap(next.x+next.width/2,next.y+next.height/2);
+   await page.waitForFunction(old=>document.querySelector('#days .active').dataset.date!==old,selected);
+  }
+  const lastDay=page.locator('#days button.day').last();
+  const sunday=await lastDay.getAttribute('data-date');
+  await lastDay.focus();
+  await page.keyboard.press('ArrowRight');
+  const monday=new Date(sunday+'T12:00:00Z');
+  monday.setUTCDate(monday.getUTCDate()+1);
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.date),monday.toISOString().slice(0,10));
+  await page.locator('#monthToggle').click();
+  assert.equal(await page.locator('#monthScroll button.day[tabindex="0"]').count(),1);
+  const selected=await page.locator('#dateTitle').innerText();
+  await page.locator('#monthNext').click();
+  const viewedMonth=await page.locator('#weekLabel').innerText();
+  await page.locator('[data-mode="long"]').click();
+  assert.equal(await page.locator('#dateTitle').innerText(),selected);
+  assert.equal(await page.locator('#weekLabel').innerText(),viewedMonth);
+  await page.locator('#today').click();
+  await page.locator('#monthOverview').evaluate(el=>el.scrollTop=el.scrollHeight);
+  await page.locator('#today').click();
+  const visible=await page.locator('#monthOverview').evaluate(el=>{
+   const cell=el.querySelector('.active').getBoundingClientRect();
+   const box=el.getBoundingClientRect();
+   return cell.top>=box.top-1&&cell.bottom<=box.bottom+1;
+  });
+  assert.ok(visible,'Today brings the selected date into the detailed calendar viewport');
+ }finally{await context.close()}
+}
+
 for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
  const browser=await engine.launch();
  try{
+  await checkCalendarNavigation(browser);
   const context=await browser.newContext({...devices['iPhone 13'],reducedMotion:'reduce'});
   await context.addInitScript(d=>{
    if(!sessionStorage.getItem('ioz231:selectedDate'))sessionStorage.setItem('ioz231:selectedDate',d);
