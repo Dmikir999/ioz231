@@ -1,6 +1,6 @@
 import { daysFrom } from './domain.mjs';
 import { reducedMotion, weekSettleDuration } from './motion.mjs';
-export function bindCalendarGestures({ $, getState, setMonthExpanded, navigateMonth, findMonthPanel, navigateWeek, clearWeekMotion, clearSelectionMotion, trackWeekDrag, settleWeekPair, getWeekPreview }){
+export function bindCalendarGestures({ $, getState, selectDate, setMonthExpanded, navigateMonth, findMonthPanel, navigateWeek, clearWeekMotion, clearSelectionMotion, trackWeekDrag, settleWeekPair, getWeekPreview }){
 const monthButton=$('monthToggle');
 let foldGesture=null,foldSuppressUntil=0;
  monthButton.onclick=e=>{if(e.detail!==0&&Date.now()<foldSuppressUntil){e.preventDefault();return}setMonthExpanded(!getState().expanded)};
@@ -28,9 +28,13 @@ function calendarKeydown(e){
  if(!Object.hasOwn(offsets,e.key))return;
  const target=daysFrom(current.dataset.date,offsets[e.key]);
  const region=getState().detailed?$('monthOverview'):getState().expanded?$('monthScroll'):$('days');
- const matches=[...region.querySelectorAll('[data-date="'+target+'"]')];
- const next=matches.find(el=>!el.classList.contains('outside'))||matches[0];
- if(next){e.preventDefault();next.focus({preventScroll:!getState().expanded})}
+ const selector='button.day[data-date="'+target+'"]';
+ e.preventDefault();
+ if(!region.querySelector(selector)){
+  if(!getState().expanded){selectDate(target,true);return}
+  navigateMonth(target<current.dataset.date?-1:1);
+ }
+ region.querySelector(selector)?.focus({preventScroll:!getState().expanded});
 }
 $('days').addEventListener('keydown',calendarKeydown);
 $('monthScroll').addEventListener('keydown',calendarKeydown);
