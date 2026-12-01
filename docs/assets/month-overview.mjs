@@ -25,7 +25,12 @@ export function renderMonthOverview(root,{month,selected,schedule,calendarSubjec
  const entries=schedule?.entries||[],model=monthOverviewModel(entries,month,calendarSubject);
  const fingerprint=JSON.stringify([month,calendarSubject,schedule?.status,model.slots,[...model.byDay]]);
  if(root.dataset.fingerprint===fingerprint){root.querySelectorAll('.day').forEach(b=>updateDateButton(b,dateSet));return}
- root.dataset.fingerprint=fingerprint;
+ const sameMonth=root.dataset.renderedMonth===month;
+ const anchor=sameMonth?[...root.querySelectorAll('.overview-week')].find(el=>el.getBoundingClientRect().bottom>0):null;
+ const anchorDate=anchor?.querySelector('[data-date]')?.dataset.date;
+ const anchorTop=anchor?.getBoundingClientRect().top;
+ const focused=root.contains(document.activeElement)?document.activeElement?.dataset.date:null;
+ root.dataset.fingerprint=fingerprint;root.dataset.renderedMonth=month;
  const frag=document.createDocumentFragment(),grid=()=>{const el=document.createElement('div');el.className='overview-grid';return el};
  const header=grid();header.append(document.createElement('span'));for(const name of ['Пн','Вт','Ср','Чт','Пт','Сб','Вс']){const el=document.createElement('span');el.className='month-weekday';el.textContent=name;header.append(el)}frag.append(header);
  for(const week of model.weeks){const section=document.createElement('section');section.className='overview-week';const dates=grid();dates.append(document.createElement('span'));
@@ -34,4 +39,6 @@ export function renderMonthOverview(root,{month,selected,schedule,calendarSubjec
  for(const entry of model.byDay.get(day+'|'+slot)||[]){const b=document.createElement('button');b.type='button';b.className='overview-pair';b.dataset.kind=String(calendarKind(entry.kind));b.lang='ru';b.setAttribute('aria-label',[entry.subject,entry.time,entry.kind].filter(Boolean).join(', '));const name=subjectShortNames.get(String(entry.subject||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('ru-RU'))||entry.subject||'Занятие';const label=document.createElement('span');label.className='overview-pair-name';label.textContent=shortNames.get(name)||name;b.append(label);b.title=entry.subject||'Занятие';b.onclick=()=>openPair(entry,b);cell.append(b)}rows.append(cell)}}section.append(rows);frag.append(section)}
  if(!model.slots.length){const note=document.createElement('p');note.className='overview-note';note.textContent=!schedule||schedule.status==='unavailable'?'Расписание пока недоступно':calendarSubject?'Нет занятий по выбранному предмету в этом месяце':'Нет занятий в доступном расписании на этот месяц';frag.append(note)}
  root.replaceChildren(frag);
+ if(anchorDate&&window.scrollY>1){const next=root.querySelector('[data-date="'+anchorDate+'"]')?.closest('.overview-week');if(next)window.scrollBy(0,next.getBoundingClientRect().top-anchorTop)}
+ if(focused)root.querySelector('[data-date="'+focused+'"]')?.focus({preventScroll:true});
 }
