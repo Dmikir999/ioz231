@@ -36,7 +36,7 @@ function buildWeekPreview(delta,copyCurrent=false){
  if(copyCurrent){
   for(const button of days.querySelectorAll('.day')){const clone=button.cloneNode(true);clone.tabIndex=-1;row.append(clone)}
  }else{
-  const target=weekNavigationTarget(getState().selected,delta),start=monday(target),dateSet=calendarDateSet();
+  const target=weekNavigationTarget(getState().viewWeek,delta),start=monday(target),dateSet=calendarDateSet();
   for(let i=0;i<7;i++){
    const dt=daysFrom(start,i),button=makeDateButton(dt,dateSet);
    button.classList.toggle('active',dt===target);button.setAttribute('aria-pressed',String(dt===target));button.tabIndex=-1;row.append(button);

@@ -823,9 +823,11 @@ footer .verification .source-tag.bad{color:var(--danger-ink)}
  --selection-hover:#DEE6F1;--selection-pressed:#D5DDEB;
 }
 /* Date selection is the strongest signal; navigation is text/icon only at rest. */
-.calendar-section .month-toggle{padding-inline:2px;justify-content:flex-start;gap:6px;color:var(--ink)}
-.calendar-section .month-toggle::before{background:transparent;border:0;box-shadow:none}
+.calendar-section .month-toggle{padding-inline:8px;justify-content:flex-start;gap:6px;color:var(--ink)}
+.calendar-section .month-toggle::before{background:var(--surface);border:1px solid var(--line);box-shadow:none}
+.calendar-section .month-toggle .calendar-control-icon{width:16px;height:16px}
 .calendar-section .month-toggle[aria-expanded="true"]{color:var(--selected-date)}
+.calendar-section .month-toggle[aria-expanded="true"]::before{background:var(--selection-fill);border-color:var(--selection-border)}
 .calendar-section .month-toggle[aria-expanded="true"] svg:last-child{color:var(--selected-date)}
 .calendar-section .week-nav :is(.icon-button,.month-step){color:var(--muted)}
 .calendar-section .week-nav :is(.icon-button,.month-step)::before{background:transparent;border:0;box-shadow:none}
@@ -851,7 +853,8 @@ footer .footer-links a{color:var(--link-ink)}
 .calendar-section .month-toggle[aria-expanded="true"]:active::before{background:var(--selection-pressed)}
 .calendar-section .week-nav .today-button:active::before{background:var(--action-pressed)}
 .calendar-section .week-nav .today-button[data-return-needed="false"]:active::before{background:var(--control-pressed)}
-.calendar-section button:focus-visible,.calendar-section select:focus-visible,footer button:focus-visible,footer a:focus-visible,.more summary:focus-visible{outline-color:var(--focus-ink)}
+.calendar-section button:focus-visible,.calendar-section select:focus-visible,.agenda-subject-reset:focus-visible,footer button:focus-visible,footer a:focus-visible,.more summary:focus-visible{outline-color:var(--focus-ink)}
+.calendar-section .day:focus-visible{outline-offset:-2px}
 
 /* Typography and proportion system. No color, markup or interaction changes. */
 :root{
@@ -919,6 +922,7 @@ footer .footer-links .source-arrow{margin-top:calc((var(--type-support)*1.5 - 12
  --type-start:1.125rem;--type-subject:1rem;--week-date-diameter:36px;
  --lesson-time-column:60px;--lesson-column-gap:12px;}
  .calendar-section .month-toggle .range-label{font-size:.75rem}
+ .calendar-section .month-toggle{padding-inline:5px;gap:4px}
 }
 @media(min-width:521px) and (max-width:850px){
  :root{--type-app:1.875rem;--type-date:1.75rem;--type-start:1.375rem;--type-subject:1.125rem;
@@ -935,7 +939,9 @@ footer .footer-links .source-arrow{margin-top:calc((var(--type-support)*1.5 - 12
 /* Let text scale with browser preferences; keep narrow layouts usable when space is scarce. */
 @media(max-width:340px){
  .calendar-section .controls{flex-wrap:wrap}
- .calendar-section .month-toggle{max-width:100%}
+ .calendar-section .month-toggle{max-width:100%;padding-inline:3px;gap:3px}
+ .calendar-section .month-toggle .calendar-control-icon{width:15px;height:15px}
+ .calendar-section .month-toggle svg:last-child{width:12px;height:12px}
  header{flex-wrap:wrap;gap:4px 12px}
  .section-top{flex-wrap:wrap;gap:4px 12px}
 }
@@ -951,7 +957,6 @@ header .calendar-subject-picker .filter-icon{position:static;transform:none;widt
 header .calendar-subject-picker:focus-visible{outline:2px solid var(--focus-ink);outline-offset:2px}
 header .calendar-subject-picker[aria-expanded="true"]{background:var(--selection-fill);color:var(--selected-date)}
 header .calendar-subject-filter[data-active="true"] .calendar-subject-picker{color:var(--selected-date)}
-header .calendar-subject-filter[data-active="true"] .calendar-subject-picker::after{content:"";position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--selected-date);pointer-events:none}
 header .calendar-subject-picker:active{background:var(--control-pressed)}
 header .calendar-subject-picker[aria-expanded="true"]:active{background:var(--selection-pressed)}
 @media(hover:hover) and (pointer:fine){
@@ -961,11 +966,12 @@ header .calendar-subject-picker[aria-expanded="true"]:active{background:var(--se
 @media(prefers-reduced-motion:reduce){header .calendar-subject-picker{transition:none}}
 @media(max-width:340px){header{column-gap:6px}}
 /* Quick subject strip, using the same typography and selection color. */
-header .calendar-subject-strip{grid-column:1/-1;grid-row:2;display:grid;grid-template-rows:0fr;min-width:0;opacity:0;visibility:hidden;transition:grid-template-rows .22s var(--motion-ease,ease),opacity .16s ease,visibility 0s linear .22s}
+header .calendar-subject-strip{grid-column:1/-1;grid-row:3;display:grid;grid-template-rows:0fr;min-width:0;opacity:0;visibility:hidden;transition:grid-template-rows .22s var(--motion-ease,ease),opacity .16s ease,visibility 0s linear .22s}
 header .calendar-subject-strip[data-open="true"]{grid-template-rows:1fr;opacity:1;visibility:visible;transition-delay:0s}
 header .subject-strip-inner{min-height:0;min-width:0;overflow:hidden}
-header .subject-strip-scroll{display:flex;align-items:center;gap:4px;min-width:0;overflow-x:auto;overflow-y:hidden;padding:10px 3px 4px;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:3px;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
-header .subject-strip-scroll::-webkit-scrollbar{display:none}
+header .subject-options{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;min-width:0;padding:6px 0 4px}
+header .subject-options .subject-chip{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:520px){header .subject-options .subject-chip{padding-inline:8px}}
 /* Subject filters share the calendar's pill geometry and state colors.
    The visible surface is 36px; the button retains its full 44px hit area. */
 :is(header .subject-chip,.month-modes button){position:relative;isolation:isolate;flex:0 0 auto;min-height:var(--control-hit);padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:var(--type-end);font-weight:var(--weight-medium);line-height:1.3;white-space:nowrap;box-shadow:none;transition:color var(--motion-release) ease;-webkit-tap-highlight-color:transparent}
@@ -977,39 +983,27 @@ header .subject-strip-scroll::-webkit-scrollbar{display:none}
 :is(header .subject-chip,.month-modes button):active::before{background:var(--control-pressed);transform:translateY(-50%) scale(.98);transition-duration:var(--motion-press)}
 @media(prefers-reduced-motion:reduce){header .calendar-subject-strip,:is(header .subject-chip,.month-modes button),:is(header .subject-chip,.month-modes button)::before{transition:none}:is(header .subject-chip,.month-modes button):active::before{transform:translateY(-50%)}}
 
-/* Preserve the horizontal strip's existing scroll affordances. */
-header .subject-strip-inner{display:flex;align-items:center;gap:0;padding:0}
-header .subject-strip-track{position:relative;flex:1 1 0;min-width:0}
-header .subject-strip-scroll{padding-inline:3px;scroll-padding-inline:20px}
-header .subject-strip-track::before,header .subject-strip-track::after{content:"";position:absolute;z-index:1;top:5px;bottom:0;width:18px;pointer-events:none;opacity:0;transition:opacity .14s ease}
-header .subject-strip-track::before{left:0;background:linear-gradient(to right,var(--app-bg),transparent)}
-header .subject-strip-track::after{right:0;background:linear-gradient(to left,var(--app-bg),transparent)}
-header .subject-strip-track[data-left="true"]::before,header .subject-strip-track[data-right="true"]::after{opacity:1}
-/* One-time subject-filter coachmark: anchored to its control, no layout shift. */
-header{position:relative}
+header .active-subject-chip{grid-column:1/-1;grid-row:2;justify-self:end;max-width:100%;min-width:0;display:inline-flex;align-items:center;gap:6px;color:var(--selected-date);font-weight:var(--weight-semibold)}
+header .active-subject-chip[hidden]{display:none}
+header .active-subject-chip::before{background:var(--selection-fill)}
+header .active-subject-chip span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+header .active-subject-chip svg{flex:none;width:13px;height:13px}
+/* A one-time instruction inside the open filter. */
 header .calendar-subject-picker{color:var(--ink)}
-header .calendar-subject-filter[data-coach="true"] .calendar-subject-picker{background:var(--selection-fill);color:var(--selected-date)}
-header .subject-hint{position:absolute;z-index:6;top:48px;right:var(--page-gutter);width:min(268px,calc(100% - var(--page-gutter) - var(--page-gutter)));display:flex;align-items:flex-start;gap:2px;padding:12px 5px 12px 14px;background:var(--selected-date);color:#fff;border-radius:14px;box-shadow:0 5px 18px #1C1C1E20;font-size:var(--type-meta);line-height:1.4}
+header .subject-hint{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 4px 0 12px;margin-top:8px;background:var(--selection-fill);color:var(--selected-date);border-radius:14px;font-size:var(--type-meta);line-height:1.4}
 header .subject-hint[hidden]{display:none!important}
-header .subject-hint::before{content:"";position:absolute;right:15px;top:-6px;width:12px;height:12px;border-radius:2px;background:var(--selected-date);transform:rotate(45deg);pointer-events:none}
-header .subject-hint-copy{min-width:0;flex:1}
-header .subject-hint-copy strong{display:block;margin:0 0 3px;font-size:var(--type-end);font-weight:var(--weight-semibold);line-height:1.3}
-header .subject-hint-copy p{margin:0;color:#F1F4FA}
-header .subject-hint button{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;margin:-8px 0 0;padding:0;border:0;box-shadow:none;background:transparent;color:#fff;border-radius:50%}
+header .subject-hint p{margin:0;padding-block:6px;color:inherit}
+header .subject-hint button{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;border:0;box-shadow:none;background:transparent;color:inherit;border-radius:50%}
 header .subject-hint button svg{width:16px;height:16px}
-header .subject-hint button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
-header .subject-hint button:active{background:#FFFFFF20}
-@media(prefers-reduced-motion:reduce){header .subject-strip-track::before,header .subject-strip-track::after{transition:none}}
+header .subject-hint button:focus-visible{outline:2px solid var(--focus-ink);outline-offset:-3px}
+header .subject-hint button:active{background:var(--selection-pressed)}
 
 /* Keep the original spacing without an invisible gesture target. */
 .calendar-section{padding-bottom:28px}
 .calendar-section .month-toggle{touch-action:none;user-select:none}
-#count .filter-reset{font:inherit;color:var(--selected-date);background:transparent;border:0;padding:0 2px;min-height:44px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
-#count .filter-reset svg{width:13px;height:13px;flex:none}
-#count .filter-reset:focus-visible{outline:2px solid var(--focus-ink);outline-offset:2px}
-#count .filter-reset:hover{text-decoration:underline}
-#count .filter-reset:active{opacity:.75}
-@media(max-width:375px){#count .filter-reset{font-size:.75rem}}
+.agenda-subject-reset{min-height:var(--control-hit);margin:8px auto 0;padding:0 14px;border:0;border-radius:999px;background:var(--selection-fill);color:var(--selected-date);font-size:var(--type-meta);font-weight:var(--weight-semibold)}
+.agenda-subject-reset:active{background:var(--selection-pressed)}
+@media(hover:hover) and (pointer:fine){.agenda-subject-reset:hover{background:var(--selection-hover)}}
 
 /* Keep the translucent iOS status bar visually separate from scrolling content. */
 :root{--status-bar-safe-top:env(safe-area-inset-top,0px)}
@@ -1021,11 +1015,24 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:var(--status-bar-sa
 .section-top #dateTitle{grid-column:1;grid-row:2}
 .section-top #count{grid-column:2;grid-row:2;align-self:center;justify-self:end;display:inline-flex;align-items:center;color:var(--ink)}
 .section-top #count:empty{display:none}
-.section-top #count .filter-reset{font:inherit;color:var(--selected-date)}
 
 /* Monthly overview: same seven-column geometry, native page scrolling. */
 .month-modes{display:flex;justify-content:center;gap:4px;width:fit-content;max-width:100%;margin:0 auto 12px}
 .month-modes[hidden],#monthOverview[hidden]{display:none!important}
+.calendar-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin:0 0 10px;padding:0;list-style:none;color:var(--muted);font-size:var(--type-meta)}
+.calendar-legend[hidden]{display:none}
+.calendar-legend li{display:flex;align-items:center;gap:5px}
+.calendar-legend i{width:12px;height:9px;background:currentColor}
+:is(.calendar-legend i,#monthOverview .overview-pair)[data-kind="0"]{--kind-shape:inset(0 round 50%);--kind-ink:var(--lecture-ink)}
+:is(.calendar-legend i,#monthOverview .overview-pair)[data-kind="1"]{--kind-shape:inset(0 round 1px);--kind-ink:var(--practice-ink)}
+:is(.calendar-legend i,#monthOverview .overview-pair)[data-kind="2"]{--kind-shape:polygon(20% 0,80% 0,100% 50%,80% 100%,20% 100%,0 50%);--kind-ink:var(--other-ink)}
+.calendar-legend i,#monthOverview .overview-pair::before{background:var(--kind-ink);clip-path:var(--kind-shape)}
+.agenda-jump{display:flex;align-items:center;gap:6px;min-height:var(--control-hit);margin:4px 0 0 auto;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--link-ink);font-size:var(--type-meta);font-weight:var(--weight-medium)}
+.agenda-jump svg{width:15px;height:15px;flex:none}
+.agenda-jump[hidden]{display:none}
+.agenda-jump:active{background:var(--control-pressed)}
+@media(hover:hover) and (pointer:fine){.agenda-jump:hover{background:var(--control-hover)}}
+#dateTitle{scroll-margin-top:12px}
 .overview-pair:focus-visible{outline:2px solid var(--focus-ink);outline-offset:1px}
 
 
@@ -1048,6 +1055,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:var(--status-bar-sa
 #monthOverview .overview-cell{min-height:48px;display:grid;grid-auto-rows:minmax(48px,1fr)}
 #monthOverview .overview-cell:empty{background:var(--control-hover);border-radius:7px}
 #monthOverview .overview-pair{min-height:48px;height:100%;padding:4px 2px;font-size:clamp(10px,2.8vw,13px)}
+#monthOverview .overview-pair{position:relative}
+#monthOverview .overview-pair::before{content:"";position:absolute;top:3px;right:3px;width:7px;height:4px}
 #monthOverview .overview-week .day:nth-child(n+7):not(.active):not(.today) strong{color:var(--muted)}
 .overview-dialog{background:var(--surface);border-radius:var(--lesson-radius) var(--lesson-radius) 0 0;padding-top:30px;box-sizing:border-box}
 .overview-dialog::before{content:'';position:absolute;top:10px;left:calc(50% - 16px);width:32px;height:4px;border-radius:4px;background:var(--control-outline)}
@@ -1062,6 +1071,11 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:var(--status-bar-sa
 /* Detailed month only: compact labels and inactive boundary cells. */
 #monthOverview .overview-cell.overview-outside:empty{background:transparent}
 #monthOverview .overview-pair-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;max-width:100%;overflow-wrap:anywhere}
+#monthOverview .overview-pair-name-mobile{display:none;white-space:pre;overflow-wrap:normal;hyphens:none;letter-spacing:-.025em}
+@media(max-width:520px){
+ #monthOverview .overview-pair-name-wide{display:none}
+ #monthOverview .overview-pair-name-mobile{display:-webkit-box}
+}
 #monthOverview .overview-week .day:nth-child(n+7):not(.active):not(.today) strong{color:var(--muted)}
 
 #monthOverview .month-weekday{font-size:var(--type-weekday);font-weight:var(--weight-regular);line-height:1.3;padding-bottom:3px}
@@ -1071,8 +1085,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:var(--status-bar-sa
 .overview-dialog .overview-close{min-width:44px}
 
 /* Detailed month uses the same bounded scrolling window as the compact month. */
-#monthOverview{position:relative;min-width:0;max-height:min(440px,52vh);max-height:min(440px,52dvh);overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom;scrollbar-width:none;overflow-anchor:none;--month-fade-top:12px;--month-fade-bottom:18px;padding-block:var(--month-fade-top) var(--month-fade-bottom);scroll-padding-block:var(--month-fade-top) var(--month-fade-bottom);-webkit-mask-image:linear-gradient(to bottom,transparent,#000 var(--month-fade-top),#000 calc(100% - var(--month-fade-bottom)),transparent);mask-image:linear-gradient(to bottom,transparent,#000 var(--month-fade-top),#000 calc(100% - var(--month-fade-bottom)),transparent)}
+#monthOverview{position:relative;min-width:0;max-height:min(440px,52vh);max-height:min(440px,52dvh);overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom;scrollbar-width:none;overflow-anchor:none;--month-fade-top:12px;--month-fade-bottom:18px;padding-bottom:var(--month-fade-bottom);scroll-padding-block:calc(var(--month-fade-top) + 1.5em) var(--month-fade-bottom);-webkit-mask-image:linear-gradient(to bottom,transparent,#000 var(--month-fade-top),#000 calc(100% - var(--month-fade-bottom)),transparent);mask-image:linear-gradient(to bottom,transparent,#000 var(--month-fade-top),#000 calc(100% - var(--month-fade-bottom)),transparent)}
 #monthOverview::-webkit-scrollbar{display:none}
 @media(min-width:851px){#monthOverview{max-height:min(500px,55vh)}}
 @media(max-width:360px){#monthOverview{max-height:min(360px,48vh);max-height:min(360px,48dvh)}}
 #monthOverview .month-weekday{text-align:center}
+#monthOverview .overview-weekdays{position:sticky;z-index:1;top:0;padding-top:var(--month-fade-top);background:var(--app-bg)}

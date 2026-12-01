@@ -82,10 +82,10 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('#monthToggle').click();
   await page.locator('#days .day.active').waitFor();
   await page.locator('#calendarSubjectToggle').click();
-  await page.locator('.subject-chip').first().click();
-  await page.locator('#count .filter-reset').waitFor();
-  await page.locator('#count .filter-reset').click();
-  assert.equal(await page.locator('#count .filter-reset').count(),0);
+  await page.locator('#calendarSubjectList [data-subject]:not([data-subject=""])').first().click();
+  await page.locator('#calendarSubjectReset').click();
+  assert.equal(await page.locator('#calendarSubjectReset').isVisible(),false);
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'calendarSubjectToggle');
   await page.locator('#today').click();
   const today=await page.locator('#days .day.active').getAttribute('data-date');
   await page.locator('#next').click();
@@ -160,6 +160,126 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await page.locator('#pullRefresh').evaluate(el=>el.classList.contains('is-loading')),false);
   assert.deepEqual(errors,[]);
   await context.close();
+  const narrowContext=await browser.newContext({
+   ...devices['iPhone 13'],viewport:{width:320,height:740},screen:{width:320,height:740},
+   reducedMotion:'reduce',serviceWorkers:'block'
+  });
+  try{
+   await narrowContext.addInitScript(()=>localStorage.setItem('mgpu-install-opt-out-v1','1'));
+   const narrow=await narrowContext.newPage();
+   await narrow.clock.setFixedTime(new Date('2026-12-01T12:00:00Z'));
+   await narrow.goto(url);
+   await narrow.locator('#lessons .lesson').first().waitFor();
+   const monthToggle=narrow.getByRole('button',{name:/Открыть календарь месяца/});
+   assert.equal(await monthToggle.locator('.calendar-control-icon').isVisible(),true);
+   assert.equal(await narrow.locator('#subjectHint').isVisible(),false,'The first screen has no overlay');
+   await narrow.locator('#calendarSubjectToggle').click();
+   assert.equal(await narrow.locator('#calendarSubjectStrip #subjectHint').isVisible(),true);
+   await narrow.locator('#calendarSubjectToggle').click();
+   assert.equal(await narrow.locator('#subjectHint').isVisible(),false);
+   await monthToggle.click();
+   const future=narrow.locator('#monthScroll [data-date="2026-12-15"]');
+   await future.click();
+   await narrow.getByRole('button',{name:'Сетка',exact:true}).click();
+   const overview=narrow.locator('#monthOverview');
+   const [toggleTop,navTop]=await narrow.locator('#monthToggle,.week-nav').evaluateAll(elements=>elements.map(el=>el.getBoundingClientRect().top));
+   assert.ok(Math.abs(toggleTop-navTop)<2,'The calendar and navigation fit on one line');
+   assert.ok(await overview.locator('[data-date="2026-12-15"]').evaluate(el=>{
+    const heading=el.closest('#monthOverview').querySelector('.overview-weekdays');
+    return Math.abs(el.closest('.overview-week').getBoundingClientRect().top-heading.getBoundingClientRect().bottom)<2;
+   }),'Opening the grid aligns the selected week under the weekday header');
+   const headingTop=(await overview.locator('.overview-weekdays').boundingBox()).y;
+   await overview.evaluate(el=>{el.scrollTop+=60});
+   assert.ok(Math.abs((await overview.locator('.overview-weekdays').boundingBox()).y-headingTop)<2);
+   for(const [subject,label] of [['истории','Мет.\nист.'],['обществознанию','Мет.\nобщ.']]){
+    const name=overview.locator(`[aria-label^="Методика обучения ${subject},"] .overview-pair-name-mobile`).first();
+    assert.equal(await name.textContent(),label);
+   }
+   const clipped=await overview.locator('.overview-pair-name-mobile').evaluateAll(labels=>labels
+    .filter(el=>el.scrollHeight>el.clientHeight||el.scrollWidth>el.clientWidth)
+    .map(el=>el.textContent));
+   assert.deepEqual(clipped,[],'Mobile abbreviations fit their tiles');
+   assert.equal(await narrow.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true);
+   await narrow.getByRole('button',{name:'К занятиям 15 декабря'}).click();
+   assert.equal(await narrow.evaluate(()=>document.activeElement.id),'dateTitle');
+   assert.equal(await narrow.locator('#dateTitle').textContent(),'15 декабря');
+   assert.equal(await overview.isVisible(),true);
+   assert.deepEqual(await narrow.locator('#calendarLegend li').allTextContents(),['Лекции','Практика','Другие']);
+   const gridGeometry=()=>overview.evaluate(el=>{
+    const tile=el.querySelector('[aria-label^="Политология,"]');
+    const week=el.querySelector('[data-date="2026-12-15"]').closest('.overview-week');
+    const bounds=el.getBoundingClientRect();
+    return [el.scrollTop,el.scrollHeight,tile.getBoundingClientRect().width,week.getBoundingClientRect().top-bounds.top];
+   });
+   const beforeFilter=await gridGeometry();
+   await narrow.locator('#calendarSubjectToggle').click();
+   const options=narrow.locator('#calendarSubjectList');
+   assert.equal(await options.getByRole('button').first().textContent(),'Все предметы');
+   assert.ok(await options.evaluate(el=>el.scrollWidth===el.clientWidth
+    &&el.firstElementChild.offsetTop<el.lastElementChild.offsetTop),'Subject options wrap without horizontal scrolling');
+   await options.getByRole('button',{name:'Политология',exact:true}).click();
+   await narrow.locator('#calendarSubjectToggle').click();
+   const reset=narrow.getByRole('button',{name:'Сбросить фильтр: Политология',exact:true});
+   assert.equal(await reset.textContent(),'Политология');
+   assert.equal(await narrow.locator('#count').textContent(),'0 из 3 занятий');
+   assert.equal(await narrow.locator('#count button').count(),0);
+   assert.equal(await narrow.locator('#lessons .empty strong').textContent(),'Нет занятий по предмету');
+   assert.equal(await narrow.locator('#lessons button[data-reset-subject]').textContent(),'Все предметы');
+   assert.deepEqual(await gridGeometry(),beforeFilter);
+   await overview.locator('[data-date="2026-12-17"]').click();
+   assert.equal(await narrow.locator('#lessons .empty strong').textContent(),'Нет занятий');
+   await reset.press('Enter');
+   assert.equal(await reset.isVisible(),false);
+   assert.equal(await narrow.evaluate(()=>document.activeElement.id),'calendarSubjectToggle');
+   assert.equal(await narrow.locator('#dateTitle').textContent(),'17 декабря');
+   await overview.locator('[data-date="2026-12-15"]').click();
+   await narrow.locator('#calendarSubjectToggle').click();
+   await options.getByRole('button',{name:'Политология',exact:true}).click();
+   await narrow.locator('#calendarSubjectToggle').click();
+   await narrow.locator('#lessons button[data-reset-subject]').click();
+   assert.equal(await narrow.locator('#count').textContent(),'3 занятия');
+   assert.equal(await narrow.locator('#lessons .lesson').count(),3);
+   await narrow.locator('#today').click();
+   assert.equal(await overview.locator('.day.active').getAttribute('data-date'),'2026-12-01');
+   assert.ok(await overview.evaluate(el=>el.scrollTop<2),'Today returns the first week into view');
+   await narrow.getByRole('button',{name:'Даты',exact:true}).click();
+   await narrow.locator('#monthNext').click();
+   await narrow.getByRole('button',{name:/Январь 2027.*Свернуть/}).waitFor();
+   await narrow.getByRole('button',{name:'Сетка',exact:true}).click();
+   assert.equal(await overview.locator('.day.active').getAttribute('data-date'),'2026-12-01');
+   await narrow.getByRole('button',{name:'Даты',exact:true}).press('Enter');
+   await narrow.getByRole('button',{name:'Сетка',exact:true}).press('Tab');
+   const focusedDate=()=>narrow.evaluate(()=>document.activeElement.dataset.date);
+   assert.equal(await focusedDate(),'2026-12-01');
+   assert.equal(await narrow.locator('#monthScroll .day[tabindex="0"]').count(),1);
+   await narrow.keyboard.press('ArrowDown');
+   await narrow.keyboard.press('ArrowRight');
+   assert.equal(await focusedDate(),'2026-12-09');
+   assert.equal(await narrow.locator('#dateTitle').textContent(),'1 декабря');
+   await narrow.keyboard.press('Enter');
+   assert.equal(await narrow.locator('#dateTitle').textContent(),'9 декабря');
+   await narrow.keyboard.press('Tab');
+   assert.equal(await narrow.evaluate(()=>document.activeElement.id),'agendaJump');
+   await narrow.keyboard.press('Shift+Tab');
+   assert.equal(await focusedDate(),'2026-12-09');
+   await narrow.keyboard.press('PageDown');
+   assert.equal(await focusedDate(),'2027-01-09');
+   await narrow.keyboard.press('Escape');
+   assert.equal(await narrow.evaluate(()=>document.activeElement.id),'monthToggle');
+   assert.equal(await narrow.locator('#monthToggle').getAttribute('aria-expanded'),'false');
+   await narrow.locator('#days [data-date="2026-12-09"]').press('ArrowUp');
+   assert.equal(await focusedDate(),'2026-12-02');
+   assert.equal(await narrow.locator('#dateTitle').textContent(),'9 декабря');
+   await narrow.keyboard.press('Space');
+   assert.equal(await narrow.locator('#dateTitle').textContent(),'2 декабря');
+   await narrow.locator('#monthToggle').press('Enter');
+   await narrow.getByRole('button',{name:'Сетка',exact:true}).press('Enter');
+   await narrow.getByRole('button',{name:'Сетка',exact:true}).press('Tab');
+   assert.equal(await focusedDate(),'2026-12-02');
+   await narrow.keyboard.press('ArrowUp');
+   assert.equal(await focusedDate(),'2026-11-25');
+   assert.equal(await narrow.locator('#dateTitle').textContent(),'2 декабря');
+  }finally{await narrowContext.close()}
   const incomingContext=await browser.newContext({serviceWorkers:'block'});
   try{
    await incomingContext.addInitScript(()=>sessionStorage.setItem('ioz231:selectedDate','2026-12-01'));
