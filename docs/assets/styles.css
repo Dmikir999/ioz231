@@ -1026,6 +1026,11 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:var(--status-bar-sa
 /* Monthly overview: same seven-column geometry, native page scrolling. */
 .month-modes{display:flex;justify-content:center;gap:4px;width:fit-content;max-width:100%;margin:0 auto 12px}
 .month-modes[hidden],#monthOverview[hidden]{display:none!important}
+.agenda-jump{display:block;min-height:var(--control-hit);margin:4px 0 0 auto;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--link-ink);font-size:var(--type-meta);font-weight:var(--weight-medium)}
+.agenda-jump[hidden]{display:none}
+.agenda-jump:active{background:var(--control-pressed)}
+@media(hover:hover) and (pointer:fine){.agenda-jump:hover{background:var(--control-hover)}}
+#dateTitle{scroll-margin-top:12px}
 .overview-pair:focus-visible{outline:2px solid var(--focus-ink);outline-offset:1px}
 
 
