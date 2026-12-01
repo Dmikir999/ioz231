@@ -160,6 +160,59 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await page.locator('#pullRefresh').evaluate(el=>el.classList.contains('is-loading')),false);
   assert.deepEqual(errors,[]);
   await context.close();
+  const narrowContext=await browser.newContext({
+   ...devices['iPhone 13'],viewport:{width:320,height:740},screen:{width:320,height:740},
+   reducedMotion:'reduce',serviceWorkers:'block'
+  });
+  try{
+   await narrowContext.addInitScript(()=>localStorage.setItem('mgpu-install-opt-out-v1','1'));
+   const narrow=await narrowContext.newPage();
+   await narrow.clock.setFixedTime(new Date('2026-12-01T12:00:00Z'));
+   await narrow.goto(url);
+   await narrow.locator('#lessons .lesson').first().waitFor();
+   const monthToggle=narrow.getByRole('button',{name:/Открыть календарь месяца/});
+   assert.equal(await monthToggle.locator('.calendar-control-icon').isVisible(),true);
+   assert.equal(await narrow.locator('#subjectHint').isVisible(),false,'The first screen has no overlay');
+   await narrow.locator('#calendarSubjectToggle').click();
+   assert.equal(await narrow.locator('#calendarSubjectStrip #subjectHint').isVisible(),true);
+   await narrow.locator('#calendarSubjectToggle').click();
+   assert.equal(await narrow.locator('#subjectHint').isVisible(),false);
+   await monthToggle.click();
+   const future=narrow.locator('#monthScroll [data-date="2026-12-15"]');
+   await future.click();
+   await narrow.getByRole('button',{name:'Сетка',exact:true}).click();
+   const overview=narrow.locator('#monthOverview');
+   const [toggleTop,navTop]=await narrow.locator('#monthToggle,.week-nav').evaluateAll(elements=>elements.map(el=>el.getBoundingClientRect().top));
+   assert.ok(Math.abs(toggleTop-navTop)<2,'The calendar and navigation fit on one line');
+   assert.ok(await overview.locator('[data-date="2026-12-15"]').evaluate(el=>{
+    const heading=el.closest('#monthOverview').querySelector('.overview-weekdays');
+    return Math.abs(el.closest('.overview-week').getBoundingClientRect().top-heading.getBoundingClientRect().bottom)<2;
+   }),'Opening the grid aligns the selected week under the weekday header');
+   const headingTop=(await overview.locator('.overview-weekdays').boundingBox()).y;
+   await overview.evaluate(el=>{el.scrollTop+=60});
+   assert.ok(Math.abs((await overview.locator('.overview-weekdays').boundingBox()).y-headingTop)<2);
+   for(const [subject,label] of [['истории','Мет.\nист.'],['обществознанию','Мет.\nобщ.']]){
+    const name=overview.locator(`[aria-label^="Методика обучения ${subject},"] .overview-pair-name-mobile`).first();
+    assert.equal(await name.textContent(),label);
+   }
+   const clipped=await overview.locator('.overview-pair-name-mobile').evaluateAll(labels=>labels
+    .filter(el=>el.scrollHeight>el.clientHeight||el.scrollWidth>el.clientWidth)
+    .map(el=>el.textContent));
+   assert.deepEqual(clipped,[],'Mobile abbreviations fit their tiles');
+   assert.equal(await narrow.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true);
+   await narrow.getByRole('button',{name:'К занятиям 15 декабря'}).click();
+   assert.equal(await narrow.evaluate(()=>document.activeElement.id),'dateTitle');
+   assert.equal(await narrow.locator('#dateTitle').textContent(),'15 декабря');
+   assert.equal(await overview.isVisible(),true);
+   await narrow.locator('#today').click();
+   assert.equal(await overview.locator('.day.active').getAttribute('data-date'),'2026-12-01');
+   assert.ok(await overview.evaluate(el=>el.scrollTop<2),'Today returns the first week into view');
+   await narrow.getByRole('button',{name:'Даты',exact:true}).click();
+   await narrow.locator('#monthNext').click();
+   await narrow.getByRole('button',{name:/Январь 2027.*Свернуть/}).waitFor();
+   await narrow.getByRole('button',{name:'Сетка',exact:true}).click();
+   assert.equal(await overview.locator('.day.active').getAttribute('data-date'),'2026-12-01');
+  }finally{await narrowContext.close()}
   const incomingContext=await browser.newContext({serviceWorkers:'block'});
   try{
    await incomingContext.addInitScript(()=>sessionStorage.setItem('ioz231:selectedDate','2026-12-01'));
