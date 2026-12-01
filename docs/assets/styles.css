@@ -968,14 +968,14 @@ header .subject-strip-scroll{display:flex;align-items:center;gap:4px;min-width:0
 header .subject-strip-scroll::-webkit-scrollbar{display:none}
 /* Subject filters share the calendar's pill geometry and state colors.
    The visible surface is 36px; the button retains its full 44px hit area. */
-header .subject-chip{position:relative;isolation:isolate;flex:0 0 auto;min-height:var(--control-hit);padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:var(--type-end);font-weight:var(--weight-medium);line-height:1.3;white-space:nowrap;box-shadow:none;transition:color var(--motion-release) ease;-webkit-tap-highlight-color:transparent}
-header .subject-chip::before{content:"";position:absolute;z-index:-1;pointer-events:none;inset-inline:0;top:50%;height:36px;border-radius:999px;background:transparent;transform:translateY(-50%);transition:background-color var(--motion-release) ease,transform var(--motion-release) var(--motion-ease)}
-header .subject-chip[aria-pressed="true"]{color:var(--selected-date);font-weight:var(--weight-semibold)}
-header .subject-chip[aria-pressed="true"]::before{background:var(--selection-fill)}
-header .subject-chip:focus-visible{outline:2px solid var(--focus-ink);outline-offset:-2px}
-@media(hover:hover) and (pointer:fine){header .subject-chip:not([aria-pressed="true"]):hover{color:var(--ink)}header .subject-chip:not([aria-pressed="true"]):hover::before{background:var(--control-hover)}}
-header .subject-chip:active::before{background:var(--control-pressed);transform:translateY(-50%) scale(.98);transition-duration:var(--motion-press)}
-@media(prefers-reduced-motion:reduce){header .calendar-subject-strip,header .subject-chip,header .subject-chip::before{transition:none}header .subject-chip:active::before{transform:translateY(-50%)}}
+:is(header .subject-chip,.month-modes button){position:relative;isolation:isolate;flex:0 0 auto;min-height:var(--control-hit);padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:var(--type-end);font-weight:var(--weight-medium);line-height:1.3;white-space:nowrap;box-shadow:none;transition:color var(--motion-release) ease;-webkit-tap-highlight-color:transparent}
+:is(header .subject-chip,.month-modes button)::before{content:"";position:absolute;z-index:-1;pointer-events:none;inset-inline:0;top:50%;height:36px;border-radius:999px;background:transparent;transform:translateY(-50%);transition:background-color var(--motion-release) ease,transform var(--motion-release) var(--motion-ease)}
+:is(header .subject-chip,.month-modes button)[aria-pressed="true"]{color:var(--selected-date);font-weight:var(--weight-semibold)}
+:is(header .subject-chip,.month-modes button)[aria-pressed="true"]::before{background:var(--selection-fill)}
+:is(header .subject-chip,.month-modes button):focus-visible{outline:2px solid var(--focus-ink);outline-offset:-2px}
+@media(hover:hover) and (pointer:fine){:is(header .subject-chip,.month-modes button):not([aria-pressed="true"]):hover{color:var(--ink)}:is(header .subject-chip,.month-modes button):not([aria-pressed="true"]):hover::before{background:var(--control-hover)}}
+:is(header .subject-chip,.month-modes button):active::before{background:var(--control-pressed);transform:translateY(-50%) scale(.98);transition-duration:var(--motion-press)}
+@media(prefers-reduced-motion:reduce){header .calendar-subject-strip,:is(header .subject-chip,.month-modes button),:is(header .subject-chip,.month-modes button)::before{transition:none}:is(header .subject-chip,.month-modes button):active::before{transform:translateY(-50%)}}
 
 /* Preserve the horizontal strip's existing scroll affordances. */
 header .subject-strip-inner{display:flex;align-items:center;gap:0;padding:0}
@@ -1024,26 +1024,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:var(--status-bar-sa
 .section-top #count .filter-reset{font:inherit;color:var(--selected-date)}
 
 /* Monthly overview: same seven-column geometry, native page scrolling. */
-.month-modes{position:relative;display:flex;isolation:isolate;width:min(208px,100%);margin:0 auto 16px;padding:3px;background:#e9e9eb;border-radius:999px}
+.month-modes{display:flex;justify-content:center;gap:4px;width:fit-content;max-width:100%;margin:0 auto 12px}
 .month-modes[hidden],#monthOverview[hidden]{display:none!important}
-.month-modes::before{content:"";position:absolute;inset:3px auto 3px 3px;width:calc(50% - 3px);background:white;border-radius:999px;box-shadow:0 1px 5px #0000000c;z-index:-1;transition:transform .22s ease}
-.month-modes[data-mode="long"]::before{transform:translateX(100%)}
-.month-modes button{flex:1;min-height:38px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:.875rem;border-radius:999px}
-.month-modes button[aria-pressed="true"]{color:var(--ink);font-weight:600}
-.month-modes button:focus-visible,.overview-pair:focus-visible{outline:2px solid var(--focus-ink);outline-offset:1px}
-#monthOverview .overview-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));column-gap:2px;row-gap:4px;min-width:0}
-#monthOverview .overview-week{border-top:1px solid var(--line);padding:10px 0 14px}
-#monthOverview .day{min-width:0;min-height:44px;padding:4px 0;gap:0}#monthOverview .day strong{width:min(100%,var(--week-date-diameter));height:auto;aspect-ratio:1;font-size:var(--type-week-number);font-weight:var(--weight-semibold);letter-spacing:-.02em}
-#monthOverview .pair-indicator{display:none}
-#monthOverview .overview-cell{display:flex;flex-direction:column;gap:3px;min-width:0;min-height:58px}
-#monthOverview .overview-pair{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;min-height:58px;border:0;border-radius:7px;padding:5px 2px;font:inherit;font-size:clamp(10px,2.9vw,13px);font-weight:600;line-height:1.15;overflow-wrap:anywhere;hyphens:auto;text-align:center;background:var(--other-fill);color:var(--other-ink)}
-#monthOverview .overview-pair[data-kind="0"]{background:var(--lecture-fill);color:var(--lecture-ink)}
-#monthOverview .overview-pair[data-kind="1"]{background:var(--practice-fill);color:var(--practice-ink)}
-#monthOverview .overview-pair small{font-size:10px;font-weight:400}
-#monthOverview .overview-note{text-align:center;color:var(--muted);font-size:.8rem;padding:10px 0}
-.overview-dialog{border:0;border-radius:24px 24px 0 0;background:var(--app-bg);color:var(--ink);width:min(100%,540px);max-width:100%;margin:auto auto 0;padding:24px 24px max(24px,env(safe-area-inset-bottom));max-height:85dvh;overflow:auto}
-.overview-dialog::backdrop{background:#17233755}.overview-dialog h2{font-size:1.25rem}.overview-dialog button{min-height:44px}.overview-dialog .overview-close{float:right;border:0;background:transparent;font-size:24px}
-@media(prefers-reduced-motion:reduce){.month-modes::before{transition:none}}
+.overview-pair:focus-visible{outline:2px solid var(--focus-ink);outline-offset:1px}
+
 
 /* Time-aligned overview, seven equal day columns plus a compact time gutter. */
 #monthOverview .overview-grid{grid-template-columns:clamp(28px,8vw,42px) repeat(7,minmax(0,1fr));column-gap:3px;row-gap:4px}
