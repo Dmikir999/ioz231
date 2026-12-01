@@ -10,7 +10,9 @@ test('calendar week and month boundaries',()=>{
  assert.equal(monthShift('2026-12-01',1),'2027-01-01');
  assert.equal(weekNavigationTarget('2026-12-07',-1,'2026-12-02'),'2026-12-02');
  assert.equal(weekNavigationTarget('2026-12-02',1,'2026-12-02'),'2026-12-07');
- assert.equal(calendarLabel('2027-01-01',false,'2027-01-01').range,true);
+ assert.deepEqual(calendarLabel('2027-01-01',false,'2027-01-01'),{text:'Январь 2027',range:false});
+ assert.deepEqual(calendarLabel('2026-12-31',false,'2026-12-01'),{text:'Декабрь 2026',range:false});
+ assert.deepEqual(calendarLabel('2026-12-31',true,'2027-01-01'),{text:'Январь 2027',range:false});
 });
 test('parallel, cancelled and filtered slots',()=>{
  const a={date:'2026-11-28',time:'15:40',end:'17:00',parallel_id:'p',kind:'Лекция',subject:'A'};
