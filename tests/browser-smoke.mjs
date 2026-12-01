@@ -66,10 +66,8 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await page.locator('#monthOverview .overview-pair small').count(),0);
   const pair=page.locator('#monthOverview .overview-pair').first();
   await pair.click();
-  await page.locator('.overview-dialog[open]').waitFor();
-  await page.locator('.overview-close').click();
   assert.equal(await page.locator('.overview-dialog[open]').count(),0);
-  assert.equal(await pair.evaluate(el=>document.activeElement===el),true,'Closing details restores focus');
+  assert.equal(await pair.evaluate(el=>el.tagName), 'DIV','Lesson tiles are static');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
   await page.locator('#monthNext').click();
   assert.ok(await page.locator('#monthOverview .day.active').isVisible(),'Navigating month selects a visible date');
