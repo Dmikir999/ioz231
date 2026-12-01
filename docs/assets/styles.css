@@ -1059,3 +1059,5 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:var(--status-bar-sa
 .overview-dialog .overview-detail-time{color:#c92135;font-size:1.35rem;font-weight:650;margin:0 0 16px}
 .overview-dialog .overview-detail-kind[data-kind="0"]{color:var(--lecture-ink)}
 .overview-dialog .overview-detail-kind[data-kind="1"]{color:var(--practice-ink)}
+
+.overview-detail-meta{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.overview-detail-meta p,.overview-detail-teacher{display:flex;align-items:center;gap:7px;color:var(--muted);margin:0 0 12px}.overview-detail-meta svg,.overview-detail-teacher svg{width:18px;height:18px;flex:none}.overview-dialog .overview-close{color:var(--muted)}
