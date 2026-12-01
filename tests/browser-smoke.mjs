@@ -49,6 +49,28 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   }
   assert.equal(await page.locator('#monthScroll .month-panel').first().evaluate(el=>getComputedStyle(el).borderBottomWidth),'0px');
   assert.equal(await page.locator('#monthScroll .month-week-row').first().evaluate(el=>getComputedStyle(el).borderTopWidth),'1px');
+  await page.locator('#monthModes [data-mode="long"]').click();
+  await page.locator('#monthOverview .overview-week').first().waitFor();
+  assert.equal(await page.locator('#monthOverview .month-weekday').count(),7);
+  const widths=await page.locator('#monthOverview .month-weekday').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().width));
+  assert.ok(Math.max(...widths)-Math.min(...widths)<=1);
+  const overviewDay=page.locator('#monthOverview .day').first();
+  const overviewDate=await overviewDay.getAttribute('data-date');
+  await overviewDay.click();
+  assert.equal(await page.locator('#monthOverview .day.active').getAttribute('data-date'),overviewDate);
+  assert.equal(await page.locator('#monthModes [data-mode="long"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#monthScroll').isVisible(),false);
+  const pair=page.locator('#monthOverview .overview-pair').first();
+  await pair.click();
+  await page.locator('.overview-dialog[open]').waitFor();
+  await page.locator('.overview-close').click();
+  assert.equal(await page.locator('.overview-dialog[open]').count(),0);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
+  await page.locator('#monthNext').click();
+  await page.locator('#monthPrev').click();
+  assert.equal(await page.locator('#monthModes [data-mode="long"]').getAttribute('aria-pressed'),'true');
+  await page.locator('#monthModes [data-mode="short"]').click();
+  await page.locator('#monthScroll').waitFor();
   await page.evaluate(()=>document.documentElement.style.setProperty('--status-bar-safe-top','44px'));
   const cover=await page.evaluate(()=>{const s=getComputedStyle(document.body,'::before');return [s.position,s.height,s.pointerEvents,s.backgroundColor]});
   assert.deepEqual(cover,['fixed','44px','none','rgb(247, 247, 247)']);
