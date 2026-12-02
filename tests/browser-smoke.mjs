@@ -144,7 +144,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    const el=document.querySelector('.status-bar-fill'),s=getComputedStyle(el),b=el.getBoundingClientRect();
    return {style:[s.position,s.height,s.pointerEvents,s.backgroundColor],top:b.top,left:b.left,right:b.right,viewport:document.documentElement.clientWidth,aria:el.getAttribute('aria-hidden')};
   });
-  assert.deepEqual(cover.style,['fixed','44px','none','rgb(247, 247, 247)']);
+  assert.deepEqual(cover.style,['fixed','44px','none','rgb(248, 250, 252)']);
   assert.ok(Math.abs(cover.top)<=1&&Math.abs(cover.left)<=1&&Math.abs(cover.right-cover.viewport)<=1,'Status bar covers full viewport width');
   assert.equal(cover.aria,'true');
   await page.evaluate(()=>document.documentElement.style.removeProperty('--status-bar-safe-top'));
@@ -279,6 +279,12 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    assert.equal(await tableCheck.isVisible(),true);
    assert.equal(await vkCheck.isVisible(),true);
    assert.equal(await sourcePage.locator('#verification').isVisible(),false);
+   const palette=await sourcePage.locator('#lessons').evaluate(el=>{
+    const color=s=>getComputedStyle(el.querySelector(s)).color;
+    return ['.time-start','.calendar-kind-lecture','.calendar-kind-practice'].map(color);
+   });
+   assert.deepEqual(palette,['rgb(185, 26, 53)','rgb(36, 91, 67)','rgb(140, 54, 45)']);
+
    assert.equal(await sourcePage.locator('footer .footer-links a').count(),2);
    sourceState={source_live:false,vk_ok:true,errors:['Источник Excel: offline']};
    await loadSourceState();
