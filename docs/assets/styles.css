@@ -1014,7 +1014,12 @@ header .subject-hint button:active{background:#FFFFFF20}
 /* Keep the translucent iOS status bar visually separate from scrolling content. */
 :root{--status-bar-safe-top:env(safe-area-inset-top,0px)}
 html{scroll-padding-top:var(--status-bar-safe-top)}
-body::before{content:"";position:fixed;inset:0 0 auto;height:var(--status-bar-safe-top);background:var(--app-bg);z-index:1000;pointer-events:none}
+.status-bar-fill{position:fixed;inset:0 0 auto;height:var(--status-bar-safe-top);background-color:var(--app-bg);z-index:1000;pointer-events:none}
+/* iOS standalone: give WebKit an opaque, full-width top edge even when the safe inset is zero. */
+@media (display-mode:standalone){
+ .status-bar-fill{height:max(12px,var(--status-bar-safe-top))}
+ :root{--refresh-top:max(12px,calc(env(safe-area-inset-top,0px) + 7px))}
+}
 /* The weekday describes the selected agenda date, not a cell in the month grid. */
 .section-top{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;gap:3px 10px}
 .section-top .agenda-weekday{grid-column:1/-1;grid-row:1;color:var(--muted);font-size:var(--type-meta);line-height:var(--lh-meta);font-weight:var(--weight-regular)}
