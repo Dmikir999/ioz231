@@ -55,7 +55,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    });
    assert.ok(metrics.targets.every(t=>t.w>=43.5&&t.h>=43.5&&t.right<=width+1),`Touch target or overflow at ${width}px`);
    assert.ok(Math.max(...metrics.days)-Math.min(...metrics.days)<=1,`Unequal week columns at ${width}px`);
-   assert.equal(metrics.padding,12);assert.equal(metrics.bottom,12);
+   assert.equal(metrics.padding,18);assert.equal(metrics.bottom,18);
    assert.ok(metrics.timeColumn>=59&&metrics.timeColumn<=65);
    assert.ok(metrics.navGap>=4);
    assert.ok(metrics.gutters.every(g=>g===metrics.gutters[0]),`Inconsistent page gutters at ${width}px`);
