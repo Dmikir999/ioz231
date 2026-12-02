@@ -17,7 +17,7 @@ let selected=readSavedDate(),schedule=null,expanded=false,viewMonth=selected.sli
 let monthMode='short';
 try{if(localStorage.getItem('ioz231:calendarMode')==='long')monthMode='long'}catch{}
 const detailed=()=>monthMode==='long';
-function setViewMenu(open,focus=false){$('monthModes').hidden=!open;$('viewToggle').setAttribute('aria-expanded',String(open));if(focus)$('viewToggle').focus({preventScroll:true})}
+function setViewMenu(open,focus=false){if(open)setSubjectStripOpen(false);$('monthModes').hidden=!open;$('viewToggle').setAttribute('aria-expanded',String(open));if(focus)$('viewToggle').focus({preventScroll:true})}
 $('viewToggle').onclick=()=>setViewMenu($('monthModes').hidden);
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#viewPicker'))setViewMenu(false)},{passive:true});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('monthModes').hidden){e.preventDefault();e.stopImmediatePropagation();setViewMenu(false,true)}},true);
@@ -106,6 +106,7 @@ document.addEventListener('keydown',e=>{
 function revealSelectedSubject(smooth=true){
  const list=$('calendarSubjectList'),chip=list.querySelector('[aria-pressed="true"]');
  if($('calendarSubjectStrip').dataset.open!=='true'||!chip)return;
+ if(chip.offsetTop<list.scrollTop||chip.offsetTop+chip.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=chip.offsetTop;
  const a=list.getBoundingClientRect(),b=chip.getBoundingClientRect();
  const max=Math.max(0,list.scrollWidth-list.clientWidth),inset=20;
  const delta=b.left<a.left+inset?b.left-a.left-inset:b.right>a.right-inset?b.right-a.right+inset:0;
@@ -118,7 +119,7 @@ function setSubjectStripOpen(open){
  strip.dataset.open=String(open);strip.inert=!open;
  toggle.setAttribute('aria-expanded',String(open));
  updateSubjectToggleLabel();
- if(open){dismissSubjectHint();requestAnimationFrame(()=>{revealSelectedSubject(false);updateSubjectStripEdges()})}
+ if(open){setViewMenu(false);dismissSubjectHint();requestAnimationFrame(()=>{revealSelectedSubject(false);updateSubjectStripEdges()})}
 }
 function refreshCalendarSubject(){
  const list=$('calendarSubjectList'),options=new Map();
@@ -153,7 +154,7 @@ $('calendarSubjectToggle').addEventListener('click',()=>setSubjectStripOpen($('c
 $('calendarSubjectList').addEventListener('scroll',updateSubjectStripEdges,{passive:true});
 window.addEventListener('resize',updateSubjectStripEdges,{passive:true});
 $('calendarSubjectList').addEventListener('click',e=>{
- const chip=e.target.closest('.subject-chip');if(chip)chooseCalendarSubject(chip.dataset.subject===calendarSubject?'':chip.dataset.subject);
+ const chip=e.target.closest('.subject-chip');if(chip){chooseCalendarSubject(chip.dataset.subject===calendarSubject?'':chip.dataset.subject);setSubjectStripOpen(false);$('calendarSubjectToggle').focus({preventScroll:true})}
 });
 $('calendarSubjectStrip').addEventListener('keydown',e=>{
  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setSubjectStripOpen(false);$('calendarSubjectToggle').focus({preventScroll:true})}
@@ -440,3 +441,6 @@ load();
 if(initialBuild&&initialBuild!=='dev'&&'serviceWorker' in navigator&&window.isSecureContext){
  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(error=>console.warn('Offline shell unavailable',error.name));
 }
+
+document.addEventListener('pointerdown',e=>{if($('calendarSubjectStrip').dataset.open==='true'&&!e.target.closest('#calendarSubjectStrip,#calendarSubjectToggle'))setSubjectStripOpen(false)},{passive:true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('calendarSubjectStrip').dataset.open==='true'){e.preventDefault();e.stopImmediatePropagation();setSubjectStripOpen(false);$('calendarSubjectToggle').focus({preventScroll:true})}},true);
