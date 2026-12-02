@@ -284,6 +284,14 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
     return ['.time-start','.calendar-kind-lecture','.calendar-kind-practice'].map(color);
    });
    assert.deepEqual(palette,['rgb(185, 26, 53)','rgb(36, 91, 67)','rgb(140, 54, 45)']);
+   // When the selected date differs from today, the return button has red text, never a pink fill.
+   const todayStyle=await sourcePage.locator('#today').evaluate(el=>({
+    canReturn:el.dataset.returnNeeded==='true',
+    ink:getComputedStyle(el).color,
+    fill:getComputedStyle(el,'::before').backgroundColor,
+   }));
+   if(todayStyle.canReturn)assert.deepEqual([todayStyle.ink,todayStyle.fill],['rgb(185, 26, 53)','rgb(255, 255, 255)']);
+
 
    assert.equal(await sourcePage.locator('footer .footer-links a').count(),2);
    sourceState={source_live:false,vk_ok:true,errors:['Источник Excel: offline']};
