@@ -91,6 +91,11 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   assert.equal(await page.locator('#monthScroll .month-panel').first().evaluate(el=>getComputedStyle(el).borderBottomWidth),'0px');
   assert.equal(await page.locator('#monthScroll .month-week-row').first().evaluate(el=>getComputedStyle(el).borderTopWidth),'1px');
   await page.locator('#viewToggle').click();
+  assert.equal(await page.locator('#monthModes').evaluate(el=>getComputedStyle(el).animationName),'none');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.waitForFunction(()=>matchMedia('(prefers-reduced-motion:no-preference)').matches);
+  assert.equal(await page.locator('#monthModes').evaluate(el=>getComputedStyle(el).animationName),'polished-menu-enter');
+  await page.emulateMedia({reducedMotion:'reduce'});
   await page.locator('#monthModes [data-mode="long"]').click();
   await page.locator('#monthOverview .overview-week').first().waitFor();
   await capture('month-detailed');

@@ -1230,3 +1230,69 @@ header .subject-hint button:active{background:var(--control-pressed)}
 :is(#monthOverview,.overview-week-preview) .overview-split .overview-pair-name{
  display:block;white-space:nowrap;text-overflow:ellipsis;
 }
+
+
+/* Deliberate short labels use one line per word, without automatic line-clamp punctuation. */
+:is(#monthOverview,.overview-week-preview) .overview-pair-name[data-curated]{
+ display:block;white-space:normal;
+}
+.overview-pair-name[data-curated]>.overview-pair-word{display:block;width:100%;text-align:center}
+
+/* Shared optical sizes and touch feedback; no changes to control bounds. */
+header .view-toggle svg,.view-menu svg{width:21px;height:21px;stroke-width:2.4}
+header #calendarSubjectToggle .filter-icon{width:24px;height:24px;stroke-width:1.55}
+.calendar-section .week-nav :is(.icon-button,.month-step) svg{
+ width:20px;height:20px;stroke-width:1.85
+}
+header .view-toggle,header #calendarSubjectToggle{
+ transition:background-color 130ms ease,color 130ms ease;
+}
+:is(.view-menu button,header .subject-chip)[aria-pressed=true]{background:#e8eef793}
+:is(.view-menu button,header .subject-chip):active{background:var(--selection-pressed)}
+.detailed-month-panel>.month-panel-title,.month-panel>.month-panel-title{
+ color:var(--muted);font-weight:var(--weight-medium)
+}
+@media(max-width:375px){
+ :is(#monthOverview,.overview-week-preview) .overview-pair{font-size:.59375rem;padding-inline:1px}
+ :is(#monthOverview,.overview-week-preview) .overview-split .overview-pair{font-size:.5625rem}
+}
+
+/* Translucency belongs only to the existing menus, with a solid fallback. */
+header :is(.view-menu,.calendar-subject-strip){
+ background:#fbfcfe;
+ border:1px solid #fff9;
+ box-shadow:0 12px 30px #17233720,inset 0 1px 0 #fff;
+}
+header .view-menu{
+ transform-origin:calc(100% - 66px) 0;
+ animation:polished-menu-enter 185ms cubic-bezier(.2,.8,.2,1) both;
+}
+header .calendar-subject-strip{transform-origin:calc(100% - 22px) 0}
+header .calendar-subject-strip[data-open=true]{
+ animation:polished-menu-enter 185ms cubic-bezier(.2,.8,.2,1) both;
+}
+@supports((backdrop-filter:blur(16px)) or (-webkit-backdrop-filter:blur(16px))){
+ header :is(.view-menu,.calendar-subject-strip){
+  background:linear-gradient(180deg,#ffffffed,#f8faffd9);
+  backdrop-filter:blur(16px) saturate(135%);
+  -webkit-backdrop-filter:blur(16px) saturate(135%);
+ }
+}
+@keyframes polished-menu-enter{
+ from{opacity:0;transform:translateY(-4px) scale(.97)}
+ to{opacity:1;transform:none}
+}
+@media(prefers-reduced-motion:no-preference) and (pointer:coarse){
+ header .view-toggle svg,header #calendarSubjectToggle .filter-icon{transition:scale 130ms ease}
+ header .view-toggle:active svg,header #calendarSubjectToggle:active .filter-icon{scale:.93}
+}
+@media(prefers-reduced-motion:reduce){
+ header .view-menu,header .calendar-subject-strip[data-open=true]{animation:none}
+ header .view-toggle,header #calendarSubjectToggle{transition:none}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ header :is(.view-menu,.calendar-subject-strip){
+  background:#fbfcfe;border-color:var(--control-outline);
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+ }
+}
