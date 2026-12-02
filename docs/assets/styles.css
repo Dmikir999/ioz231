@@ -1118,3 +1118,54 @@ header{align-items:baseline}header .appname,header .group{align-self:baseline;li
 
 /* Move the complete control, not just its artwork, to preserve concentric selection. */
 header .view-toggle,header #calendarSubjectToggle{transform:translateY(-5px);display:grid;place-items:center;padding:0}header .view-toggle svg,header .calendar-subject-picker .filter-icon{transform:none;margin:0;align-self:center}header .view-toggle span{place-items:center;align-self:center}header .view-toggle[aria-expanded=true]{border-radius:50%}.calendar-section .controls .month-toggle{flex:0 1 auto;width:max-content;max-width:100%;padding-inline:10px;justify-content:center}.calendar-section .controls .week-nav{margin-inline-start:auto}.calendar-section .month-toggle::before{border-radius:999px}
+
+/* Soft floating control surfaces: paint only; preserve layout, hit areas and handlers. */
+:root{
+ --nav-surface-shadow:0 5px 16px #1c1c1e0a,0 1px 3px #1c1c1e05,inset 0 0 0 1px #ffffff;
+ --nav-surface-edge:#ffffff;
+}
+header :is(#viewToggle,#calendarSubjectToggle){
+ background:var(--surface);
+ border-radius:50%;
+ box-shadow:var(--nav-surface-shadow);
+}
+header #viewToggle[aria-expanded="true"]{
+ background:var(--action-fill);
+ color:var(--red-dark);
+}
+header #viewToggle[aria-expanded="true"]:active{background:var(--action-pressed)}
+header #viewToggle:not([aria-expanded="true"]):active,
+header #calendarSubjectToggle:active{background:var(--control-pressed)}
+header #calendarSubjectToggle[aria-expanded="true"],
+header .calendar-subject-filter:is([data-active="true"],[data-coach="true"]) #calendarSubjectToggle{
+ background:var(--selection-fill);
+ color:var(--selected-date);
+}
+header #calendarSubjectToggle[aria-expanded="true"]:active,
+header .calendar-subject-filter[data-active="true"] #calendarSubjectToggle:active{background:var(--selection-pressed)}
+.calendar-section .controls .month-toggle::before,
+.calendar-section .controls .week-nav :is(.icon-button,.month-step,.today-button)::before{
+ background:var(--surface);
+ border:0;
+ box-shadow:var(--nav-surface-shadow);
+}
+.calendar-section .controls .month-toggle[aria-expanded="true"],
+.calendar-section .controls .month-toggle[aria-expanded="true"] svg:last-child{color:var(--red-dark)}
+.calendar-section .controls .month-toggle[aria-expanded="true"]::before,
+.calendar-section .controls .week-nav .today-button:not([data-return-needed="false"])::before{background:var(--action-fill)}
+footer .refresh{border-color:var(--nav-surface-edge);box-shadow:var(--nav-surface-shadow)}
+@media(hover:hover) and (pointer:fine){
+ header #viewToggle:not([aria-expanded="true"]):hover,
+ header #calendarSubjectToggle:not([aria-expanded="true"]):hover{background:var(--control-hover)}
+ header #viewToggle[aria-expanded="true"]:hover{background:var(--action-hover)}
+ header #calendarSubjectToggle[aria-expanded="true"]:hover,
+ header .calendar-subject-filter[data-active="true"] #calendarSubjectToggle:hover{background:var(--selection-hover)}
+ .calendar-section .controls .month-toggle:hover::before,
+ .calendar-section .controls .week-nav :is(.icon-button,.month-step,.today-button):hover::before{background:var(--control-hover)}
+ .calendar-section .controls .month-toggle[aria-expanded="true"]:hover::before,
+ .calendar-section .controls .week-nav .today-button:not([data-return-needed="false"]):hover::before{background:var(--action-hover)}
+}
+.calendar-section .controls .month-toggle:active::before,
+.calendar-section .controls .week-nav :is(.icon-button,.month-step,.today-button):active::before{background:var(--control-pressed)}
+.calendar-section .controls .month-toggle[aria-expanded="true"]:active::before,
+.calendar-section .controls .week-nav .today-button:not([data-return-needed="false"]):active::before{background:var(--action-pressed)}
