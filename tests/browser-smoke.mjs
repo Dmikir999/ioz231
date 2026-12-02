@@ -70,9 +70,13 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await page.locator('.overview-dialog[open]').count(),0);
   assert.equal(await pair.evaluate(el=>el.tagName), 'DIV','Lesson tiles are static');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
-  await page.locator('#monthNext').click();
+  assert.equal(await page.locator('#monthNext').isVisible(),false);
+  await page.locator('#monthOverview .day.active').press('PageDown');
   assert.ok(await page.locator('#monthOverview .day.active').isVisible(),'Navigating month selects a visible date');
-  await page.locator('#monthPrev').click();
+  assert.equal(await page.locator('#monthPrev').isVisible(),false);
+  await page.locator('#monthOverview .day.active').press('PageUp');
+  assert.ok((await page.locator('#agendaJump').textContent()).includes('К занятиям на'));
+  assert.equal(await page.locator('#agendaJump').isVisible(),true);
   assert.equal(await page.locator('#monthModes [data-mode="long"]').getAttribute('aria-pressed'),'true');
   await page.locator('#monthToggle').click();
   assert.equal(await page.locator('#monthOverview .overview-week').count(),1);
@@ -90,7 +94,8 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('#monthToggle').click();
   await page.locator('#days .day.active').waitFor();
   await page.locator('#calendarSubjectToggle').click();
-  await page.locator('.subject-chip').first().click();
+  assert.equal(await page.locator('.subject-chip').first().textContent(),'Все предметы');
+  await page.locator('.subject-chip:not([data-subject=""])').first().click();
   await page.locator('#count .filter-reset').waitFor();
   await page.locator('#count .filter-reset').click();
   assert.equal(await page.locator('#count .filter-reset').count(),0);

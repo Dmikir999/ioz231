@@ -18,7 +18,7 @@ let foldGesture=null,foldSuppressUntil=0;
  for(const ev of ['pointercancel','lostpointercapture'])monthButton.addEventListener(ev,()=>{foldGesture=null});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&getState().expanded&&!document.querySelector('dialog[open]')){setMonthExpanded(false);monthButton.focus()}});
 let overviewTouch=null,overviewSuppress=0;
-$('monthOverview').addEventListener('touchstart',e=>{overviewTouch=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
+$('monthOverview').addEventListener('touchstart',e=>{overviewTouch=getState().expanded&&e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
 $('monthOverview').addEventListener('touchend',e=>{const p=overviewTouch;overviewTouch=null;if(!p||e.changedTouches.length!==1)return;const t=e.changedTouches[0],dx=t.clientX-p.x,dy=t.clientY-p.y;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5){overviewSuppress=Date.now()+350;(getState().expanded?navigateMonth:navigateWeek)(dx<0?1:-1)}},{passive:true});
 $('monthOverview').addEventListener('touchcancel',()=>{overviewTouch=null},{passive:true});
 $('monthOverview').addEventListener('click',e=>{if(e.detail!==0&&Date.now()<overviewSuppress){e.preventDefault();e.stopPropagation()}},true);
@@ -40,10 +40,11 @@ function calendarKeydown(e){
 $('days').addEventListener('keydown',calendarKeydown);
 $('monthScroll').addEventListener('keydown',calendarKeydown);
 $('monthOverview').addEventListener('keydown',calendarKeydown);
+const weekRoot=()=>$(getState().detailed?'monthOverview':'days');
 let swipe=null,suppressTapUntil=0,weekDragFrame=0;
 function stopWeekDragFrame(){if(weekDragFrame)cancelAnimationFrame(weekDragFrame);weekDragFrame=0}
 function dragWeek(dx){
- const width=$('days').clientWidth;
+ const width=weekRoot().clientWidth;
  return Math.sign(dx)*Math.min(Math.abs(dx),width);
 }
 function endWeekDrag(commit=false,dx=0){
@@ -54,15 +55,17 @@ function endWeekDrag(commit=false,dx=0){
  if(commit)navigateWeek(dx<0?1:-1,offset,current.velocity||0);
  else if(offset&&getWeekPreview()){
    const weekPreview=getWeekPreview();
-  const shift=Number(weekPreview.dataset.direction)*$('days').clientWidth;
-  settleWeekPair(offset,0,offset+shift,shift,Math.min(200,weekSettleDuration(offset,$('days').clientWidth,current.velocity||0)));
+  const shift=Number(weekPreview.dataset.direction)*weekRoot().clientWidth;
+  settleWeekPair(offset,0,offset+shift,shift,Math.min(200,weekSettleDuration(offset,weekRoot().clientWidth,current.velocity||0)));
  }else clearWeekMotion();
 }
-$('days').addEventListener('touchstart',e=>{
+for(const root of [$('days'),$('monthOverview')]){
+root.addEventListener('touchstart',e=>{
+ if(getState().expanded)return;
  if(swipe)endWeekDrag();suppressTapUntil=0;
  swipe=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,axis:null,offset:0,start:performance.now(),lastX:e.touches[0].clientX,lastTime:performance.now(),velocity:0}:null;
 },{passive:true});
-$('days').addEventListener('touchmove',e=>{
+root.addEventListener('touchmove',e=>{
  if(!swipe)return;
  if(e.touches.length!==1){endWeekDrag();swipe=null;return}
  const dx=e.touches[0].clientX-swipe.x,dy=e.touches[0].clientY-swipe.y,now=performance.now();
@@ -81,14 +84,16 @@ $('days').addEventListener('touchmove',e=>{
   }
  }
 },{passive:false});
-$('days').addEventListener('touchend',e=>{
+root.addEventListener('touchend',e=>{
+ if(getState().expanded)return;
  if(!swipe||e.changedTouches.length!==1){endWeekDrag();swipe=null;return}
  const t=e.changedTouches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y,elapsed=Math.max(1,performance.now()-swipe.start);
  if(performance.now()-swipe.lastTime>100)swipe.velocity=0;
   const commit=swipe.axis==='horizontal'&&Math.abs(dx)>Math.abs(dy)*1.5&&(Math.abs(dx)>45||(Math.abs(dx)>25&&Math.sign(dx)*swipe.velocity>.45));
  endWeekDrag(commit,dx);swipe=null;
 },{passive:true});
-$('days').addEventListener('touchcancel',()=>{endWeekDrag();swipe=null},{passive:true});
-$('days').addEventListener('click',e=>{if(e.detail!==0&&Date.now()<suppressTapUntil){e.preventDefault();e.stopPropagation()}},true);
+root.addEventListener('touchcancel',()=>{endWeekDrag();swipe=null},{passive:true});
+root.addEventListener('click',e=>{if(e.detail!==0&&Date.now()<suppressTapUntil){e.preventDefault();e.stopPropagation()}},true);
+}
 
 }

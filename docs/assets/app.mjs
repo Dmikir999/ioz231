@@ -37,7 +37,9 @@ function updateCalendarControls(){
  $('monthToggle').setAttribute('aria-label',label.text+'. '+(expanded?'Свернуть календарь месяца':'Раскрыть календарь месяца'));
 
  $('prev').hidden=expanded;$('next').hidden=expanded;
- $('monthPrev').hidden=!expanded;$('monthNext').hidden=!expanded;
+ $('monthPrev').hidden=true;$('monthNext').hidden=true;
+ $('agendaJump').hidden=!expanded;
+ $('agendaJumpText').textContent='К занятиям на '+new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'}).format(date(selected));
 }
 
 function calendarIndicator(counts){
@@ -125,7 +127,7 @@ function refreshCalendarSubject(){
  const list=$('calendarSubjectList'),options=new Map();
  for(const e of schedule?.entries||[]){const key=subjectKey(e.subject);if(key&&!options.has(key))options.set(key,String(e.subject).trim())}
  if(calendarSubject&&!options.has(calendarSubject))calendarSubject='';
- const labels=[...options].sort((a,b)=>a[1].localeCompare(b[1],'ru'));
+ const labels=[['','Все предметы'],...[...options].sort((a,b)=>a[1].localeCompare(b[1],'ru'))];
  const fingerprint=JSON.stringify(labels);
  if(list.dataset.options!==fingerprint){
   const scroll=list.scrollLeft,fragment=document.createDocumentFragment();
@@ -343,7 +345,8 @@ function load({background=false}={}){
 }
 
 function getState(){return {selected,expanded,viewMonth,detailed:detailed()};}
-const { clearSelectionMotion, animateSelection, clearWeekMotion, buildWeekPreview, trackWeekDrag, settleWeekPair, cancelCalendarAnimations, animateCalendar, captureMonthFold, playMonthFold, prepareCalendarAnimation, cancelLessonMotion, measureLessonHeight, animateLessons, captureWeekOpen, playMonthOpen, getWeekPreview }=createMotion({ $, getState, calendarDateSet, makeDateButton, findMonthPanel, monthViewportInset });
+function renderDetailedPreview(root,target){renderMonthOverview(root,{month:target.slice(0,7)+'-01',weekStart:monday(target),selected:target,schedule,calendarSubject,dateSet:calendarDateSet(),makeDateButton,updateDateButton,subjectShortNames});for(const b of root.querySelectorAll('.day')){b.classList.toggle('active',b.dataset.date===target);b.setAttribute('aria-pressed',String(b.dataset.date===target))}}
+const { clearSelectionMotion, animateSelection, clearWeekMotion, buildWeekPreview, trackWeekDrag, settleWeekPair, cancelCalendarAnimations, animateCalendar, captureMonthFold, playMonthFold, prepareCalendarAnimation, cancelLessonMotion, measureLessonHeight, animateLessons, captureWeekOpen, playMonthOpen, getWeekPreview }=createMotion({ $, getState, calendarDateSet, makeDateButton, findMonthPanel, monthViewportInset, renderDetailedPreview });
 function haptic(){try{if(typeof navigator.vibrate==='function')navigator.vibrate(8)}catch{}}
 function selectDate(dt,restoreFocus=false){
  if(dt===selected)return;
@@ -373,8 +376,7 @@ function returnToday(){
 }
 function navigateWeek(delta,drag=0,velocity=0){
  if(expanded)return;
- if(detailed()){selected=weekNavigationTarget(selected,delta);viewMonth=selected.slice(0,7)+'-01';saveSelectedDate();haptic();render();return}
- const days=$('days'),width=days.clientWidth,slide=width>0&&!reducedMotion()&&typeof days.animate==='function';
+ const days=$(detailed()?'monthOverview':'days'),width=days.clientWidth,slide=width>0&&!reducedMotion()&&typeof days.animate==='function';
  const oldLessonHeight=measureLessonHeight();
  prepareCalendarAnimation();
  const outgoing=slide?buildWeekPreview(-delta,true):null;
@@ -396,6 +398,7 @@ function navigateMonth(delta){
 $('prev').onclick=()=>navigateWeek(-1);
 $('next').onclick=()=>navigateWeek(1);
 $('today').onclick=returnToday;
+$('agendaJump').onclick=()=>{setMonthExpanded(false);document.querySelector('.schedule-section').scrollIntoView({block:'start',behavior:reducedMotion()?'instant':'smooth'})};
 $('monthPrev').onclick=()=>navigateMonth(-1);
 $('monthNext').onclick=()=>navigateMonth(1);
 function setMonthExpanded(value){
