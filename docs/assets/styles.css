@@ -1171,3 +1171,128 @@ footer .refresh:active{background:var(--control-pressed)}
 }
 @media(max-width:375px){header .appname{font-size:clamp(20px,6.2vw,24px)}header .group{font-size:.8125rem}}
 @media(max-width:360px){:root{--type-subject:1.0625rem;--type-meta:.8125rem}.calendar-section .controls{flex-wrap:wrap}.calendar-section .controls .month-toggle{min-width:0}.section-top #dateTitle{font-size:1.1875rem}}
+
+/* Visual finish: a quiet agenda, with the original navigation and color meanings. */
+header{padding-bottom:var(--space-5);column-gap:8px}
+header .group{font-variant-numeric:tabular-nums}
+header .view-picker{justify-self:end}
+header .view-toggle,header #calendarSubjectToggle,
+.calendar-section .month-toggle::before,
+.calendar-section .week-nav :is(.icon-button,.month-step)::before,
+.calendar-section .week-nav .today-button[data-return-needed=false]::before,
+footer .refresh{box-shadow:inset 0 0 0 1px #1c1c1e0e}
+.calendar-section .controls .month-toggle{min-width:44px;gap:4px;padding-inline:7px}
+.calendar-section .controls .month-toggle strong{font-size:clamp(.875rem,3.8vw,1rem)}
+.calendar-section .controls .month-toggle .range-label{font-size:clamp(.75rem,3.3vw,.875rem)}
+.calendar-section .controls .month-toggle svg:last-child{width:12px;height:12px;flex:none}
+.calendar-section .controls{margin-bottom:var(--space-4)}
+.calendar-section{padding-bottom:var(--space-8)}
+header .subject-hint{background:var(--surface);color:var(--ink);box-shadow:0 6px 24px #1c1c1e20,inset 0 0 0 1px #1c1c1e0e}
+header .subject-hint::before{background:var(--surface)}
+header .subject-hint-copy p{color:var(--muted)}
+header .subject-hint button{color:var(--ink)}
+header .subject-hint button:focus-visible{outline-color:var(--focus-ink)}
+header .subject-hint button:active{background:var(--control-pressed)}
+.section-top{margin-bottom:var(--space-3)}
+.section-top #count{color:var(--muted);font-variant-numeric:tabular-nums}
+.lesson:not(.cancelled) .time-start{color:var(--ink)}
+.lesson .time-start,.lesson .time-end{font-variant-numeric:tabular-nums}
+.lesson,.lesson.cancelled{padding-block:var(--space-5)}
+.lessons>.lesson:first-child{padding-block-start:4px}
+.lesson .details{margin-top:var(--space-2)}
+.lesson .teacher{margin-top:6px}
+.lesson .chip.room{color:var(--ink);font-weight:var(--weight-medium)}
+.lesson .chip.room svg{color:var(--muted)}
+:is(#monthOverview,.overview-week-preview) .overview-cell:not(.overview-outside):empty{background:#1c1c1e07}
+@media(min-width:414px) and (max-width:520px){
+ :root{--page-gutter:var(--space-5)}
+}
+@media(min-width:851px){
+ :root{--lesson-time-column:88px;--lesson-column-gap:20px}
+}
+@media(max-width:375px){
+ header{column-gap:4px}
+ .calendar-section .controls .month-toggle{padding-inline:6px}
+ .calendar-section{padding-bottom:30px}
+ .lesson,.lesson.cancelled{padding-block:18px}
+}
+/* Keep complete words together. A single overlong word gets one ellipsis,
+   while a longer title can wrap at spaces. Full names remain in the agenda. */
+:is(#monthOverview,.overview-week-preview) .overview-pair-name{
+ width:100%;min-width:0;line-height:1.15;
+ overflow-wrap:normal;word-break:normal;hyphens:none;-webkit-line-clamp:2;
+}
+.overview-pair-word{
+ display:inline-block;max-width:100%;vertical-align:top;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+:is(#monthOverview,.overview-week-preview) .overview-pair.is-combined .overview-pair-name,
+:is(#monthOverview,.overview-week-preview) .overview-split .overview-pair-name{
+ display:block;white-space:nowrap;text-overflow:ellipsis;
+}
+
+
+/* Deliberate short labels use one line per word, without automatic line-clamp punctuation. */
+:is(#monthOverview,.overview-week-preview) .overview-pair-name[data-curated]{
+ display:block;white-space:normal;
+}
+.overview-pair-name[data-curated]>.overview-pair-word{display:block;width:100%;text-align:center}
+
+/* Shared optical sizes and touch feedback; no changes to control bounds. */
+header .view-toggle svg,.view-menu svg{width:21px;height:21px;stroke-width:2.4}
+header #calendarSubjectToggle .filter-icon{width:24px;height:24px;stroke-width:1.55}
+.calendar-section .week-nav :is(.icon-button,.month-step) svg{
+ width:20px;height:20px;stroke-width:1.85
+}
+header .view-toggle,header #calendarSubjectToggle{
+ transition:background-color 130ms ease,color 130ms ease;
+}
+:is(.view-menu button,header .subject-chip)[aria-pressed=true]{background:#e8eef793}
+:is(.view-menu button,header .subject-chip):active{background:var(--selection-pressed)}
+.detailed-month-panel>.month-panel-title,.month-panel>.month-panel-title{
+ color:var(--muted);font-weight:var(--weight-medium)
+}
+@media(max-width:375px){
+ :is(#monthOverview,.overview-week-preview) .overview-pair{font-size:.59375rem;padding-inline:1px}
+ :is(#monthOverview,.overview-week-preview) .overview-split .overview-pair{font-size:.5625rem}
+}
+
+/* Translucency belongs only to the existing menus, with a solid fallback. */
+header :is(.view-menu,.calendar-subject-strip){
+ background:#fbfcfe;
+ border:1px solid #fff9;
+ box-shadow:0 12px 30px #17233720,inset 0 1px 0 #fff;
+}
+header .view-menu{
+ transform-origin:calc(100% - 66px) 0;
+ animation:polished-menu-enter 185ms cubic-bezier(.2,.8,.2,1) both;
+}
+header .calendar-subject-strip{transform-origin:calc(100% - 22px) 0}
+header .calendar-subject-strip[data-open=true]{
+ animation:polished-menu-enter 185ms cubic-bezier(.2,.8,.2,1) both;
+}
+@supports((backdrop-filter:blur(16px)) or (-webkit-backdrop-filter:blur(16px))){
+ header :is(.view-menu,.calendar-subject-strip){
+  background:linear-gradient(180deg,#ffffffed,#f8faffd9);
+  backdrop-filter:blur(16px) saturate(135%);
+  -webkit-backdrop-filter:blur(16px) saturate(135%);
+ }
+}
+@keyframes polished-menu-enter{
+ from{opacity:0;transform:translateY(-4px) scale(.97)}
+ to{opacity:1;transform:none}
+}
+@media(prefers-reduced-motion:no-preference) and (pointer:coarse){
+ header .view-toggle svg,header #calendarSubjectToggle .filter-icon{transition:scale 130ms ease}
+ header .view-toggle:active svg,header #calendarSubjectToggle:active .filter-icon{scale:.93}
+}
+@media(prefers-reduced-motion:reduce){
+ header .view-menu,header .calendar-subject-strip[data-open=true]{animation:none}
+ header .view-toggle,header #calendarSubjectToggle{transition:none}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ header :is(.view-menu,.calendar-subject-strip){
+  background:#fbfcfe;border-color:var(--control-outline);
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+ }
+}
