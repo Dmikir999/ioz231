@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { monday, daysFrom, monthShift, weekNavigationTarget, calendarLabel, buildCalendarCounts } from '../docs/assets/domain.mjs';
+import { monday, daysFrom, monthShift, weekNavigationTarget, monthLabel, buildCalendarCounts } from '../docs/assets/domain.mjs';
 import { usableSchedule } from '../docs/assets/data.mjs';
 const data=JSON.parse(fs.readFileSync(new URL('../docs/schedule.json',import.meta.url),'utf8'));
 test('calendar week and month boundaries',()=>{
@@ -10,9 +10,8 @@ test('calendar week and month boundaries',()=>{
  assert.equal(monthShift('2026-12-01',1),'2027-01-01');
  assert.equal(weekNavigationTarget('2026-12-07',-1,'2026-12-02'),'2026-12-02');
  assert.equal(weekNavigationTarget('2026-12-02',1,'2026-12-02'),'2026-12-07');
- assert.deepEqual(calendarLabel('2027-01-01',false,'2027-01-01'),{text:'Январь 2027',range:false});
- assert.deepEqual(calendarLabel('2026-12-31',false,'2026-12-01'),{text:'Декабрь 2026',range:false});
- assert.deepEqual(calendarLabel('2026-12-31',true,'2027-01-01'),{text:'Январь 2027',range:false});
+ assert.equal(monthLabel('2027-01-01'),'Январь 2027');
+ assert.equal(monthLabel('2026-12-31'),'Декабрь 2026');
 });
 test('parallel, cancelled and filtered slots',()=>{
  const a={date:'2026-11-28',time:'15:40',end:'17:00',parallel_id:'p',kind:'Лекция',subject:'A'};

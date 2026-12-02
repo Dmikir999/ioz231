@@ -12,11 +12,15 @@ function weekNavigationTarget(s,delta,today=todayMoscow()){
  return targetMonday===monday(today)?today:targetMonday;
 }
 const monthFmt=new Intl.DateTimeFormat('ru-RU',{month:'long',timeZone:'UTC'});
-const capitalize=s=>s.charAt(0).toUpperCase()+s.slice(1);
-function calendarLabel(selected,expanded,viewMonth){
- const shown=date(expanded?viewMonth:selected);
- const monthLabel=capitalize(monthFmt.format(shown))+' '+shown.getUTCFullYear();
- return {text:monthLabel,range:false};
+function monthLabel(value){
+ const shown=date(value), name=monthFmt.format(shown);
+ return name.charAt(0).toUpperCase()+name.slice(1)+' '+shown.getUTCFullYear();
+}
+function monthGrid(month){
+ const shown=date(month);
+ const firstWeekday=(shown.getUTCDay()+6)%7;
+ const lastDay=new Date(Date.UTC(shown.getUTCFullYear(),shown.getUTCMonth()+1,0)).getUTCDate();
+ return {start:monday(month), weeks:Math.ceil((firstWeekday+lastDay)/7)};
 }
 function plural(n){const a=n%10,b=n%100;return b>=11&&b<=14||a===0||a>=5?'занятий':a===1?'занятие':'занятия'}
 
@@ -49,4 +53,4 @@ function emptyScheduleCopy(data,day,start,end,subject){
  return {title:'Нет занятий',msg:'На этот день занятий нет.'};
 }
 
-export { fmt, shortFmt, dnames, longNames, todayMoscow, date, iso, daysFrom, monday, weekNavigationTarget, monthFmt, capitalize, calendarLabel, plural, monthShift, subjectKey, calendarKind, calendarEntries, buildCalendarCounts, calendarCountLabel, emptyScheduleCopy };
+export { fmt, shortFmt, dnames, longNames, todayMoscow, date, iso, daysFrom, monday, weekNavigationTarget, monthLabel, monthGrid, plural, monthShift, subjectKey, calendarKind, calendarEntries, buildCalendarCounts, calendarCountLabel, emptyScheduleCopy };

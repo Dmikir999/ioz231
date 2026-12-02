@@ -1,18 +1,18 @@
-import { date, daysFrom, monday, calendarEntries, calendarKind, fmt } from './domain.mjs';
+import { daysFrom, monthGrid, calendarEntries, calendarKind, subjectKey } from './domain.mjs';
 export function monthOverviewModel(entries,month,subject='',weekStart=null){
- const d=date(month),prefix=month.slice(0,7),start=monday(month);
- const total=Math.ceil(((d.getUTCDay()+6)%7+new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate())/7)*7;
- const inScope=dt=>weekStart?dt>=weekStart&&dt<=daysFrom(weekStart,6):dt?.slice(0,7)===prefix;
+ const {start,weeks}=monthGrid(month),prefix=month.slice(0,7);
+ const weekEnd=weekStart&&daysFrom(weekStart,6);
+ const inScope=dt=>weekStart?dt>=weekStart&&dt<=weekEnd:dt?.slice(0,7)===prefix;
  const all=entries.filter(e=>!e.cancelled&&e.date&&inScope(e.date));
  const visible=calendarEntries(all,subject);
  const slots=[...new Set(all.map(e=>e.time||''))].sort((a,b)=>a&&b?a.localeCompare(b):a?-1:b?1:0);
  const byDay=new Map();
  for(const e of visible){const k=e.date+'|'+(e.time||'');if(!byDay.has(k))byDay.set(k,[]);byDay.get(k).push(e)}
  const layoutByDay=new Map();for(const e of all){const k=e.date+'|'+(e.time||'');if(!layoutByDay.has(k))layoutByDay.set(k,[]);layoutByDay.get(k).push(e)}
- return {slots,byDay,layoutByDay,weeks:Array.from({length:weekStart?1:total/7},(_,w)=>Array.from({length:7},(_,i)=>daysFrom(weekStart||start,w*7+i)))};
+ return {slots,byDay,layoutByDay,weeks:Array.from({length:weekStart?1:weeks},(_,w)=>Array.from({length:7},(_,i)=>daysFrom(weekStart||start,w*7+i)))};
 }
 const shortNames=new Map([['Методика обучения истории','Методика истории'],['Методика обучения обществознанию','Методика общ.'],['Профессиональная этика','Проф. этика'],['Музейная педагогика','Музейная пед.']]);
-export function renderMonthOverview(root,{month,weekStart=null,selected,schedule,calendarSubject,dateSet,makeDateButton,updateDateButton,subjectShortNames}){
+export function renderMonthOverview(root,{month,weekStart=null,schedule,calendarSubject,dateSet,makeDateButton,updateDateButton,subjectShortNames}){
  const entries=schedule?.entries||[],model=monthOverviewModel(entries,month,calendarSubject,weekStart);
  const fingerprint=JSON.stringify([month,weekStart,calendarSubject,schedule?.status,model.slots,[...model.layoutByDay],[...model.byDay]]);
  if(root.dataset.fingerprint===fingerprint){root.querySelectorAll('.day').forEach(b=>updateDateButton(b,dateSet));return}
@@ -25,12 +25,12 @@ export function renderMonthOverview(root,{month,weekStart=null,selected,schedule
  const frag=document.createDocumentFragment(),grid=()=>{const el=document.createElement('div');el.className='overview-grid';return el};
  const header=grid();header.append(document.createElement('span'));for(const name of ['Пн','Вт','Ср','Чт','Пт','Сб','Вс']){const el=document.createElement('span');el.className='month-weekday';el.textContent=name;header.append(el)}frag.append(header);
  for(const week of model.weeks){const section=document.createElement('section');section.className='overview-week';const dates=grid();dates.append(document.createElement('span'));
- for(const day of week){dates.append((weekStart||day.slice(0,7)===month.slice(0,7))?makeDateButton(day,dateSet,day.slice(0,7)+'-01'):document.createElement('span'))}section.append(dates);
+ for(const day of week){dates.append((weekStart||day.slice(0,7)===month.slice(0,7))?makeDateButton(day,dateSet,false):document.createElement('span'))}section.append(dates);
  const rows=grid();for(const slot of model.slots.filter(t=>week.some(day=>model.layoutByDay.has(day+'|'+t)))){const label=document.createElement('span');label.className='overview-time';label.textContent=slot||'—';rows.append(label);for(const day of week){const cell=document.createElement('div');cell.className='overview-cell';if(!weekStart&&day.slice(0,7)!==month.slice(0,7))cell.classList.add('overview-outside');
  const entriesInCell=model.layoutByDay.get(day+'|'+slot)||[];
  const visibleInCell=model.byDay.get(day+'|'+slot)||[];
  const elective=e=>/^кв(?:\s|$)/iu.test(String(e.subject||'').trim());
- const displayName=e=>{const name=subjectShortNames.get(String(e.subject||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('ru-RU'))||e.subject||'Занятие';return shortNames.get(name)||name.replace(/^кв\s+/iu,'').replace(/^Проектная деятельность$/iu,'Проекты')};
+ const displayName=e=>{const name=subjectShortNames.get(subjectKey(e.subject))||e.subject||'Занятие';return shortNames.get(name)||name.replace(/^кв\s+/iu,'').replace(/^Проектная деятельность$/iu,'Проекты')};
  const combined=entriesInCell.length===2&&entriesInCell.every(elective)&&calendarKind(entriesInCell[0].kind)===calendarKind(entriesInCell[1].kind);
  if(combined){
   const b=document.createElement('div');b.className='overview-pair';b.dataset.kind=String(calendarKind(entriesInCell[0].kind));b.lang='ru';b.style.gap='2px';
