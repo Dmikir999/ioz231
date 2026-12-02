@@ -18,7 +18,7 @@ let foldGesture=null,foldSuppressUntil=0;
  for(const ev of ['pointercancel','lostpointercapture'])monthButton.addEventListener(ev,()=>{foldGesture=null});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&getState().expanded&&!document.querySelector('dialog[open]')){setMonthExpanded(false);monthButton.focus()}});
 let overviewTouch=null,overviewSuppress=0;
-$('monthOverview').addEventListener('touchstart',e=>{overviewTouch=getState().expanded&&e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
+$('monthOverview').addEventListener('touchstart',e=>{overviewTouch=false&&e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
 $('monthOverview').addEventListener('touchend',e=>{const p=overviewTouch;overviewTouch=null;if(!p||e.changedTouches.length!==1)return;const t=e.changedTouches[0],dx=t.clientX-p.x,dy=t.clientY-p.y;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5){overviewSuppress=Date.now()+350;(getState().expanded?navigateMonth:navigateWeek)(dx<0?1:-1)}},{passive:true});
 $('monthOverview').addEventListener('touchcancel',()=>{overviewTouch=null},{passive:true});
 $('monthOverview').addEventListener('click',e=>{if(e.detail!==0&&Date.now()<overviewSuppress){e.preventDefault();e.stopPropagation()}},true);

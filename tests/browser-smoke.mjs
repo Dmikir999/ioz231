@@ -52,10 +52,10 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('#viewToggle').click();
   await page.locator('#monthModes [data-mode="long"]').click();
   await page.locator('#monthOverview .overview-week').first().waitFor();
-  assert.equal(await page.locator('#monthOverview .month-weekday').count(),7);
+  assert.equal(await page.locator('#monthOverview .detailed-month-panel').count(),5);
   const widths=await page.locator('#monthOverview .month-weekday').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().width));
   assert.ok(Math.max(...widths)-Math.min(...widths)<=1);
-  const overviewDay=page.locator('#monthOverview .day').first();
+  const overviewDay=page.locator('#monthOverview .detailed-month-panel').nth(2).locator('.day').first();
   const overviewDate=await overviewDay.getAttribute('data-date');
   await overviewDay.click();
   assert.equal(await page.locator('#monthOverview .day.active').getAttribute('data-date'),overviewDate);
@@ -65,7 +65,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await page.locator('#monthOverview .overview-week').evaluateAll(weeks=>weeks.some(w=>[...w.querySelectorAll('.overview-time')].some(t=>{let cell=t.nextElementSibling;for(let i=0;i<7&&cell;i++,cell=cell.nextElementSibling){if(cell.querySelector('.overview-pair'))return false}return true}))),false,'No entirely empty time rows');
   assert.ok(await page.locator('#monthOverview .overview-cell:empty').count()>0);
   assert.equal(await page.locator('#monthOverview .overview-pair small').count(),0);
-  const pair=page.locator('#monthOverview .overview-pair').first();
+  const pair=page.locator('#monthOverview .detailed-month-panel').nth(2).locator('.overview-pair').first();
   await pair.click();
   assert.equal(await page.locator('.overview-dialog[open]').count(),0);
   assert.equal(await pair.evaluate(el=>el.tagName), 'DIV','Lesson tiles are static');
@@ -75,8 +75,6 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.ok(await page.locator('#monthOverview .day.active').isVisible(),'Navigating month selects a visible date');
   assert.equal(await page.locator('#monthPrev').isVisible(),false);
   await page.locator('#monthOverview .day.active').press('PageUp');
-  assert.ok((await page.locator('#agendaJump').textContent()).includes('К занятиям на'));
-  assert.equal(await page.locator('#agendaJump').isVisible(),true);
   assert.equal(await page.locator('#monthModes [data-mode="long"]').getAttribute('aria-pressed'),'true');
   await page.locator('#monthToggle').click();
   assert.equal(await page.locator('#monthOverview .overview-week').count(),1);
