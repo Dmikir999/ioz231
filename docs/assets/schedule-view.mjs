@@ -33,8 +33,9 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
   return !dates.length||dates.some(value=>value>=today);
  });
  const d=date(selected);
- $('agendaWeekday').textContent=capitalize(longNames[d.getUTCDay()]);
- $('dateTitle').textContent=`${fmt.format(d)}`;
+ $('agendaWeekday').textContent=', '+['вс','пн','вт','ср','чт','пт','сб'][d.getUTCDay()];
+ $('dateLabel').textContent=fmt.format(d);
+ $('dateTitle').setAttribute('aria-label',`${fmt.format(d)}, ${longNames[d.getUTCDay()]}`);
  const lessons=calendarEntries(schedule?.entries||[],calendarSubject).filter(x=>x.date===selected).sort((a,b)=>a.time.localeCompare(b.time));
  const semesterStart=schedule?.semester_start||'';
  const semesterEnd=schedule?.semester_end||'';
