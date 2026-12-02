@@ -1124,10 +1124,10 @@ header{align-items:center;padding-bottom:8px;column-gap:6px}
 header .appname,header .group{align-self:baseline;margin-block:0;line-height:1.08;white-space:nowrap}
 header .view-picker,header .calendar-subject-picker{align-self:center}
 header .view-toggle,header #calendarSubjectToggle{transform:none;display:grid;place-items:center;border:0;border-radius:50%;background:var(--surface);box-shadow:0 2px 8px #1c1c1e0a;color:var(--ink)}
-header .view-toggle[aria-expanded=true],header .calendar-subject-picker[aria-expanded=true],header .calendar-subject-filter[data-coach=true] .calendar-subject-picker{background:var(--selection-fill);color:var(--selected-date)}
-header .calendar-subject-filter[data-active=true] .calendar-subject-picker{color:var(--selected-date)}
-header .view-toggle:active,header .calendar-subject-picker:active{background:var(--control-pressed)}
-header .view-toggle[aria-expanded=true]:active,header .calendar-subject-picker[aria-expanded=true]:active{background:var(--selection-pressed)}
+header .view-toggle[aria-expanded=true],header #calendarSubjectToggle[aria-expanded=true],header .calendar-subject-filter[data-coach=true] #calendarSubjectToggle{background:var(--selection-fill);color:var(--selected-date)}
+header .calendar-subject-filter[data-active=true] #calendarSubjectToggle{color:var(--selected-date)}
+header .view-toggle:active,header #calendarSubjectToggle:active{background:var(--control-pressed)}
+header .view-toggle[aria-expanded=true]:active,header #calendarSubjectToggle[aria-expanded=true]:active{background:var(--selection-pressed)}
 .calendar-section .controls{gap:6px;margin-bottom:16px}
 .calendar-section .controls .month-toggle{padding-inline:10px}
 .calendar-section .controls .week-nav{gap:4px}
@@ -1165,3 +1165,6 @@ footer .refresh:active{background:var(--control-pressed)}
  header{padding-bottom:12px}
  .lesson,.lesson.cancelled{padding-block:22px}
 }
+
+/* Avoid overlapping header text at the narrowest supported widths, retaining 44px controls. */
+@media(max-width:340px){header .appname{font-size:clamp(20px,6.8vw,var(--type-app))}header .group{font-size:12px}.calendar-section .controls .month-toggle{min-width:0}.section-top #dateTitle{overflow-wrap:normal}}

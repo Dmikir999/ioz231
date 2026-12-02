@@ -33,6 +33,14 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(lessonStyle.bg,'rgba(0, 0, 0, 0)');assert.equal(lessonStyle.shadow,'none');assert.equal(lessonStyle.vertical,'0px');
   if(await page.locator('.lesson').count()>1)assert.equal(await page.locator('.lesson').nth(1).evaluate(el=>getComputedStyle(el).borderTopWidth),'1px');
   assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),day);
+  const originalViewport=page.viewportSize();
+  for(const width of [320,375,390,430]){
+   await page.setViewportSize({width,height:originalViewport.height});
+   const bounds=await page.evaluate(()=>{const rect=s=>document.querySelector(s).getBoundingClientRect();return {title:rect('header .appname').right,group:rect('header .group').left,groupRight:rect('header .group').right,view:rect('#viewToggle').left,filter:rect('#calendarSubjectToggle').right,width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}});
+   assert.ok(bounds.title<=bounds.group+1&&bounds.groupRight<=bounds.view+1&&bounds.filter<=bounds.width+1,`Header collision at ${width}px`);
+   assert.ok(bounds.scrollWidth<=bounds.width+1,`Horizontal overflow at ${width}px`);
+  }
+  await page.setViewportSize(originalViewport);
   await page.locator('#monthToggle').click();
   await page.waitForFunction(()=>document.getElementById('monthToggle').getAttribute('aria-expanded')==='true');
   assert.equal(await page.locator('#monthScroll .month-day-label').count(),0);
@@ -95,11 +103,17 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.evaluate(()=>document.documentElement.style.removeProperty('--status-bar-safe-top'));
   await page.locator('#monthToggle').click();
   await page.locator('#days .day.active').waitFor();
-  await page.locator('#calendarSubjectToggle').click();
+  const filter=page.locator('#calendarSubjectToggle');
+  const idleFilterColor=await filter.evaluate(el=>getComputedStyle(el).color);
+  await filter.click();
+  assert.equal(await filter.getAttribute('aria-expanded'),'true');
+  assert.notEqual(await filter.evaluate(el=>getComputedStyle(el).color),idleFilterColor);
   assert.equal(await page.locator('.subject-chip').first().textContent(),'Все предметы');
   await page.locator('.subject-chip:not([data-subject=""])').first().click();
   await page.locator('#count .filter-reset').waitFor();
+  assert.notEqual(await filter.evaluate(el=>getComputedStyle(el).color),idleFilterColor);
   await page.locator('#count .filter-reset').click();
+  assert.equal(await filter.evaluate(el=>getComputedStyle(el).color),idleFilterColor);
   assert.equal(await page.locator('#count .filter-reset').count(),0);
   await page.locator('#today').click();
   const today=await page.locator('#days .day.active').getAttribute('data-date');
