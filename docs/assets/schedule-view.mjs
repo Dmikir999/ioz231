@@ -118,15 +118,22 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
  const lessonsChanged=list.innerHTML!==nextList.innerHTML;
  if(lessonsChanged){cancelLessonMotion();list.replaceChildren(...nextList.childNodes)}
  syncSubjectHint($('calendarSubjectList').childElementCount>0);
- const tags=[];
- if(!schedule||schedule.status==='unavailable'){
-  tags.push('<span class="source-tag bad">Расписание недоступно</span>');
- }else{
-  tags.push(schedule.source_live===true?'<span class="source-tag good"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Расписание загружено из официальной таблицы ИГН</span></span>':'<span class="source-tag warn">Показано сохранённое расписание из таблицы ИГН</span>');
-  if(activeNotices.length)tags.push('<span class="source-tag warn">Есть объявления, требующие сверки: ' +activeNotices.length+'</span>');
-  tags.push(schedule.vk_ok===true?'<span class="source-tag good"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Публикации группы «Деканат ИГН» ВКонтакте получены</span></span>':'<span class="source-tag bad">Не удалось проверить изменения в группе «Деканат ИГН» ВКонтакте</span>');
+ const available=!!schedule&&schedule.status!=='unavailable';
+ const tableVerified=available&&schedule.source_live===true;
+ const vkVerified=available&&schedule.vk_ok===true;
+ for(const [id,label,verified] of [['tableSource','Таблица ИГН',tableVerified],['vkSource','Деканат ВКонтакте',vkVerified]]){
+  const link=$(id);
+  link.querySelector('.source-check').toggleAttribute('hidden',!verified);
+  link.setAttribute('aria-label',verified?label+', источник проверен':label);
  }
- $('verification').innerHTML=tags.join('');
+ const tags=[];
+ if(!available)tags.push('<span class="source-tag bad">Расписание недоступно</span>');
+ else{
+  if(!tableVerified)tags.push('<span class="source-tag warn">Показана сохранённая таблица ИГН</span>');
+  if(!vkVerified)tags.push('<span class="source-tag bad">Изменения ВКонтакте не проверены</span>');
+  if(activeNotices.length)tags.push('<span class="source-tag warn">Требуют сверки: '+activeNotices.length+'</span>');
+ }
+ const verification=$('verification');verification.innerHTML=tags.join('');verification.hidden=!tags.length;
  const review=activeNotices.filter(n=>n.date===selected || n.lesson_dates?.includes(selected)||(!n.date&&!n.lesson_dates?.length));$('reviewSection').hidden=!review.length;$('reviewLabel').textContent=`Требуют проверки (${review.length})`;
  $('reviews').innerHTML=review.slice(0,30).map(x=>`<div class="review"><strong>${h(x.reason||'Изменение требует проверки')}</strong><p>${h(x.text||'')}</p>${x.url&&/^https:\/\/vk\.com\/wall-?\d+_\d+$/.test(x.url)?`<a target="_blank" rel="noopener" href="${x.url}">Посмотреть пост ↗</a>`:''}</div>`).join('');
  const stamp=fullCheckTime(schedule);

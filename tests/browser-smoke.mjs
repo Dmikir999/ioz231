@@ -254,6 +254,37 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    for(const badge of await badges.all())assert.equal(await badge.getAttribute('href'),incoming.applied_change_links[0]);
    assert.equal(await incomingPage.locator('#reviewSection').isVisible(),false);
   }finally{await incomingContext.close()}
+  const sourceContext=await browser.newContext({...devices['iPhone 13'],serviceWorkers:'block'});
+  try{
+   await sourceContext.addInitScript(()=>sessionStorage.setItem('ioz231:selectedDate','2026-12-01'));
+   let sourceState={source_live:true,vk_ok:true,errors:[]};
+   await sourceContext.route('**/schedule.json*',route=>route.fulfill({
+    json:{...fixture,notices:[],checked_at:new Date().toISOString(),sources_checked_at:new Date().toISOString(),...sourceState}
+   }));
+   const sourcePage=await sourceContext.newPage();
+   async function loadSourceState(){
+    await sourcePage.goto(url);
+    await sourcePage.locator('.lesson').first().waitFor();
+   }
+   const tableCheck=sourcePage.locator('#tableSource .source-check'),vkCheck=sourcePage.locator('#vkSource .source-check');
+   await loadSourceState();
+   assert.equal(await tableCheck.isVisible(),true);
+   assert.equal(await vkCheck.isVisible(),true);
+   assert.equal(await sourcePage.locator('#verification').isVisible(),false);
+   assert.equal(await sourcePage.locator('footer .footer-links a').count(),2);
+   sourceState={source_live:false,vk_ok:true,errors:['Источник Excel: offline']};
+   await loadSourceState();
+   await sourcePage.locator('#banner').getByText('Excel пока не удалось перепроверить').waitFor();
+   assert.equal(await tableCheck.isVisible(),false);
+   assert.equal(await vkCheck.isVisible(),true);
+   await sourcePage.locator('#verification').getByText('Показана сохранённая таблица ИГН').waitFor();
+   sourceState={source_live:true,vk_ok:false,errors:[]};
+   await loadSourceState();
+   await sourcePage.locator('#banner').getByText('Не удалось обновить изменения ВКонтакте').waitFor();
+   assert.equal(await tableCheck.isVisible(),true);
+   assert.equal(await vkCheck.isVisible(),false);
+   await sourcePage.locator('#verification').getByText('Изменения ВКонтакте не проверены').waitFor();
+  }finally{await sourceContext.close()}
   console.log(name+' browser smoke passed');
  }finally{await browser.close()}
 }
