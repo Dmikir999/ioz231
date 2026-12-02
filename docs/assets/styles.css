@@ -1168,3 +1168,40 @@ footer .refresh:active{background:var(--control-pressed)}
 
 /* Avoid overlapping header text at the narrowest supported widths, retaining 44px controls. */
 @media(max-width:340px){header .appname{font-size:clamp(20px,6.8vw,var(--type-app))}header .group{font-size:12px}.calendar-section .controls .month-toggle{min-width:0}.section-top #dateTitle{overflow-wrap:normal}}
+
+/* Approved soft agenda prototype: consistent rhythm and full weekday heading. */
+header{padding-bottom:16px;column-gap:6px}
+header .appname,header .group{align-self:baseline;line-height:1.08}
+header .view-picker,header #calendarSubjectToggle{align-self:center}
+header .view-toggle,header #calendarSubjectToggle{width:44px;height:44px;min-width:44px;box-shadow:0 2px 8px #1c1c1e08}
+header .view-toggle svg,header #calendarSubjectToggle .filter-icon{width:22px;height:22px}
+.calendar-section .controls{--control-surface-height:40px;--control-circle-size:40px;gap:6px;margin-bottom:16px}
+.calendar-section .controls .week-nav{gap:2px}
+.calendar-section .controls .month-toggle{padding-inline:10px}
+.calendar-section .week-nav .today-button{padding-inline:10px}
+.calendar-section .week-nav :is(.icon-button,.month-step) svg{width:20px;height:20px}
+.calendar-section{padding-bottom:24px}
+.section-top{align-items:center;gap:8px;margin-bottom:6px}
+.section-top #dateTitle{overflow-wrap:normal;word-break:normal}
+.section-top #dateLabel,.section-top .agenda-weekday{display:inline;color:inherit;font:inherit;letter-spacing:inherit;white-space:normal}
+.section-top #count{color:var(--muted);white-space:nowrap}
+.lesson,.lesson.cancelled{padding:18px 0}
+.lesson+.lesson{border-top:1px solid var(--line)}
+@media(max-width:850px){
+ .section-top #dateTitle{font-size:clamp(19px,5.6vw,24px)}
+}
+@media(max-width:440px){
+ header{column-gap:4px}
+ .calendar-section .controls{gap:2px}
+ .calendar-section .controls .week-nav{gap:0}
+ .calendar-section .controls .month-toggle{padding-inline:7px}
+ .calendar-section .week-nav .today-button{padding-inline:6px}
+}
+@media(max-width:360px){
+ header{column-gap:2px}
+ .calendar-section .controls .month-toggle{padding-inline:5px}
+ .calendar-section .week-nav .today-button{padding-inline:4px}
+ .lesson,.lesson.cancelled{padding-block:16px}
+ .section-top #dateTitle{font-size:19px}
+}
+@media(min-width:851px){.lesson,.lesson.cancelled{padding-block:22px}}

@@ -44,11 +44,12 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('#monthToggle').click();
   await page.waitForFunction(()=>document.getElementById('monthToggle').getAttribute('aria-expanded')==='true');
   assert.equal(await page.locator('#monthScroll .month-day-label').count(),0);
-  const expectedWeekday=dt=>', '+['вс','пн','вт','ср','чт','пт','сб'][new Date(dt+'T12:00:00Z').getUTCDay()];
+  const expectedWeekday=dt=>', '+['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'][new Date(dt+'T12:00:00Z').getUTCDay()];
   assert.equal(await page.locator('#agendaWeekday').textContent(),expectedWeekday(day));
   const weekdayBox=await page.locator('#agendaWeekday').boundingBox(),dateBox=await page.locator('#dateTitle').boundingBox();
   assert.ok(weekdayBox.y>=dateBox.y-1&&weekdayBox.y+weekdayBox.height<=dateBox.y+dateBox.height+1);
-  assert.ok(weekdayBox.x>(await page.locator('#dateLabel').boundingBox()).x);
+  const dateTypography=await page.locator('#dateTitle').evaluate(el=>['dateLabel','agendaWeekday'].map(id=>{const s=getComputedStyle(document.getElementById(id));return [s.fontFamily,s.fontSize,s.fontWeight,s.color,s.letterSpacing,s.lineHeight]}));
+  assert.deepEqual(dateTypography[0],dateTypography[1]);
   const countBox=await page.locator('#count').boundingBox();
   assert.ok(countBox&&countBox.x>=dateBox.x+dateBox.width);
   assert.ok(Math.abs((dateBox.y+dateBox.height/2)-(countBox.y+countBox.height/2))<=2);
