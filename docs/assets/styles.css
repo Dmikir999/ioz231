@@ -534,10 +534,10 @@ header{gap:var(--space-2);padding-bottom:var(--space-3)}
 .lesson>div:first-child{padding-top:0;padding-bottom:0;padding-left:0;padding-right:var(--space-2)}
 .lesson>div:nth-child(2){padding:0}
 .lesson .time-end{margin-top:var(--space-1)}
-.lesson .details{margin-top:var(--space-2);gap:var(--space-2) var(--space-3)}
+.lesson .details{margin-top:var(--space-1);gap:var(--space-1) var(--space-3)}
 .lesson .chip,.lesson .teacher{gap:var(--metadata-icon-gap)}
 .lesson .chip svg,.lesson .teacher svg{margin-left:0}
-.lesson .teacher{margin-top:var(--space-2)}
+.lesson .teacher{margin-top:var(--space-1)}
 .lesson-option + .lesson-option{margin-top:var(--space-3);padding-top:var(--space-3)}
 .month-panel{padding-bottom:var(--space-3);margin-bottom:var(--space-3)}
 .month-panel-title{margin-bottom:var(--space-2);padding-inline:0}
@@ -717,7 +717,7 @@ header .group{flex:0 0 auto;font-size:clamp(14px,3.9vw,19px);font-weight:450;lin
 @media(max-width:360px){.lesson .final-semester-badge{--badge-inset:8px;font-size:11px;padding:6px 8px}}
 @media(min-width:851px){.lesson .final-semester-badge svg{width:19px;height:19px;flex-basis:19px}}
 /* Footer: source transparency and the same control hierarchy as the calendar. */
-footer{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px 12px;font-size:13px;line-height:1.5;color:#69666b;background:transparent}
+footer{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-3);font-size:13px;line-height:1.5;color:#69666b;background:transparent}
 footer .footer-version{grid-column:1;grid-row:1;min-width:0}
 footer .footer-version-label{font-size:12px;color:#716d73;margin-bottom:2px}
 footer #updated{font-size:14px;font-weight:600;color:var(--ink);line-height:1.4}
@@ -726,15 +726,15 @@ footer .refresh .footer-refresh-icon{width:16px;height:16px;flex:0 0 16px}
 footer .refresh[aria-busy=true] .footer-refresh-icon{animation:footer-refresh-spin 1s linear infinite}
 @keyframes footer-refresh-spin{to{transform:rotate(360deg)}}
 footer .footer-sources{grid-column:1/-1;grid-row:2;min-width:0}
-footer .footer-heading{font-size:13px;line-height:1.5;font-weight:650;color:#5f5b61;margin:0 0 7px}
+footer .footer-heading{font-size:13px;line-height:1.5;font-weight:650;color:#5f5b61;margin:0 0 var(--space-2)}
 footer .verification{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;justify-content:flex-start;gap:7px;width:100%;max-width:none;padding:0;margin:0}
 footer .verification .source-tag{display:flex;align-items:flex-start;gap:7px;font-size:13px;font-weight:400;line-height:1.5;min-width:0}
 footer .verification .source-tag>span{min-width:0;overflow-wrap:break-word}
 footer .verification .source-tag svg{width:15px;height:15px;flex:0 0 15px;margin-top:2.25px}
-footer .source-info{grid-column:1/-1;grid-row:3;min-width:0;width:100%;border-top:1px solid #e8dfe2;padding-top:13px}
+footer .source-info{grid-column:1/-1;grid-row:3;min-width:0;width:100%;border-top:1px solid #e8dfe2;padding-top:var(--space-3)}
 footer .source-info .footer-heading{margin-bottom:3px}
 footer .footer-disclaimer{color:#716d73;font-size:13px;line-height:1.5}
-footer .footer-links{display:flex;flex-direction:column;align-items:flex-start;gap:7px;margin-top:10px}
+footer .footer-links{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1);margin-top:var(--space-2)}
 footer .footer-links a{display:inline-flex;align-items:flex-start;gap:4px;max-width:100%;min-height:24px;color:var(--red-dark);font-size:13px;line-height:1.5;text-decoration:none}
 footer .footer-links a span{min-width:0;overflow-wrap:break-word;text-decoration:underline;text-underline-offset:2px}
 footer .footer-links .source-arrow{width:12px;height:12px;flex:0 0 12px;margin-top:3.75px}
@@ -771,8 +771,8 @@ footer .footer-links a:active,.lesson a.change-badge:active{opacity:.65;transiti
 .calendar-subject-filter select:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 .calendar-section .day i.pair-indicator,.calendar-fold-layer .day i.pair-indicator,.calendar-open-layer .day i.pair-indicator{display:block;flex:none;width:34px;max-width:100%;height:12px;margin:0;background:transparent!important;border-radius:0;line-height:0;font-style:normal}
 .pair-indicator svg{display:block;width:100%;height:12px;overflow:visible}
-.calendar-section :is(#days,.week-swipe-preview) .day,.calendar-open-layer .day{gap:3px;padding-bottom:3px}
-.calendar-section :is(#days,.week-swipe-preview) .day i.pair-indicator,.calendar-open-layer .day i.pair-indicator{margin-top:2px}
+.calendar-section :is(#days,.week-swipe-preview) .day,.calendar-open-layer .day{gap:var(--space-1);padding-bottom:var(--space-1)}
+.calendar-section :is(#days,.week-swipe-preview) .day i.pair-indicator,.calendar-open-layer .day i.pair-indicator{margin-top:0}
 .calendar-section .month-panel .days.month-view,.calendar-fold-layer .month-panel .days.month-view{row-gap:0}
 .month-panel .month-weekday{padding-bottom:3px}
 #monthScroll .month-week-row,.calendar-fold-layer .month-week-row{border-top:1px solid #E3E3E3}
@@ -862,7 +862,7 @@ footer .footer-links a{color:var(--link-ink)}
  --type-meta:.8125rem;--type-notice:.75rem;--type-support:.8125rem;
  --type-group:.9375rem;--type-weekday:.8125rem;
  --lh-heading:1.15;--lh-subject:1.35;--lh-time:1.2;--lh-meta:1.3;--lh-teacher:1.4;--lh-notice:1.4;--lh-support:1.5;
- --week-date-diameter:40px;--month-cell-min:74px;
+ --week-date-diameter:40px;--month-cell-min:72px;
  --lesson-radius:20px;--lesson-time-column:64px;--lesson-column-gap:12px;
  --control-hit:44px;
 }
@@ -885,9 +885,9 @@ header .group{font-size:var(--type-group);font-weight:var(--weight-regular);line
 .month-panel-title{font-size:.9375rem;font-weight:var(--weight-semibold);line-height:1.3}
 .calendar-section .month-panel .day,.calendar-section .month-panel .day.active,
 .calendar-section .month-panel .day.today:not(.active),.calendar-fold-layer .month-panel .day{
- min-height:max(var(--month-cell-min),calc(var(--week-date-diameter) + 34px));padding:8px 0;gap:6px;
+ min-height:max(var(--month-cell-min),calc(var(--week-date-diameter) + 32px));padding:var(--space-2) 0;gap:var(--space-1);
 }
-.calendar-section .month-panel .month-blank,.calendar-fold-layer .month-panel .month-blank{min-height:max(var(--month-cell-min),calc(var(--week-date-diameter) + 34px))}
+.calendar-section .month-panel .month-blank,.calendar-fold-layer .month-panel .month-blank{min-height:max(var(--month-cell-min),calc(var(--week-date-diameter) + 32px))}
 .calendar-section .month-panel .day strong,.calendar-fold-layer .month-panel .day strong{
  width:min(100%,var(--week-date-diameter));height:auto;aspect-ratio:1;
  font-size:var(--type-week-number);font-weight:var(--weight-semibold);letter-spacing:-.02em;
@@ -1154,7 +1154,7 @@ footer .refresh:active{background:var(--control-pressed)}
  .lesson,.lesson.cancelled{padding-block:var(--space-3)}
 }
 @media(min-width:851px){
- header{padding-bottom:12px}
+ header{padding-bottom:var(--space-4)}
  .lesson,.lesson.cancelled{padding-block:var(--space-4)}
 }
 
@@ -1165,6 +1165,7 @@ footer .refresh:active{background:var(--control-pressed)}
  header .appname{font-size:var(--type-app)}
  .section-top #dateTitle{font-size:var(--type-date);overflow-wrap:normal;word-break:normal}
  .section-top #count{white-space:nowrap;color:var(--muted)}
+ .lesson .chip svg,.lesson .teacher svg{width:16px;height:16px;flex:0 0 16px}
 }
 @media(max-width:375px){header .appname{font-size:clamp(20px,6.2vw,24px)}header .group{font-size:.8125rem}}
-@media(max-width:360px){.calendar-section .controls{flex-wrap:wrap}.calendar-section .controls .month-toggle{min-width:0}.section-top #dateTitle{font-size:1.1875rem}}
+@media(max-width:360px){:root{--type-subject:1.0625rem;--type-meta:.8125rem}.calendar-section .controls{flex-wrap:wrap}.calendar-section .controls .month-toggle{min-width:0}.section-top #dateTitle{font-size:1.1875rem}}

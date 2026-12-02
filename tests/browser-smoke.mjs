@@ -34,11 +34,24 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   if(await page.locator('.lesson').count()>1)assert.equal(await page.locator('.lesson').nth(1).evaluate(el=>getComputedStyle(el).borderTopWidth),'1px');
   assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),day);
   const originalViewport=page.viewportSize();
-  for(const width of [320,375,390,430]){
+  for(const width of [320,375,390,402,430,440]){
    await page.setViewportSize({width,height:originalViewport.height});
    const bounds=await page.evaluate(()=>{const rect=s=>document.querySelector(s).getBoundingClientRect();return {title:rect('header .appname').right,group:rect('header .group').left,groupRight:rect('header .group').right,view:rect('#viewToggle').left,filter:rect('#calendarSubjectToggle').right,width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}});
    assert.ok(bounds.title<=bounds.group+1&&bounds.groupRight<=bounds.view+1&&bounds.filter<=bounds.width+1,`Header collision at ${width}px`);
    assert.ok(bounds.scrollWidth<=bounds.width+1,`Horizontal overflow at ${width}px`);
+   const metrics=await page.evaluate(()=>{
+    const rect=s=>document.querySelector(s).getBoundingClientRect();
+    const style=s=>getComputedStyle(document.querySelector(s));
+    const days=[...document.querySelectorAll('#days .day')].map(e=>e.getBoundingClientRect().width);
+    const targets=['#viewToggle','#calendarSubjectToggle','#monthToggle','#prev','#today','#next'].map(s=>({w:rect(s).width,h:rect(s).height,right:rect(s).right}));
+    return {days,targets,padding:parseFloat(style('.lesson').paddingTop),bottom:parseFloat(style('.lesson').paddingBottom),timeColumn:rect('.lesson > div:first-child').width,navGap:parseFloat(style('.week-nav').gap),gutters:['header','.calendar-section','.schedule-section','footer'].map(s=>parseFloat(style(s).paddingLeft))};
+   });
+   assert.ok(metrics.targets.every(t=>t.w>=43.5&&t.h>=43.5&&t.right<=width+1),`Touch target or overflow at ${width}px`);
+   assert.ok(Math.max(...metrics.days)-Math.min(...metrics.days)<=1,`Unequal week columns at ${width}px`);
+   assert.equal(metrics.padding,12);assert.equal(metrics.bottom,12);
+   assert.ok(metrics.timeColumn>=59&&metrics.timeColumn<=65);
+   assert.ok(metrics.navGap>=4);
+   assert.ok(metrics.gutters.every(g=>g===metrics.gutters[0]),`Inconsistent page gutters at ${width}px`);
   }
   await page.setViewportSize(originalViewport);
   await page.locator('#monthToggle').click();
