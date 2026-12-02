@@ -1296,3 +1296,62 @@ header .calendar-subject-strip[data-open=true]{
   backdrop-filter:none;-webkit-backdrop-filter:none;
  }
 }
+/* Mobile presentation: matching control geometry and quieter accent fills. */
+:root{
+ --lecture-fill:#edf2ee;--practice-fill:#f5eded;
+ --lecture-ink:#365943;--practice-ink:#823e45;
+ --action-fill:#fff;--action-hover:#f2f2f4;--action-pressed:#e9e9ee;
+}
+.lesson .chip.calendar-kind-lecture,.lesson .chip.calendar-kind-practice{color:#55565d}
+.lesson .chip.calendar-kind-lecture svg{color:var(--lecture-ink)}
+.lesson .chip.calendar-kind-practice svg{color:var(--practice-ink)}
+.calendar-section .week-nav .today-button[data-return-needed=true]::before{
+ box-shadow:inset 0 0 0 1px #1c1c1e0e
+}
+@media(max-width:520px){
+ header{column-gap:4px}
+ header .group{margin-inline-start:3px}
+ header .view-toggle,header #calendarSubjectToggle{position:relative;isolation:isolate;background:transparent;box-shadow:none}
+ header .view-toggle::before,header #calendarSubjectToggle::before{
+  content:"";position:absolute;inset:3px;z-index:-1;background:var(--surface);
+  border-radius:50%;box-shadow:inset 0 0 0 1px #1c1c1e0e;pointer-events:none
+ }
+ header .view-toggle[aria-expanded=true],header #calendarSubjectToggle[aria-expanded=true],
+ header .calendar-subject-filter[data-coach=true] #calendarSubjectToggle{background:transparent}
+ header .view-toggle[aria-expanded=true]::before,header #calendarSubjectToggle[aria-expanded=true]::before,
+ header .calendar-subject-filter[data-coach=true] #calendarSubjectToggle::before{background:var(--selection-fill)}
+ header .view-toggle:active::before,header #calendarSubjectToggle:active::before{background:var(--control-pressed)}
+ .calendar-section .controls{--control-surface-height:38px;--control-circle-size:38px}
+ .calendar-section .controls .week-nav{gap:4px;padding-inline:0}
+}
+:root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-synthesis:weight}
+@media(max-width:520px){
+ :root{--type-app:1.75rem;--type-date:1.375rem;--type-subject:1.0625rem;--type-meta:.875rem;--type-group:.875rem}
+ header .appname{font-weight:700;letter-spacing:-.02em;line-height:1.15}
+ header .group{font-size:var(--type-group);font-weight:500;line-height:1.2}
+ .section-top #dateTitle{font-weight:650;line-height:1.4}
+ .lesson .subject{font-weight:600;line-height:1.35;letter-spacing:-.005em}
+ .lesson .time-start{font-size:1.1875rem;font-weight:600;letter-spacing:0}
+ header .view-toggle svg,header #calendarSubjectToggle .filter-icon{width:20px;height:20px;stroke-width:1.85}
+ header .view-toggle::before,header #calendarSubjectToggle::before{box-shadow:inset 0 0 0 1px #1c1c1e19}
+ .calendar-section .week-nav :is(.icon-button,.month-step)::before,
+ .calendar-section .month-toggle::before,
+ .calendar-section .week-nav .today-button::before{box-shadow:inset 0 0 0 1px #1c1c1e19}
+}
+@media(max-width:375px){
+ :root{--type-group:.8125rem}
+ header .appname{font-size:clamp(20px,6.2vw,24px)}
+}
+
+/* In the footer, verified source links replace duplicate success paragraphs. */
+footer{gap:10px;padding-block:12px 20px}
+footer .source-info{grid-row:2;border:0;padding:0}
+footer .footer-disclaimer{margin:0;font-size:.8125rem}
+footer .footer-links{display:flex;flex-flow:row wrap;gap:4px 14px;align-items:center;margin:2px 0 0}
+footer .footer-links a{display:inline-flex;align-items:center;gap:4px;padding-block:6px;min-height:32px}
+footer .footer-links a span{white-space:nowrap}
+footer .footer-links .source-check{width:13px;height:13px;flex:0 0 13px;color:var(--success-ink)}
+footer .footer-links .source-arrow{width:10px;height:10px;flex:0 0 10px;margin:0}
+footer :is(.source-check,.verification)[hidden]{display:none}
+footer .verification:not([hidden]){margin-top:4px;gap:4px}
+footer #updated{font-weight:500}

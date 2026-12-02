@@ -1,5 +1,6 @@
 import { weekNavigationTarget, monday, daysFrom } from './domain.mjs';
-export const MOTION={press:100,selection:230,week:270,open:280,close:260,month:260,lessons:220,ease:'cubic-bezier(.22,.72,.25,1)'};
+export const MOTION={press:100,selection:160,week:250,open:270,close:240,month:260,lessons:185,lessonResize:240,ease:'cubic-bezier(.22,.72,.25,1)'};
+const EASE_FROM_DRAG='cubic-bezier(.16,.76,.25,1)';
 export const reducedMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function weekSettleDuration(distance,width,velocity=0){
@@ -18,8 +19,8 @@ function animateSelection(){
  if(reducedMotion())return;
  const number=$(getState().detailed?'monthOverview':getState().expanded?'monthScroll':'days').querySelector('.day.active strong');
  if(!number||typeof number.animate!=='function')return;
- const a=number.animate([{transform:'scale(.92)'},{transform:'scale(1)'}],{duration:MOTION.selection,easing:MOTION.ease});
- selectionMotion=a;a.onfinish=()=>{if(selectionMotion===a)selectionMotion=null};
+ const a=number.animate([{transform:'scale(.965)'},{transform:'scale(1)'}],{duration:MOTION.selection,easing:MOTION.ease});
+ a.id='calendar-selection';selectionMotion=a;a.onfinish=()=>{if(selectionMotion===a)selectionMotion=null};
 }
 function clearWeekMotion(){
  const days=$('days');if(weekMotion){const a=weekMotion;weekMotion=null;a.cancel()}
@@ -53,20 +54,23 @@ function trackWeekDrag(offset){
  days.style.transform=weekTranslate(offset);
  weekPreview.style.transform=weekTranslate(offset+delta*width);
 }
-function settleWeekPair(from,to,previewFrom,previewTo,duration){
+function settleWeekPair(from,to,previewFrom,previewTo,duration,velocity=0){
  const days=weekRoot(),preview=weekPreview;
  if(reducedMotion()||typeof days.animate!=='function'||!preview){clearWeekMotion();return}
  $('calendarBody').classList.add('is-week-moving');
- const options={duration,easing:'cubic-bezier(.22,.72,.25,1)',fill:'both'};
+ const easing=Math.sign(to-from)*velocity>.35?EASE_FROM_DRAG:MOTION.ease;
+ const options={duration,easing,fill:'both'};
  const a=days.animate([{transform:weekTranslate(from)},{transform:weekTranslate(to)}],options);
  weekPreviewMotion=preview.animate([{transform:weekTranslate(previewFrom)},{transform:weekTranslate(previewTo)}],options);
- weekMotion=a;
+ a.id='calendar-week-settle';weekPreviewMotion.id='calendar-week-settle';weekMotion=a;
  a.onfinish=()=>{if(weekMotion===a)clearWeekMotion()};
 }
 function cancelCalendarAnimations(){
  clearCalendarFold();clearWeekMotion();clearSelectionMotion();
  const body=$('calendarBody');
- for(const a of body.getAnimations?.()||[])if(a.id==='calendar-height')a.cancel();
+ for(const target of [body,$('monthOverview')]){
+  for(const a of target.getAnimations?.()||[])if(a.id==='calendar-height'||a.id==='calendar-detail-enter')a.cancel();
+ }
 }
 function animateWeekFrom(offset,duration=MOTION.week){
  const days=weekRoot();clearWeekMotion();
@@ -81,6 +85,11 @@ function animateCalendar(direction,oldHeight,travel=32){
  const end=body.getBoundingClientRect().height;
  if(Number.isFinite(oldHeight)&&Math.abs(end-oldHeight)>1){
   const a=body.animate([{height:oldHeight+'px',overflow:'hidden'},{height:end+'px',overflow:'hidden'}],{duration:end>oldHeight?MOTION.open:MOTION.close,easing:MOTION.ease});a.id='calendar-height';
+ }
+ if(!direction&&getState().detailed&&Math.abs(end-oldHeight)>1){
+  const overview=$('monthOverview');
+  const a=overview.animate([{opacity:.84},{opacity:1}],{duration:160,easing:MOTION.ease});
+  a.id='calendar-detail-enter';
  }
  if(direction)animateWeekFrom(direction*travel);
 }
@@ -136,7 +145,8 @@ function playMonthFold(fold,oldHeight,lessonsChanged,oldLessonHeight){
   if(from){
    const to=number.getBoundingClientRect(),toDot=dot.getBoundingClientRect();
    const dx=from.rect.left+from.rect.width/2-to.left-to.width/2,dy=from.rect.top+from.rect.height/2-to.top-to.height/2;
-   run(number,[{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'translate(0,0)'}],travel);
+   const scale=to.width?from.rect.width/to.width:1;
+   run(number,[{transform:'translate3d('+dx+'px,'+dy+'px,0) scale('+scale+')'},{transform:'translate3d(0,0,0) scale(1)'}],travel);
    run(dot,[{transform:'translate('+(from.dot.left-toDot.left)+'px,'+(from.dot.top-toDot.top)+'px)'},{transform:'translate(0,0)'}],travel);
   }else{
    run(number,[{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:160,delay:65,easing,fill:'both'});
@@ -164,10 +174,11 @@ function animateLessons(oldHeight){
  cancelLessonMotion();
  if(reducedMotion()||typeof list.animate!=='function')return;
  const endHeight=viewport.getBoundingClientRect().height;
- const a=list.animate([{opacity:.88,transform:'translate3d(0,4px,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],{duration:MOTION.lessons,easing:MOTION.ease});a.id='lesson-change';
+ const a=list.animate([{opacity:.92,transform:'translate3d(0,3px,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],{duration:MOTION.lessons,easing:MOTION.ease});a.id='lesson-change';
  if(!Number.isFinite(oldHeight)||oldHeight<=0||Math.abs(endHeight-oldHeight)<3)return;
  viewport.classList.add('is-resizing');
- const height=viewport.animate([{height:oldHeight+'px'},{height:endHeight+'px'}],{duration:260,easing:MOTION.ease});
+ const height=viewport.animate([{height:oldHeight+'px'},{height:endHeight+'px'}],{duration:MOTION.lessonResize,easing:MOTION.ease});
+ height.id='lesson-height';
  lessonHeightMotion=height;
  const finish=()=>{if(lessonHeightMotion===height){lessonHeightMotion=null;viewport.classList.remove('is-resizing')}};
  height.onfinish=finish;height.oncancel=finish;
@@ -206,7 +217,7 @@ function playMonthOpen(fold,oldHeight){
   }
  }
  row.style.visibility='hidden';
- run(viewport,[{opacity:.05},{opacity:1}],{duration:220,easing:'ease-out',fill:'both'});
+ run(viewport,[{opacity:.22},{opacity:1}],{duration:185,easing:MOTION.ease,fill:'both'});
  const height=run(body,[{height:oldHeight+'px',overflow:'hidden'},{height:endHeight+'px',overflow:'hidden'}],options);height.id='calendar-height';
  height.onfinish=()=>{if(calendarFold===fold)clearCalendarFold()};
  fold.timer=setTimeout(()=>{if(calendarFold===fold)clearCalendarFold()},duration+80);

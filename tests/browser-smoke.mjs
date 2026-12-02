@@ -186,7 +186,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),today);
   // Regression: pull-to-refresh -> horizontal week swipe -> vertical scroll.
   // Synthetic touch events exercise both application controllers on Chromium and WebKit.
-  const gesture=async(selector,dx,dy)=>page.evaluate(({selector,dx,dy})=>{
+  const gesture=async(selector,dx,dy,paint=false)=>page.evaluate(async({selector,dx,dy,paint})=>{
    const el=document.querySelector(selector),rect=el.getBoundingClientRect();
    const x=rect.left+rect.width/2,y=rect.top+rect.height/2;
    const fire=(type,px,py)=>{
@@ -197,9 +197,14 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    };
    fire('touchstart',x,y);
    const prevented=fire('touchmove',x+dx,y+dy);
+   if(paint)await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   const drawn=paint?new DOMMatrix(getComputedStyle(el).transform).m41:0;
    fire('touchend',x+dx,y+dy);
-   return prevented;
-  },{selector,dx,dy});
+   if(!paint)return prevented;
+   const outgoing=document.querySelector('.week-swipe-preview');
+   const start=outgoing?.getAnimations().find(a=>a.id==='calendar-week-settle')?.effect.getKeyframes()[0].transform;
+   return {prevented,drawn,outgoingStart:start?new DOMMatrix(start).m41:null};
+  },{selector,dx,dy,paint});
   await page.waitForFunction(()=>!document.querySelector('#refresh[disabled]'));
   await page.evaluate(()=>{window.scrollTo(0,0);document.querySelector('main.app-shell').style.minHeight='160vh'});
   const shell=page.locator('main.app-shell'),header=page.locator('header');
@@ -211,7 +216,10 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    assert.equal(await shell.evaluate(el=>getComputedStyle(el).transform),'none');
    assert.ok(Math.abs((await header.boundingBox()).y-initialTop)<=2);
    const before=await page.locator('#days .day.active').getAttribute('data-date');
-   assert.equal(await gesture('#days',-110,4),true);
+   const release=await gesture('#days',-110,4,true);
+   assert.equal(release.prevented,true);
+   assert.equal(release.drawn,-110);
+   assert.equal(release.outgoingStart,release.drawn,'Settling starts from the painted finger position');
    await page.waitForFunction(()=>!document.querySelector('.week-swipe-preview'));
    assert.notEqual(await page.locator('#days .day.active').getAttribute('data-date'),before);
    assert.equal(await gesture('#days',110,4),true);
@@ -254,6 +262,37 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    for(const badge of await badges.all())assert.equal(await badge.getAttribute('href'),incoming.applied_change_links[0]);
    assert.equal(await incomingPage.locator('#reviewSection').isVisible(),false);
   }finally{await incomingContext.close()}
+  const sourceContext=await browser.newContext({...devices['iPhone 13'],serviceWorkers:'block'});
+  try{
+   await sourceContext.addInitScript(()=>sessionStorage.setItem('ioz231:selectedDate','2026-12-01'));
+   let sourceState={source_live:true,vk_ok:true,errors:[]};
+   await sourceContext.route('**/schedule.json*',route=>route.fulfill({
+    json:{...fixture,notices:[],checked_at:new Date().toISOString(),sources_checked_at:new Date().toISOString(),...sourceState}
+   }));
+   const sourcePage=await sourceContext.newPage();
+   async function loadSourceState(){
+    await sourcePage.goto(url);
+    await sourcePage.locator('.lesson').first().waitFor();
+   }
+   const tableCheck=sourcePage.locator('#tableSource .source-check'),vkCheck=sourcePage.locator('#vkSource .source-check');
+   await loadSourceState();
+   assert.equal(await tableCheck.isVisible(),true);
+   assert.equal(await vkCheck.isVisible(),true);
+   assert.equal(await sourcePage.locator('#verification').isVisible(),false);
+   assert.equal(await sourcePage.locator('footer .footer-links a').count(),2);
+   sourceState={source_live:false,vk_ok:true,errors:['Источник Excel: offline']};
+   await loadSourceState();
+   await sourcePage.locator('#banner').getByText('Excel пока не удалось перепроверить').waitFor();
+   assert.equal(await tableCheck.isVisible(),false);
+   assert.equal(await vkCheck.isVisible(),true);
+   await sourcePage.locator('#verification').getByText('Показана сохранённая таблица ИГН').waitFor();
+   sourceState={source_live:true,vk_ok:false,errors:[]};
+   await loadSourceState();
+   await sourcePage.locator('#banner').getByText('Не удалось обновить изменения ВКонтакте').waitFor();
+   assert.equal(await tableCheck.isVisible(),true);
+   assert.equal(await vkCheck.isVisible(),false);
+   await sourcePage.locator('#verification').getByText('Изменения ВКонтакте не проверены').waitFor();
+  }finally{await sourceContext.close()}
   console.log(name+' browser smoke passed');
  }finally{await browser.close()}
 }

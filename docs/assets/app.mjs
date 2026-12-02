@@ -410,7 +410,7 @@ function navigateWeek(delta,drag=0,velocity=0){
  viewMonth=selected.slice(0,7)+'-01';saveSelectedDate();haptic();const changed=render();
  if(outgoing){
   const start=drag+delta*width;
-  settleWeekPair(start,0,drag,-delta*width,drag?weekSettleDuration(start,width,velocity):MOTION.week);
+  settleWeekPair(start,0,drag,-delta*width,drag?weekSettleDuration(start,width,velocity):MOTION.week,drag?velocity:0);
  }
  if(changed)animateLessons(oldLessonHeight);
 }
