@@ -4,14 +4,14 @@ import hashlib
 import json
 import logging
 import os
-import re
-from datetime import datetime, date, timezone, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from scripts.xlsx_reader import parse_xlsx
-from scripts.domain import (GROUP, TZ, MAIL, VK, GROUP_RE, ANY_GROUP_RE, DATE_RE, TIME_RE,
-                            MONTH_RE, WEEKDAYS, PAIR_TIMES, _norm, _target, parse_dates, parse_time, _set_room)
-from scripts.legacy_vk import detect_change, apply_changes, apply_numbered_transfer, teacher_room_change
+from scripts.domain import GROUP, MAIL, TZ, VK, parse_dates
+# Expose the historical parser to the comparison tests; production uses vk_production.
+from scripts.legacy_vk import apply_changes, detect_change
+from scripts.mail_recovery import PUBLIC
 from scripts.validation import validate_entries, check_import_size, check_times
 from scripts.storage import read_json, write_json, write_snapshots
 from scripts.publication import should_publish
@@ -32,53 +32,105 @@ def fetch_mail_xlsx(source, validate=None):
     return recover(source,validate=validate,direct=direct)
 
 
-def run():
-    DATA.mkdir(parents=True,exist_ok=True);DOCS.mkdir(parents=True,exist_ok=True)
-    now=datetime.now(TZ)
-    base=read_json(DATA/'base.json',{},strict=True)
-    config = json.loads((ROOT/'semester.json').read_text(encoding='utf-8'))
+def _semester():
+    config = json.loads((ROOT / 'semester.json').read_text(encoding='utf-8'))
     source = config['source'].strip().rstrip('/')
-    if not re.fullmatch(r'https://cloud\.mail\.ru/public/[\w-]+/[\w-]+', source):
+    if not PUBLIC.fullmatch(source):
         raise ValueError('Укажите публичную ссылку Облака Mail на файл XLSX')
     periods = [(date.fromisoformat(a), date.fromisoformat(b)) for a, b in config['periods']]
     if not periods or any(a > b for a, b in periods) or any(
         previous[1] >= current[0] for previous, current in zip(periods, periods[1:])
     ) or (periods[-1][1] - periods[0][0]).days >= 365:
         raise ValueError('Проверьте порядок и границы учебных периодов')
-    switching = config != base.get('semester')
-    entries=base.get('entries',[])
-    if base.get('group')!=GROUP:entries=[]
-    warnings=[];errors=[];source_live=False
-    pending_base=None; pending_history=None
+    return config, source, periods
+
+
+def _load_excel(base, config, source, periods, switching, now, warnings, errors):
+    saved_entries = base.get('entries', []) if base.get('group') == GROUP else []
+    verified_blob = None
+    verified = None
+
+    def validate(blob):
+        nonlocal verified_blob, verified
+        live, parse_warnings = parse_xlsx(blob, config['sheet'], periods, layout=config.get('layout'))
+        live = validate_entries(live, periods)
+        if not switching:
+            check_import_size(saved_entries, live)
+        if switching and parse_warnings:
+            raise ValueError('Проверьте новую таблицу: ' + '; '.join(parse_warnings[:3]))
+        verified_blob, verified = blob, (live, parse_warnings)
+        return verified
+
     try:
-        def validate(blob):
-            live,parse_warnings=parse_xlsx(blob, config['sheet'], periods, layout=config.get('layout'))
-            live = validate_entries(live, periods)
-            if not switching:
-                check_import_size(entries, live)
-            if switching and parse_warnings:
-                raise ValueError('Проверьте новую таблицу: ' + '; '.join(parse_warnings[:3]))
-            return live,parse_warnings
-        blob=fetch_mail_xlsx(source,validate=validate)
-        live,parse_warnings=validate(blob)
-        entries=live;warnings.extend(parse_warnings);source_live=True
-        checksum=hashlib.sha256(blob).hexdigest()
-        # Save a GROUP-ONLY cached version, never the entire XLSX of other students.
-        new_base={'group':GROUP,'source':source,'source_sheet':config['sheet'],'semester':config,'sha256':checksum,
-                  'imported_at':now.isoformat(),'entries':entries,'warnings':list(parse_warnings)}
-        if switching or base.get('entries') != entries or base.get('warnings',[]) != parse_warnings:
-            pending_base=new_base
-            LOG.info('Updated source XLSX from Cloud Mail: %d lessons',len(entries))
+        blob = fetch_mail_xlsx(source, validate=validate)
+        entries, parse_warnings = verified if blob is verified_blob and verified is not None else validate(blob)
     except Exception as exc:
         if switching:
             raise RuntimeError('Семестр не подключён. Сохранена предыдущая публикация: ' + str(exc)) from exc
-        errors.append('Источник Excel: '+str(exc))
-        if not entries:LOG.error('No verified baseline and Mail unavailable: %s',exc)
-        else:LOG.warning('Using saved verified baseline: %s',exc)
-        warnings.extend(base.get('warnings',[]))
-    posts_history=read_json(DATA/'posts.json',{'group':GROUP,'items':[]},strict=True)
-    known=posts_history.get('items',[]) if posts_history.get('group')==GROUP else []
-    old=read_json(DOCS/'schedule.json',{},strict=True)
+        errors.append('Источник Excel: ' + str(exc))
+        if not saved_entries:
+            LOG.error('No verified baseline and Mail unavailable: %s', exc)
+        else:
+            LOG.warning('Using saved verified baseline: %s', exc)
+        warnings.extend(base.get('warnings', []))
+        return saved_entries, None, False
+
+    warnings.extend(parse_warnings)
+    if switching or base.get('entries') != entries or base.get('warnings', []) != parse_warnings:
+        # Keep only verified rows for this group, never the source workbook.
+        new_base = {
+            'group': GROUP, 'source': source, 'source_sheet': config['sheet'],
+            'semester': config, 'sha256': hashlib.sha256(blob).hexdigest(),
+            'imported_at': now.isoformat(), 'entries': entries, 'warnings': list(parse_warnings),
+        }
+        LOG.info('Updated source XLSX from Cloud Mail: %d lessons', len(entries))
+        return entries, new_base, True
+    return entries, None, True
+
+
+def _load_vk(known, periods, prior_links, warnings, errors):
+    history = known
+    pending_history = None
+    try:
+        since = int(datetime.combine(periods[0][0] - timedelta(days=30), datetime.min.time(), tzinfo=TZ).timestamp())
+        history, history_warnings = sync_history(
+            known, fetch_vk_posts(since=since), fetch_known_posts, periods, applied_links=prior_links,
+        )
+        relevant = active_posts(history, periods)
+        warnings.extend(history_warnings)
+        pending_history = {'group': GROUP, 'items': history}
+        vk_ok = not any(post.get('state') == 'unavailable' and in_semester(post, periods) for post in history)
+        return history, relevant, pending_history, vk_ok
+    except Exception as exc:
+        # Only known operational messages are suitable for publication in the logs.
+        safe_reasons = (
+            'Не задан VK_TOKEN', 'VK не подтвердил запрос',
+            'История VK изменилась или неполна', 'Разрыв страниц VK',
+            'Стена VK изменилась во время проверки',
+            'Превышен предел восстановления истории VK',
+        )
+        errors.append('VK: ' + type(exc).__name__)
+        relevant = active_posts(known, periods)
+        reason = str(exc) if type(exc) is RuntimeError and str(exc) in safe_reasons else 'transport_or_validation_failure'
+        LOG.warning('VK unavailable: %s; reason=%s', type(exc).__name__, reason)
+        return history, relevant, pending_history, False
+
+
+def run():
+    DATA.mkdir(parents=True, exist_ok=True)
+    DOCS.mkdir(parents=True, exist_ok=True)
+    now = datetime.now(TZ)
+    base_path = DATA / 'base.json'
+    posts_path = DATA / 'posts.json'
+    destination = DOCS / 'schedule.json'
+    base = read_json(base_path, {}, strict=True)
+    config, source, periods = _semester()
+    switching = config != base.get('semester')
+    warnings, errors = [], []
+    entries, pending_base, source_live = _load_excel(base, config, source, periods, switching, now, warnings, errors)
+    posts_history = read_json(posts_path, {'group': GROUP, 'items': []}, strict=True)
+    known = posts_history.get('items', []) if posts_history.get('group') == GROUP else []
+    old = read_json(destination, {}, strict=True)
     if (pending_base and not switching and base.get('sha256') and base.get('imported_at')
             and old.get('group') == GROUP and old.get('source') == source
             and old.get('periods') == config['periods'] and old.get('excel_checked_at')):
@@ -87,25 +139,7 @@ def run():
             'checked_at': old['excel_checked_at'],
         }
     prior_links=old.get('applied_change_links',[]) if not switching and old.get('group')==GROUP else []
-    history=known
-    vk_ok=False
-    try:
-        since=int(datetime.combine(periods[0][0]-timedelta(days=30), datetime.min.time(), tzinfo=TZ).timestamp())
-        history, history_warnings=sync_history(known, fetch_vk_posts(since=since), fetch_known_posts, periods, applied_links=prior_links)
-        relevant=active_posts(history, periods)
-        warnings.extend(history_warnings)
-        pending_history={'group':GROUP,'items':history}
-        vk_ok=not any(p.get('state')=='unavailable' and in_semester(p,periods) for p in history)
-    except Exception as exc:
-        # Avoid publishing API URLs or credentials from exception messages.
-        errors.append('VK: '+type(exc).__name__)
-        relevant=active_posts(known, periods)
-        LOG.warning('VK unavailable: %s; reason=%s', type(exc).__name__,
-                    str(exc) if type(exc) is RuntimeError and str(exc) in (
-                        'Не задан VK_TOKEN', 'VK не подтвердил запрос',
-                        'История VK изменилась или неполна', 'Разрыв страниц VK',
-                        'Стена VK изменилась во время проверки',
-                        'Превышен предел восстановления истории VK') else 'transport_or_validation_failure')
+    history, relevant, pending_history, vk_ok = _load_vk(known, periods, prior_links, warnings, errors)
     # Only the verified production adapter can modify published VK lesson rows.
     from scripts.vk_production import apply_verified_changes
     previous_base=base.get('entries',[]) if not switching and base.get('group')==GROUP else []
@@ -128,7 +162,7 @@ def run():
                   'errors':list(dict.fromkeys(errors+old.get('errors',[])))}
         fallback['diagnostics']=diagnostics(fallback,datetime.now(TZ))
         validate_entries(fallback['entries'],periods)
-        write_json(DOCS/'schedule.json',fallback)
+        write_json(destination, fallback)
         LOG.warning('%s',message)
         return
     processed=validate_entries(processed,periods)
@@ -148,13 +182,12 @@ def run():
              'change_registry':build_registry(history,periods,applied,notices,change_history,outcomes),
              'warnings':warnings,'errors':errors}
     payload['diagnostics']=diagnostics(payload,now)
-    destination=DOCS/'schedule.json'
     # Never overwrite a published snapshot with an empty candidate.
     if not entries:raise SystemExit('Не найдено безопасного расписания ИОЗ-231')
     # Do not advance source snapshots until the entire candidate passed validation.
     snapshots=[]
-    if pending_base is not None:snapshots.append((DATA/'base.json',pending_base))
-    if pending_history is not None and pending_history!=posts_history:snapshots.append((DATA/'posts.json',pending_history))
+    if pending_base is not None:snapshots.append((base_path, pending_base))
+    if pending_history is not None and pending_history!=posts_history:snapshots.append((posts_path, pending_history))
     if should_publish(old, payload, now, force=os.getenv('FORCE_SNAPSHOT')=='1'):
         snapshots.append((destination,payload))
     else:
@@ -162,6 +195,6 @@ def run():
     write_snapshots(snapshots)
     LOG.info('Source check completed at %s: Excel=%s VK=%s', now.isoformat(), source_live, vk_ok)
     LOG.info('Loaded %d ИОЗ-231 lessons, %d applied changes, %d review notices',len(entries),len(applied),len(notices))
- 
+
 
 if __name__=='__main__':run()
