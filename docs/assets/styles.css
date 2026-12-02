@@ -1104,3 +1104,6 @@ header .view-toggle{border-radius:50%;transition:background-color var(--motion-r
 
 header .appname,header .group,header .view-picker,header .calendar-subject-picker{grid-row:1;align-self:center;margin-block:0}header .group{line-height:1.08;transform:none}header .appname{line-height:1.08}header .view-picker,header .calendar-subject-picker{height:44px;transform:none}
 :is(#monthOverview,.overview-week-preview) .overview-cell.overview-split{height:48px;min-height:48px;grid-auto-rows:minmax(0,1fr);gap:2px;overflow:hidden}:is(#monthOverview,.overview-week-preview) .overview-split .overview-pair{min-height:0;height:100%;padding:1px 2px;border-radius:5px;font-size:clamp(9px,2.4vw,11px);overflow:hidden}:is(#monthOverview,.overview-week-preview) .overview-split .overview-pair-name{-webkit-line-clamp:1;white-space:nowrap;text-overflow:ellipsis;display:block;width:100%}
+
+/* Align visible header content to the lower edge of the title. */
+header .appname,header .group,header .view-picker,header .calendar-subject-picker{align-self:end;margin-bottom:0}header .view-picker,header .calendar-subject-picker{align-items:end}header .view-toggle{align-items:end;padding-bottom:0}header .calendar-subject-picker .filter-icon{align-self:end;margin-bottom:0}header .view-toggle span{align-self:end}
