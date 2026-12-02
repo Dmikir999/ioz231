@@ -51,11 +51,16 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
     const style=s=>getComputedStyle(document.querySelector(s));
     const days=[...document.querySelectorAll('#days .day')].map(e=>e.getBoundingClientRect().width);
     const targets=['#viewToggle','#calendarSubjectToggle','#monthToggle','#prev','#today','#next'].map(s=>({w:rect(s).width,h:rect(s).height,right:rect(s).right}));
-    return {days,targets,padding:parseFloat(style('.lesson').paddingTop),bottom:parseFloat(style('.lesson').paddingBottom),timeColumn:rect('.lesson > div:first-child').width,navGap:parseFloat(style('.week-nav').gap),gutters:['header','.calendar-section','.schedule-section','footer'].map(s=>parseFloat(style(s).paddingLeft))};
+    const vertical={controlsToGrid:rect('#days').top-rect('.controls').bottom,gridToAgenda:rect('.section-top').top-rect('#days').bottom,agendaToLesson:rect('.lesson').top-rect('.section-top').bottom+parseFloat(style('.lesson').paddingTop)};
+    return {days,targets,vertical,padding:parseFloat(style('.lesson').paddingTop),bottom:parseFloat(style('.lesson').paddingBottom),timeColumn:rect('.lesson > div:first-child').width,navGap:parseFloat(style('.week-nav').gap),gutters:['header','.calendar-section','.schedule-section','footer'].map(s=>parseFloat(style(s).paddingLeft))};
    });
    assert.ok(metrics.targets.every(t=>t.w>=43.5&&t.h>=43.5&&t.right<=width+1),`Touch target or overflow at ${width}px`);
    assert.ok(Math.max(...metrics.days)-Math.min(...metrics.days)<=1,`Unequal week columns at ${width}px`);
-   assert.equal(metrics.padding,18);assert.equal(metrics.bottom,18);
+   const rowPadding=width<=375?18:20;
+   assert.equal(metrics.padding,4);assert.equal(metrics.bottom,rowPadding);
+   assert.ok(metrics.vertical.controlsToGrid>=15&&metrics.vertical.controlsToGrid<=20,`Controls to grid at ${width}px`);
+   assert.ok(metrics.vertical.gridToAgenda>=29&&metrics.vertical.gridToAgenda<=38,`Grid to agenda at ${width}px`);
+   assert.ok(metrics.vertical.agendaToLesson>=11&&metrics.vertical.agendaToLesson<=20,`Agenda to first lesson at ${width}px`);
    assert.ok(metrics.timeColumn>=59&&metrics.timeColumn<=65);
    assert.ok(metrics.navGap>=4);
    assert.ok(metrics.gutters.every(g=>g===metrics.gutters[0]),`Inconsistent page gutters at ${width}px`);
@@ -106,6 +111,13 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   await pair.click();
   assert.equal(await page.locator('.overview-dialog[open]').count(),0);
   assert.equal(await pair.evaluate(el=>el.tagName), 'DIV','Lesson tiles are static');
+  const labels=await page.locator('#monthOverview .overview-pair-name').evaluateAll(nodes=>nodes.map(el=>({
+   label:el.textContent,words:[...el.querySelectorAll('.overview-pair-word')].map(word=>word.textContent),
+   full:el.closest('.overview-pair').getAttribute('title'),
+   wordStyle:getComputedStyle(el.firstElementChild).whiteSpace,ellipsis:getComputedStyle(el.firstElementChild).textOverflow,
+  })));
+  assert.ok(labels.length>0&&labels.every(({label,words,full,wordStyle,ellipsis})=>
+   label===words.join(' ')&&full&&wordStyle==='nowrap'&&ellipsis==='ellipsis'),'Keep title words intact and retain full lesson labels');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
   assert.equal(await page.locator('#monthNext').isVisible(),false);
   await page.locator('#monthOverview .day.active').press('PageDown');

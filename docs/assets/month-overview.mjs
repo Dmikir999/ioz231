@@ -12,6 +12,15 @@ export function monthOverviewModel(entries,month,subject='',weekStart=null){
  return {slots,byDay,layoutByDay,weeks:Array.from({length:weekStart?1:total/7},(_,w)=>Array.from({length:7},(_,i)=>daysFrom(weekStart||start,w*7+i)))};
 }
 const shortNames=new Map([['Методика обучения истории','Методика истории'],['Методика обучения обществознанию','Методика общ.'],['Профессиональная этика','Проф. этика'],['Музейная педагогика','Музейная пед.']]);
+// Inline blocks keep long words from breaking into arbitrary fragments in seven narrow columns.
+function overviewName(name){
+ const label=document.createElement('span');label.className='overview-pair-name';
+ for(const [i,word] of String(name).trim().split(/\s+/u).entries()){
+  if(i)label.append(' ');
+  const token=document.createElement('span');token.className='overview-pair-word';token.textContent=word;label.append(token);
+ }
+ return label;
+}
 export function renderMonthOverview(root,{month,weekStart=null,selected,schedule,calendarSubject,dateSet,makeDateButton,updateDateButton,subjectShortNames}){
  const entries=schedule?.entries||[],model=monthOverviewModel(entries,month,calendarSubject,weekStart);
  const fingerprint=JSON.stringify([month,weekStart,calendarSubject,schedule?.status,model.slots,[...model.layoutByDay],[...model.byDay]]);
@@ -34,11 +43,12 @@ export function renderMonthOverview(root,{month,weekStart=null,selected,schedule
  const combined=entriesInCell.length===2&&entriesInCell.every(elective)&&calendarKind(entriesInCell[0].kind)===calendarKind(entriesInCell[1].kind);
  if(combined){
   const b=document.createElement('div');b.className='overview-pair';b.dataset.kind=String(calendarKind(entriesInCell[0].kind));b.lang='ru';b.style.gap='2px';
+  b.classList.toggle('is-combined',visibleInCell.length>1);
   b.title=visibleInCell.map(e=>e.subject).join(' / ');b.setAttribute('aria-label',b.title);
   if(!visibleInCell.length){b.style.visibility='hidden';b.setAttribute('aria-hidden','true')}
-  for(const [index,entry] of visibleInCell.entries()){if(index>0){const line=document.createElement('span');line.setAttribute('aria-hidden','true');line.style.cssText='display:block;width:72%;height:1px;flex:0 0 1px;background:currentColor;opacity:.25;border-radius:1px';b.append(line)}const label=document.createElement('span');label.className='overview-pair-name';label.textContent=displayName(entry);if(visibleInCell.length>1){label.style.webkitLineClamp='2';label.style.lineHeight='1.05';label.style.flexShrink='1';label.style.minHeight='0'}b.append(label)}cell.append(b);
+  for(const [index,entry] of visibleInCell.entries()){if(index>0){const line=document.createElement('span');line.setAttribute('aria-hidden','true');line.style.cssText='display:block;width:72%;height:1px;flex:0 0 1px;background:currentColor;opacity:.25;border-radius:1px';b.append(line)}const label=overviewName(displayName(entry));b.append(label)}cell.append(b);
  }else{
- if(entriesInCell.length>1)cell.classList.add('overview-split');for(const entry of entriesInCell){const b=document.createElement('div');const shown=visibleInCell.includes(entry);if(!shown){b.style.visibility='hidden';b.setAttribute('aria-hidden','true')}b.className='overview-pair';b.dataset.kind=String(calendarKind(entry.kind));b.lang='ru';b.setAttribute('aria-label',[entry.subject,entry.time,entry.kind].filter(Boolean).join(', '));const label=document.createElement('span');label.className='overview-pair-name';label.textContent=displayName(entry);b.append(label);b.title=entry.subject||'Занятие';cell.append(b)}
+ if(entriesInCell.length>1)cell.classList.add('overview-split');for(const entry of entriesInCell){const b=document.createElement('div');const shown=visibleInCell.includes(entry);if(!shown){b.style.visibility='hidden';b.setAttribute('aria-hidden','true')}b.className='overview-pair';b.dataset.kind=String(calendarKind(entry.kind));b.lang='ru';b.setAttribute('aria-label',[entry.subject,entry.time,entry.kind].filter(Boolean).join(', '));const label=overviewName(displayName(entry));b.append(label);b.title=entry.subject||'Занятие';cell.append(b)}
  }rows.append(cell)}}section.append(rows);frag.append(section)}
  if(!model.slots.length){const note=document.createElement('p');note.className='overview-note';note.textContent=!schedule||schedule.status==='unavailable'?'Расписание пока недоступно':calendarSubject?'Нет занятий по выбранному предмету в выбранном периоде':'Нет занятий в доступном расписании на выбранный период';frag.append(note)}
  root.replaceChildren(frag);

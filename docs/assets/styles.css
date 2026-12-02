@@ -1171,3 +1171,62 @@ footer .refresh:active{background:var(--control-pressed)}
 }
 @media(max-width:375px){header .appname{font-size:clamp(20px,6.2vw,24px)}header .group{font-size:.8125rem}}
 @media(max-width:360px){:root{--type-subject:1.0625rem;--type-meta:.8125rem}.calendar-section .controls{flex-wrap:wrap}.calendar-section .controls .month-toggle{min-width:0}.section-top #dateTitle{font-size:1.1875rem}}
+
+/* Visual finish: a quiet agenda, with the original navigation and color meanings. */
+header{padding-bottom:var(--space-5);column-gap:8px}
+header .group{font-variant-numeric:tabular-nums}
+header .view-picker{justify-self:end}
+header .view-toggle,header #calendarSubjectToggle,
+.calendar-section .month-toggle::before,
+.calendar-section .week-nav :is(.icon-button,.month-step)::before,
+.calendar-section .week-nav .today-button[data-return-needed=false]::before,
+footer .refresh{box-shadow:inset 0 0 0 1px #1c1c1e0e}
+.calendar-section .controls .month-toggle{min-width:44px;gap:4px;padding-inline:7px}
+.calendar-section .controls .month-toggle strong{font-size:clamp(.875rem,3.8vw,1rem)}
+.calendar-section .controls .month-toggle .range-label{font-size:clamp(.75rem,3.3vw,.875rem)}
+.calendar-section .controls .month-toggle svg:last-child{width:12px;height:12px;flex:none}
+.calendar-section .controls{margin-bottom:var(--space-4)}
+.calendar-section{padding-bottom:var(--space-8)}
+header .subject-hint{background:var(--surface);color:var(--ink);box-shadow:0 6px 24px #1c1c1e20,inset 0 0 0 1px #1c1c1e0e}
+header .subject-hint::before{background:var(--surface)}
+header .subject-hint-copy p{color:var(--muted)}
+header .subject-hint button{color:var(--ink)}
+header .subject-hint button:focus-visible{outline-color:var(--focus-ink)}
+header .subject-hint button:active{background:var(--control-pressed)}
+.section-top{margin-bottom:var(--space-3)}
+.section-top #count{color:var(--muted);font-variant-numeric:tabular-nums}
+.lesson:not(.cancelled) .time-start{color:var(--ink)}
+.lesson .time-start,.lesson .time-end{font-variant-numeric:tabular-nums}
+.lesson,.lesson.cancelled{padding-block:var(--space-5)}
+.lessons>.lesson:first-child{padding-block-start:4px}
+.lesson .details{margin-top:var(--space-2)}
+.lesson .teacher{margin-top:6px}
+.lesson .chip.room{color:var(--ink);font-weight:var(--weight-medium)}
+.lesson .chip.room svg{color:var(--muted)}
+:is(#monthOverview,.overview-week-preview) .overview-cell:not(.overview-outside):empty{background:#1c1c1e07}
+@media(min-width:414px) and (max-width:520px){
+ :root{--page-gutter:var(--space-5)}
+}
+@media(min-width:851px){
+ :root{--lesson-time-column:88px;--lesson-column-gap:20px}
+}
+@media(max-width:375px){
+ header{column-gap:4px}
+ .calendar-section .controls .month-toggle{padding-inline:6px}
+ .calendar-section{padding-bottom:30px}
+ .lesson,.lesson.cancelled{padding-block:18px}
+}
+/* Keep complete words together. A single overlong word gets one ellipsis,
+   while a longer title can wrap at spaces. Full names remain in the agenda. */
+:is(#monthOverview,.overview-week-preview) .overview-pair-name{
+ width:100%;min-width:0;line-height:1.15;
+ overflow-wrap:normal;word-break:normal;hyphens:none;-webkit-line-clamp:2;
+}
+.overview-pair-word{
+ display:inline-block;max-width:100%;vertical-align:top;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+:is(#monthOverview,.overview-week-preview) .overview-pair.is-combined .overview-pair-name,
+:is(#monthOverview,.overview-week-preview) .overview-split .overview-pair-name{
+ display:block;white-space:nowrap;text-overflow:ellipsis;
+}
