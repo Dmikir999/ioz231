@@ -16,7 +16,7 @@ function clearSelectionMotion(){
 function animateSelection(){
  clearSelectionMotion();
  if(reducedMotion())return;
- const number=$(getState().expanded?'monthScroll':'days').querySelector('.day.active strong');
+ const number=$(getState().detailed?'monthOverview':getState().expanded?'monthScroll':'days').querySelector('.day.active strong');
  if(!number||typeof number.animate!=='function')return;
  const a=number.animate([{transform:'scale(.92)'},{transform:'scale(1)'}],{duration:MOTION.selection,easing:MOTION.ease});
  selectionMotion=a;a.onfinish=()=>{if(selectionMotion===a)selectionMotion=null};
@@ -33,7 +33,7 @@ function buildWeekPreview(delta,copyCurrent=false){
  const days=weekRoot(),row=document.createElement('div');
  row.className=getState().detailed?'overview-week-preview':'days week-swipe-preview';if(getState().detailed)row.dataset.scale='week';row.dataset.direction=String(delta);
  row.setAttribute('aria-hidden','true');row.setAttribute('inert','');
- row.style.left=days.offsetLeft+'px';row.style.top=days.offsetTop+'px';row.style.width=days.clientWidth+'px';
+ row.style.position='absolute';row.style.left=days.offsetLeft+'px';row.style.top=days.offsetTop+'px';row.style.width=days.clientWidth+'px';row.style.margin='0';
  if(getState().detailed){if(copyCurrent){for(const node of days.children)row.append(node.cloneNode(true))}else renderDetailedPreview(row,weekNavigationTarget(getState().selected,delta));}
  else if(copyCurrent){
   for(const button of days.querySelectorAll('.day')){const clone=button.cloneNode(true);clone.tabIndex=-1;row.append(clone)}
@@ -69,7 +69,7 @@ function cancelCalendarAnimations(){
  for(const a of body.getAnimations?.()||[])if(a.id==='calendar-height')a.cancel();
 }
 function animateWeekFrom(offset,duration=MOTION.week){
- const days=$('days');clearWeekMotion();
+ const days=weekRoot();clearWeekMotion();
  if(reducedMotion()||typeof days.animate!=='function'||Math.abs(offset)<1)return;
  $('calendarBody').classList.add('is-week-moving');
  const a=days.animate([{transform:'translateX('+offset+'px)'},{transform:'translateX(0)'}],{duration,easing:MOTION.ease});weekMotion=a;

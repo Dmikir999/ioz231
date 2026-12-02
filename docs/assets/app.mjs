@@ -376,7 +376,7 @@ const { clearSelectionMotion, animateSelection, clearWeekMotion, buildWeekPrevie
 function haptic(){try{if(typeof navigator.vibrate==='function')navigator.vibrate(8)}catch{}}
 function selectDate(dt,restoreFocus=false){
  if(dt===selected)return;
- if(detailed()){selected=dt;if(!expanded)viewMonth=dt.slice(0,7)+'-01';saveSelectedDate();haptic();render();if(restoreFocus)$('monthOverview').querySelector('[data-date="'+selected+'"]')?.focus({preventScroll:true});return}
+ if(detailed()){const oldHeight=measureLessonHeight();prepareCalendarAnimation();selected=dt;if(!expanded)viewMonth=dt.slice(0,7)+'-01';saveSelectedDate();haptic();const changed=render();animateSelection();if(changed)animateLessons(oldHeight);if(restoreFocus)$('monthOverview').querySelector('[data-date="'+selected+'"]')?.focus({preventScroll:true});return}
  const oldLessonHeight=measureLessonHeight();
  prepareCalendarAnimation();
  selected=dt;if(!expanded)viewMonth=selected.slice(0,7)+'-01';
@@ -386,7 +386,7 @@ function selectDate(dt,restoreFocus=false){
 }
 function returnToday(){
  const dt=todayMoscow();
- if(detailed()){selected=dt;viewMonth=dt.slice(0,7)+'-01';saveSelectedDate();render();if(expanded)detailedScrollTo(viewMonth);return}
+ if(detailed()){const oldHeight=measureLessonHeight();prepareCalendarAnimation();selected=dt;viewMonth=dt.slice(0,7)+'-01';saveSelectedDate();const changed=render();if(expanded)detailedScrollTo(viewMonth);animateSelection();if(changed)animateLessons(oldHeight);return}
  if(!expanded){selectDate(dt);return}
  cancelMonthMotion();
  const month=dt.slice(0,7)+'-01';
@@ -428,7 +428,7 @@ $('monthPrev').onclick=()=>navigateMonth(-1);
 $('monthNext').onclick=()=>navigateMonth(1);
 function setMonthExpanded(value){
  if(expanded===value)return;
- if(monthMode==='long'){cancelCalendarAnimations();expanded=value;viewMonth=selected.slice(0,7)+'-01';renderCalendar();if(!value&&$('monthToggle').getBoundingClientRect().top<0)$('monthToggle').scrollIntoView({block:'start',behavior:'instant'});return}
+ if(monthMode==='long'){const height=prepareCalendarAnimation();expanded=value;viewMonth=selected.slice(0,7)+'-01';renderCalendar();animateCalendar(0,height);if(!value&&$('monthToggle').getBoundingClientRect().top<0)$('monthToggle').scrollIntoView({block:'start',behavior:'instant'});return}
  if(!value){
   const height=prepareCalendarAnimation(),fold=captureMonthFold(selected);
   expanded=false;viewMonth=selected.slice(0,7)+'-01';renderCalendar();
