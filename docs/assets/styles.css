@@ -1355,3 +1355,29 @@ footer .footer-links .source-arrow{width:10px;height:10px;flex:0 0 10px;margin:0
 footer :is(.source-check,.verification)[hidden]{display:none}
 footer .verification:not([hidden]){margin-top:4px;gap:4px}
 footer #updated{font-weight:500}
+
+/* Color roles: each accent identifies a date, lesson type, or status. */
+:root{
+ --app-bg:#f8fafc;--surface:#fff;--ink:#182236;--muted:#55647b;--line:#e4eaf2;--control-outline:#d8e1ee;
+ --control-hover:#eef3f8;--control-pressed:#e2ebf6;
+ --selected-date:#244671;--selection-fill:#e8f0fc;--selection-border:#d1def2;--selection-hover:#e1ebfa;--selection-pressed:#dbe7f8;
+ --red:#b91a35;--red-dark:#b91a35;--action-ink:var(--red);--action-fill:var(--surface);--action-hover:var(--control-hover);--action-pressed:var(--control-pressed);
+ --lecture-fill:#e0f1e7;--lecture-ink:#245b43;--practice-fill:#fbe8e1;--practice-ink:#8c362d;--other-fill:#e7edf6;--other-ink:#405573;
+ --link-ink:#244671;--focus-ink:#315fad;--success-ink:#27664a;
+ --warning-fill:#fff0d5;--warning-ink:#794909;--danger-fill:#fde8e9;--danger-ink:#9a273c;
+ --info-fill:#e8f0fc;--info-ink:#244671;
+}
+.lesson:not(.cancelled) .time-start{color:var(--red)}
+:is(#monthOverview,.overview-week-preview) .overview-cell:not(.overview-outside):empty{background:#f0f3f8}
+.lesson .chip.calendar-kind-lecture{color:var(--lecture-ink)}
+.lesson .chip.calendar-kind-practice{color:var(--practice-ink)}
+:is(.view-menu button,header .subject-chip)[aria-pressed=true]{background:var(--selection-fill)}
+.calendar-section .week-nav .today-button[data-return-needed=true]::before{box-shadow:inset 0 0 0 1px var(--control-outline)}
+@media(max-width:520px){
+ header .view-toggle::before,header #calendarSubjectToggle::before,
+ .calendar-section .week-nav :is(.icon-button,.month-step)::before,
+ .calendar-section .month-toggle::before,
+ .calendar-section .week-nav .today-button[data-return-needed=false]::before{
+  box-shadow:inset 0 0 0 1px var(--control-outline)
+ }
+}
