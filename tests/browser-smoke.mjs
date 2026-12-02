@@ -53,6 +53,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
    assert.ok(metrics.navGap>=4);
    assert.ok(metrics.gutters.every(g=>g===metrics.gutters[0]),`Inconsistent page gutters at ${width}px`);
   }
+  console.log(name+' responsive geometry passed at 320, 375, 390, 402, 430, 440px');
   await page.setViewportSize(originalViewport);
   await page.locator('#monthToggle').click();
   await page.waitForFunction(()=>document.getElementById('monthToggle').getAttribute('aria-expanded')==='true');
@@ -112,8 +113,13 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('#monthModes [data-mode="short"]').click();
   await page.locator('#monthScroll').waitFor();
   await page.evaluate(()=>document.documentElement.style.setProperty('--status-bar-safe-top','44px'));
-  const cover=await page.evaluate(()=>{const s=getComputedStyle(document.body,'::before');return [s.position,s.height,s.pointerEvents,s.backgroundColor]});
-  assert.deepEqual(cover,['fixed','44px','none','rgb(247, 247, 247)']);
+  const cover=await page.evaluate(()=>{
+   const el=document.querySelector('.status-bar-fill'),s=getComputedStyle(el),b=el.getBoundingClientRect();
+   return {style:[s.position,s.height,s.pointerEvents,s.backgroundColor],top:b.top,left:b.left,right:b.right,viewport:document.documentElement.clientWidth,aria:el.getAttribute('aria-hidden')};
+  });
+  assert.deepEqual(cover.style,['fixed','44px','none','rgb(247, 247, 247)']);
+  assert.ok(Math.abs(cover.top)<=1&&Math.abs(cover.left)<=1&&Math.abs(cover.right-cover.viewport)<=1,'Status bar covers full viewport width');
+  assert.equal(cover.aria,'true');
   await page.evaluate(()=>document.documentElement.style.removeProperty('--status-bar-safe-top'));
   await page.locator('#monthToggle').click();
   await page.locator('#days .day.active').waitFor();
