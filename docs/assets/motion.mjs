@@ -1,5 +1,5 @@
 import { weekNavigationTarget, monday, daysFrom } from './domain.mjs';
-export const MOTION={press:100,selection:230,week:270,open:280,close:260,month:260,lessons:220,ease:'cubic-bezier(.22,.72,.25,1)'};
+export const MOTION={selection:230,week:270,open:280,close:260,month:260,lessons:220,ease:'cubic-bezier(.22,.72,.25,1)'};
 export const reducedMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function weekSettleDuration(distance,width,velocity=0){
@@ -68,21 +68,13 @@ function cancelCalendarAnimations(){
  const body=$('calendarBody');
  for(const a of body.getAnimations?.()||[])if(a.id==='calendar-height')a.cancel();
 }
-function animateWeekFrom(offset,duration=MOTION.week){
- const days=weekRoot();clearWeekMotion();
- if(reducedMotion()||typeof days.animate!=='function'||Math.abs(offset)<1)return;
- $('calendarBody').classList.add('is-week-moving');
- const a=days.animate([{transform:'translateX('+offset+'px)'},{transform:'translateX(0)'}],{duration,easing:MOTION.ease});weekMotion=a;
- a.onfinish=()=>{if(weekMotion===a){weekMotion=null;$('calendarBody').classList.remove('is-week-moving')}};
-}
-function animateCalendar(direction,oldHeight,travel=32){
+function animateCalendarHeight(oldHeight){
  const body=$('calendarBody');
  if(typeof body.animate!=='function'||reducedMotion())return;
  const end=body.getBoundingClientRect().height;
  if(Number.isFinite(oldHeight)&&Math.abs(end-oldHeight)>1){
   const a=body.animate([{height:oldHeight+'px',overflow:'hidden'},{height:end+'px',overflow:'hidden'}],{duration:end>oldHeight?MOTION.open:MOTION.close,easing:MOTION.ease});a.id='calendar-height';
  }
- if(direction)animateWeekFrom(direction*travel);
 }
 function clearCalendarFold(){
  if(!calendarFold)return;
@@ -120,7 +112,7 @@ function captureMonthFold(dt){
  const layer=document.createElement('div');layer.className='calendar-fold-layer';layer.style.height=viewport.getBoundingClientRect().height+'px';layer.setAttribute('aria-hidden','true');layer.setAttribute('inert','');layer.append(clone);
  return {layer,copyScroller,scrollTop:0,positions,animations:[],timer:0};
 }
-function playMonthFold(fold,oldHeight,lessonsChanged,oldLessonHeight){
+function playMonthFold(fold,oldHeight){
  const body=$('calendarBody'),week=$('days'),duration=MOTION.close,easing=MOTION.ease;
  clearCalendarFold();
  const endHeight=body.getBoundingClientRect().height;
@@ -145,10 +137,6 @@ function playMonthFold(fold,oldHeight,lessonsChanged,oldLessonHeight){
  }
  const heightAnimation=run(body,[{height:oldHeight+'px',overflow:'hidden'},{height:endHeight+'px',overflow:'hidden'}],travel);
  heightAnimation.id='calendar-height';
- if(lessonsChanged&&typeof $('lessons').animate==='function'){
-  cancelLessonMotion();
-  animateLessons(oldLessonHeight);
- }
  heightAnimation.onfinish=()=>{if(calendarFold===fold)clearCalendarFold()};
  fold.timer=setTimeout(()=>{if(calendarFold===fold)clearCalendarFold()},duration+80);
 }
@@ -185,7 +173,7 @@ function captureWeekOpen(){
 function playMonthOpen(fold,oldHeight){
  const body=$('calendarBody'),viewport=$('monthViewport'),scroller=$('monthScroll');
  const chosen=findMonthPanel(getState().viewMonth)?.querySelector('[data-date="'+getState().selected+'"]'),row=chosen?.closest('.month-week-row');
- if(!row){animateCalendar(0,oldHeight);return}
+ if(!row){animateCalendarHeight(oldHeight);return}
  const bounds=scroller.getBoundingClientRect(),rr=row.getBoundingClientRect();
  const topInset=monthViewportInset(),bottomInset=parseFloat(getComputedStyle(scroller).scrollPaddingBottom)||0;
  if(rr.bottom>bounds.bottom-bottomInset||rr.top<bounds.top+topInset)scroller.scrollTop+=rr.top-bounds.top-topInset;
@@ -212,5 +200,5 @@ function playMonthOpen(fold,oldHeight){
  fold.timer=setTimeout(()=>{if(calendarFold===fold)clearCalendarFold()},duration+80);
 }
 
- return { clearSelectionMotion, animateSelection, clearWeekMotion, buildWeekPreview, trackWeekDrag, settleWeekPair, cancelCalendarAnimations, animateCalendar, captureMonthFold, playMonthFold, prepareCalendarAnimation, cancelLessonMotion, measureLessonHeight, animateLessons, captureWeekOpen, playMonthOpen, getWeekPreview:()=>weekPreview };
+ return { clearSelectionMotion, animateSelection, clearWeekMotion, buildWeekPreview, trackWeekDrag, settleWeekPair, cancelCalendarAnimations, animateCalendarHeight, captureMonthFold, playMonthFold, prepareCalendarAnimation, cancelLessonMotion, measureLessonHeight, animateLessons, captureWeekOpen, playMonthOpen, getWeekPreview:()=>weekPreview };
 }

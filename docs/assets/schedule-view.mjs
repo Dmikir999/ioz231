@@ -1,4 +1,4 @@
-import { fmt, shortFmt, date, longNames, capitalize, calendarEntries, calendarKind, buildCalendarCounts, plural, emptyScheduleCopy } from './domain.mjs';
+import { fmt, shortFmt, date, longNames, calendarEntries, calendarKind, buildCalendarCounts, plural, emptyScheduleCopy } from './domain.mjs';
 import { usableSchedule, fullCheckTime } from './data.mjs';
 const $=id=>document.getElementById(id);
 const h=s=>String(s??'').replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));

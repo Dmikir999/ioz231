@@ -17,25 +17,23 @@ let foldGesture=null,foldSuppressUntil=0;
  });
  for(const ev of ['pointercancel','lostpointercapture'])monthButton.addEventListener(ev,()=>{foldGesture=null});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&getState().expanded&&!document.querySelector('dialog[open]')){setMonthExpanded(false);monthButton.focus()}});
-let overviewTouch=null,overviewSuppress=0;
-$('monthOverview').addEventListener('touchstart',e=>{overviewTouch=false&&e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
-$('monthOverview').addEventListener('touchend',e=>{const p=overviewTouch;overviewTouch=null;if(!p||e.changedTouches.length!==1)return;const t=e.changedTouches[0],dx=t.clientX-p.x,dy=t.clientY-p.y;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5){overviewSuppress=Date.now()+350;(getState().expanded?navigateMonth:navigateWeek)(dx<0?1:-1)}},{passive:true});
-$('monthOverview').addEventListener('touchcancel',()=>{overviewTouch=null},{passive:true});
-$('monthOverview').addEventListener('click',e=>{if(e.detail!==0&&Date.now()<overviewSuppress){e.preventDefault();e.stopPropagation()}},true);
 function calendarKeydown(e){
- if(getState().expanded&&(e.key==='PageUp'||e.key==='PageDown')){
-  e.preventDefault();navigateMonth(e.key==='PageUp'?-1:1);
-  (getState().detailed?$('monthOverview'):findMonthPanel(getState().viewMonth))?.querySelector('.day.active,.day:not(.outside)')?.focus({preventScroll:true});return;
+ const {expanded,detailed}=getState();
+ if(expanded&&(e.key==='PageUp'||e.key==='PageDown')){
+  e.preventDefault();
+  navigateMonth(e.key==='PageUp'?-1:1);
+  const region=detailed?$('monthOverview'):findMonthPanel(getState().viewMonth);
+  region?.querySelector('.day')?.focus({preventScroll:true});
+  return;
  }
  const current=e.target.closest('[data-date]');
  if(!current)return;
  const offsets={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7};
  if(!Object.hasOwn(offsets,e.key))return;
  const target=daysFrom(current.dataset.date,offsets[e.key]);
- const region=getState().detailed?$('monthOverview'):getState().expanded?$('monthScroll'):$('days');
- const matches=[...region.querySelectorAll('[data-date="'+target+'"]')];
- const next=matches.find(el=>!el.classList.contains('outside'))||matches[0];
- if(next){e.preventDefault();next.focus({preventScroll:!getState().expanded})}
+ const region=detailed?$('monthOverview'):expanded?$('monthScroll'):$('days');
+ const next=region.querySelector('[data-date="'+target+'"]');
+ if(next){e.preventDefault();next.focus({preventScroll:!expanded})}
 }
 $('days').addEventListener('keydown',calendarKeydown);
 $('monthScroll').addEventListener('keydown',calendarKeydown);
@@ -63,7 +61,7 @@ for(const root of [$('days'),$('monthOverview')]){
 root.addEventListener('touchstart',e=>{
  if(getState().expanded)return;
  if(swipe)endWeekDrag();suppressTapUntil=0;
- swipe=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,axis:null,offset:0,start:performance.now(),lastX:e.touches[0].clientX,lastTime:performance.now(),velocity:0}:null;
+ swipe=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,axis:null,offset:0,lastX:e.touches[0].clientX,lastTime:performance.now(),velocity:0}:null;
 },{passive:true});
 root.addEventListener('touchmove',e=>{
  if(!swipe)return;
@@ -87,7 +85,7 @@ root.addEventListener('touchmove',e=>{
 root.addEventListener('touchend',e=>{
  if(getState().expanded)return;
  if(!swipe||e.changedTouches.length!==1){endWeekDrag();swipe=null;return}
- const t=e.changedTouches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y,elapsed=Math.max(1,performance.now()-swipe.start);
+ const t=e.changedTouches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y;
  if(performance.now()-swipe.lastTime>100)swipe.velocity=0;
   const commit=swipe.axis==='horizontal'&&Math.abs(dx)>Math.abs(dy)*1.5&&(Math.abs(dx)>45||(Math.abs(dx)>25&&Math.sign(dx)*swipe.velocity>.45));
  endWeekDrag(commit,dx);swipe=null;
