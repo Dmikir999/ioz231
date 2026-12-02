@@ -16,7 +16,12 @@ for(let attempt=0;attempt<20;attempt++){
  try{if((await fetch(url)).ok)break}catch{}
  await new Promise(r=>setTimeout(r,250));
 }
-for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
+const engines=[['chromium',chromium],['webkit',webkit]];
+const requested=process.env.BROWSER_ENGINE;
+if(requested&&!engines.some(([name])=>name===requested))throw new Error('Unknown browser engine: '+requested);
+const output=process.env.BROWSER_SCREENSHOTS;
+if(output)fs.mkdirSync(output,{recursive:true});
+for(const [name,engine] of engines.filter(([name])=>!requested||requested===name)){
  const browser=await engine.launch();
  try{
   const context=await browser.newContext({...devices['iPhone 13'],reducedMotion:'reduce'});
@@ -26,6 +31,8 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
    localStorage.setItem('ioz231:subjectFilterCoachSeen:v1','1');
   },day);
   const page=await context.newPage();
+  const capture=async label=>{if(output)await page.screenshot({path:output+'/'+name+'-'+label+'.png',animations:'disabled',scale:'css'});};
+  try{
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.locator('.lesson').first().waitFor();
@@ -52,11 +59,13 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
    assert.ok(metrics.timeColumn>=59&&metrics.timeColumn<=65);
    assert.ok(metrics.navGap>=4);
    assert.ok(metrics.gutters.every(g=>g===metrics.gutters[0]),`Inconsistent page gutters at ${width}px`);
+   await capture('week-'+width);
   }
   console.log(name+' responsive geometry passed at 320, 375, 390, 402, 430, 440px');
   await page.setViewportSize(originalViewport);
   await page.locator('#monthToggle').click();
   await page.waitForFunction(()=>document.getElementById('monthToggle').getAttribute('aria-expanded')==='true');
+  await capture('month-compact');
   assert.equal(await page.locator('#monthScroll .month-day-label').count(),0);
   const expectedWeekday=dt=>', '+['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'][new Date(dt+'T12:00:00Z').getUTCDay()];
   assert.equal(await page.locator('#agendaWeekday').textContent(),expectedWeekday(day));
@@ -79,6 +88,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('#viewToggle').click();
   await page.locator('#monthModes [data-mode="long"]').click();
   await page.locator('#monthOverview .overview-week').first().waitFor();
+  await capture('month-detailed');
   assert.equal(await page.locator('#monthOverview .detailed-month-panel').count(),5);
   const widths=await page.locator('#monthOverview .month-weekday').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().width));
   assert.ok(Math.max(...widths)-Math.min(...widths)<=1);
@@ -208,7 +218,8 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),selectedBefore);
   assert.equal(await page.locator('#pullRefresh').evaluate(el=>el.classList.contains('is-loading')),false);
   assert.deepEqual(errors,[]);
-  await context.close();
+  }catch(error){if(output)await capture('failure').catch(()=>{});throw error;}
+  finally{await context.close();}
   const incomingContext=await browser.newContext({serviceWorkers:'block'});
   try{
    await incomingContext.addInitScript(()=>sessionStorage.setItem('ioz231:selectedDate','2026-12-01'));
