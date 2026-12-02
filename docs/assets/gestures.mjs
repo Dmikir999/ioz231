@@ -50,20 +50,21 @@ function dragWeek(dx){
 function endWeekDrag(commit=false,dx=0){
  const current=swipe;swipe=null;stopWeekDragFrame();
  if(!current||current.axis!=='horizontal')return;
- const offset=current.offset||0;
+ // Continue from the last position drawn on screen, not an unpainted touch event.
+ const offset=current.paintedOffset||0;
  suppressTapUntil=Date.now()+350;
  if(commit)navigateWeek(dx<0?1:-1,offset,current.velocity||0);
  else if(offset&&getWeekPreview()){
    const weekPreview=getWeekPreview();
   const shift=Number(weekPreview.dataset.direction)*weekRoot().clientWidth;
-  settleWeekPair(offset,0,offset+shift,shift,Math.min(200,weekSettleDuration(offset,weekRoot().clientWidth,current.velocity||0)));
+  settleWeekPair(offset,0,offset+shift,shift,Math.min(200,weekSettleDuration(offset,weekRoot().clientWidth,current.velocity||0)),current.velocity||0);
  }else clearWeekMotion();
 }
 for(const root of [$('days'),$('monthOverview')]){
 root.addEventListener('touchstart',e=>{
  if(getState().expanded)return;
  if(swipe)endWeekDrag();suppressTapUntil=0;
- swipe=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,axis:null,offset:0,start:performance.now(),lastX:e.touches[0].clientX,lastTime:performance.now(),velocity:0}:null;
+ swipe=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,axis:null,offset:0,paintedOffset:0,lastX:e.touches[0].clientX,lastTime:performance.now(),velocity:0}:null;
 },{passive:true});
 root.addEventListener('touchmove',e=>{
  if(!swipe)return;
@@ -80,14 +81,14 @@ root.addEventListener('touchmove',e=>{
   e.preventDefault();
   if(!reducedMotion()){
    swipe.offset=dragWeek(dx);
-   if(!weekDragFrame)weekDragFrame=requestAnimationFrame(()=>{weekDragFrame=0;if(swipe?.axis==='horizontal')trackWeekDrag(swipe.offset)});
+   if(!weekDragFrame)weekDragFrame=requestAnimationFrame(()=>{weekDragFrame=0;if(swipe?.axis==='horizontal'){trackWeekDrag(swipe.offset);swipe.paintedOffset=swipe.offset}});
   }
  }
 },{passive:false});
 root.addEventListener('touchend',e=>{
  if(getState().expanded)return;
  if(!swipe||e.changedTouches.length!==1){endWeekDrag();swipe=null;return}
- const t=e.changedTouches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y,elapsed=Math.max(1,performance.now()-swipe.start);
+ const t=e.changedTouches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y;
  if(performance.now()-swipe.lastTime>100)swipe.velocity=0;
   const commit=swipe.axis==='horizontal'&&Math.abs(dx)>Math.abs(dy)*1.5&&(Math.abs(dx)>45||(Math.abs(dx)>25&&Math.sign(dx)*swipe.velocity>.45));
  endWeekDrag(commit,dx);swipe=null;
