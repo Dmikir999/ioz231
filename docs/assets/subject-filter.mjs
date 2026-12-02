@@ -1,0 +1,108 @@
+import { subjectKey } from './domain.mjs';
+import { reducedMotion } from './motion.mjs';
+
+export const subjectShortNames=new Map([
+ ['история отечественной культуры','История культуры'],
+ ['логика и теория аргументации','Логика'],
+ ['методика обучения истории','Методика истории'],
+ ['методика обучения обществознанию','Методика обществознания'],
+ ['музейная педагогика','Музейная педагогика'],
+ ['политология','Политология'],
+ ['профессиональная этика преподавателя социально-гуманитарных дисциплин','Профессиональная этика'],
+ ['кв образовательное пространство столичного мегаполиса','КВ Мегаполис'],
+ ['кв организация проектной деятельности обучающихся при изучении обществознания','КВ Проектная деятельность']
+]);
+
+export function createSubjectFilter({ $, getSubject, onSelect, clearInvalidSubject, closeFormatMenu }) {
+ function updateSubjectStripEdges(){
+  const list=$('calendarSubjectList'),track=$('calendarSubjectTrack');
+  track.dataset.left=String(list.scrollLeft>2);
+  track.dataset.right=String(list.scrollWidth-list.clientWidth-list.scrollLeft>2);
+ }
+ function updateSubjectToggleLabel(){
+  const toggle=$('calendarSubjectToggle'),open=$('calendarSubjectStrip').dataset.open==='true';
+  toggle.setAttribute('aria-label',(open?'Скрыть фильтр по предметам':'Показать фильтр по предметам')+(getSubject()?'. '+toggle.title:''));
+ }
+ const subjectHintKey='ioz231:subjectFilterCoachSeen:v1';
+ let subjectHintSeen=false,subjectHintVisible=false;
+ try{subjectHintSeen=localStorage.getItem(subjectHintKey)==='1'}catch{}
+ function markSubjectHintSeen(){subjectHintSeen=true;try{localStorage.setItem(subjectHintKey,'1')}catch{}}
+ function dismissSubjectHint(){
+  subjectHintVisible=false;markSubjectHintSeen();
+  const hint=$('subjectHint'),toggle=$('calendarSubjectToggle');
+  if(hint.contains(document.activeElement))toggle.focus({preventScroll:true});
+  hint.hidden=true;$('calendarSubjectFilter').dataset.coach='false';
+  toggle.removeAttribute('aria-describedby');
+ }
+ function syncSubjectHint(hasSubjects){
+  if(getSubject()||$('calendarSubjectStrip').dataset.open==='true'){if(subjectHintVisible)dismissSubjectHint();return}
+  if(!hasSubjects||subjectHintSeen||subjectHintVisible)return;
+  subjectHintVisible=true;markSubjectHintSeen();
+  $('subjectHint').hidden=false;$('calendarSubjectFilter').dataset.coach='true';
+  $('calendarSubjectToggle').setAttribute('aria-describedby','subjectHintCopy');
+ }
+ $('subjectHintDismiss').addEventListener('click',dismissSubjectHint);
+ document.addEventListener('pointerdown',e=>{
+  if(subjectHintVisible&&!e.target.closest('#subjectHint,#calendarSubjectToggle,dialog'))dismissSubjectHint();
+ },{passive:true});
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&subjectHintVisible&&!document.querySelector('dialog[open]')){
+   e.preventDefault();e.stopPropagation();dismissSubjectHint();
+  }
+ },true);
+ function revealSelectedSubject(smooth=true){
+  const list=$('calendarSubjectList'),chip=list.querySelector('[aria-pressed="true"]');
+  if($('calendarSubjectStrip').dataset.open!=='true'||!chip)return;
+  if(chip.offsetTop<list.scrollTop||chip.offsetTop+chip.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=chip.offsetTop;
+  const a=list.getBoundingClientRect(),b=chip.getBoundingClientRect();
+  const max=Math.max(0,list.scrollWidth-list.clientWidth),inset=20;
+  const delta=b.left<a.left+inset?b.left-a.left-inset:b.right>a.right-inset?b.right-a.right+inset:0;
+  if(delta)list.scrollTo({left:Math.max(0,Math.min(max,list.scrollLeft+delta)),behavior:smooth&&!reducedMotion()?'smooth':'auto'});
+  updateSubjectStripEdges();
+ }
+ function setSubjectStripOpen(open){
+  const strip=$('calendarSubjectStrip'),toggle=$('calendarSubjectToggle');
+  if(!open&&strip.contains(document.activeElement))toggle.focus({preventScroll:true});
+  strip.dataset.open=String(open);strip.inert=!open;
+  toggle.setAttribute('aria-expanded',String(open));
+  updateSubjectToggleLabel();
+  if(open){closeFormatMenu();dismissSubjectHint();requestAnimationFrame(()=>{revealSelectedSubject(false);updateSubjectStripEdges()})}
+ }
+ function sync(entries){
+  let calendarSubject=getSubject();
+  const list=$('calendarSubjectList'),options=new Map();
+  for(const e of entries){const key=subjectKey(e.subject);if(key&&!options.has(key))options.set(key,String(e.subject).trim())}
+  if(calendarSubject&&!options.has(calendarSubject)){clearInvalidSubject();calendarSubject=''}
+  const labels=[['','Все предметы'],...[...options].sort((a,b)=>a[1].localeCompare(b[1],'ru'))];
+  const fingerprint=JSON.stringify(labels);
+  if(list.dataset.options!==fingerprint){
+   const scroll=list.scrollLeft,fragment=document.createDocumentFragment();
+   for(const [key,label] of labels){
+    const chip=document.createElement('button');chip.type='button';chip.className='subject-chip';chip.dataset.subject=key;
+    chip.textContent=subjectShortNames.get(key)||label;
+    chip.title=key?label:'Все предметы';chip.setAttribute('aria-label',chip.title);fragment.append(chip);
+   }
+   list.replaceChildren(fragment);list.dataset.options=fingerprint;list.scrollLeft=scroll;
+  }
+  for(const chip of list.querySelectorAll('.subject-chip'))chip.setAttribute('aria-pressed',String(chip.dataset.subject===calendarSubject));
+  $('calendarSubjectFilter').dataset.active=String(Boolean(calendarSubject));
+  const toggle=$('calendarSubjectToggle');toggle.title=calendarSubject?'Предмет: '+options.get(calendarSubject):'Все предметы';
+  updateSubjectToggleLabel();if($('calendarSubjectStrip').dataset.open==='true')requestAnimationFrame(updateSubjectStripEdges);
+ }
+ $('calendarSubjectToggle').addEventListener('click',()=>setSubjectStripOpen($('calendarSubjectStrip').dataset.open!=='true'));
+ $('calendarSubjectList').addEventListener('scroll',updateSubjectStripEdges,{passive:true});
+ window.addEventListener('resize',updateSubjectStripEdges,{passive:true});
+ $('calendarSubjectList').addEventListener('click',e=>{
+  const chip=e.target.closest('.subject-chip');if(chip){onSelect(chip.dataset.subject===getSubject()?'':chip.dataset.subject);setSubjectStripOpen(false);$('calendarSubjectToggle').focus({preventScroll:true})}
+ });
+ $('calendarSubjectStrip').addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setSubjectStripOpen(false);$('calendarSubjectToggle').focus({preventScroll:true})}
+ });
+ $('calendarSubjectToggle').addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&$('calendarSubjectStrip').dataset.open==='true'){e.preventDefault();e.stopPropagation();setSubjectStripOpen(false)}
+ });
+ document.addEventListener('pointerdown',e=>{if($('calendarSubjectStrip').dataset.open==='true'&&!e.target.closest('#calendarSubjectStrip,#calendarSubjectToggle'))setSubjectStripOpen(false)},{passive:true});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('calendarSubjectStrip').dataset.open==='true'){e.preventDefault();e.stopImmediatePropagation();setSubjectStripOpen(false);$('calendarSubjectToggle').focus({preventScroll:true})}},true);
+
+ return { sync, syncSubjectHint, dismissSubjectHint, revealSelectedSubject, setOpen: setSubjectStripOpen };
+}
