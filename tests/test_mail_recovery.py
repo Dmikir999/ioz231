@@ -12,8 +12,8 @@ OTHER='https://cloclo2.datacloudmail.ru/weblink/get'
 def blob():
     buf=io.BytesIO()
     with zipfile.ZipFile(buf,'w') as z:
-        z.writestr('[Content_Types].xml','x')
-        z.writestr('xl/workbook.xml','x')
+        z.writestr(zipfile.ZipInfo('[Content_Types].xml', (2020,1,1,0,0,0)),'x')
+        z.writestr(zipfile.ZipInfo('xl/workbook.xml', (2020,1,1,0,0,0)),'x')
     return buf.getvalue()
 def page(host):
     return json.dumps({'dispatcher':{'weblink_get':[{'url':host}]}}).encode()
