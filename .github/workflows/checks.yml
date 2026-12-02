@@ -1,5 +1,15 @@
 name: Architecture checks
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/assets/**'
+      - 'docs/index.html'
+      - 'docs/sw.js'
+      - 'docs/mgpu-install.js'
+      - 'tests/browser-smoke.mjs'
+      - 'scripts/build_site.py'
+      - '.github/workflows/checks.yml'
   pull_request:
     branches: [main]
   workflow_dispatch:
