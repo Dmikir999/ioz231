@@ -65,9 +65,17 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    assert.ok(metrics.vertical.controlsToGrid>=15&&metrics.vertical.controlsToGrid<=20,`Controls to grid at ${width}px`);
    assert.ok(metrics.vertical.gridToAgenda>=29&&metrics.vertical.gridToAgenda<=38,`Grid to agenda at ${width}px`);
    assert.ok(metrics.vertical.agendaToLesson>=23&&metrics.vertical.agendaToLesson<=32,`Agenda to first lesson at ${width}px`);
-   assert.ok(metrics.timeColumn>=59&&metrics.timeColumn<=65);
+   assert.ok(metrics.timeColumn>=47&&metrics.timeColumn<=49,`Compact agenda time column at ${width}px`);
    assert.ok(metrics.navGap>=4);
    assert.ok(metrics.gutters.every(g=>g===metrics.gutters[0]),`Inconsistent page gutters at ${width}px`);
+   const type=await page.evaluate(()=>{
+    const read=selector=>{const el=document.querySelector(selector),s=getComputedStyle(el);return [parseFloat(s.fontSize),s.fontWeight,s.fontFamily]};
+    return ['header .appname','#dateTitle','.lesson .subject','.lesson .time-start','.lesson .time-end','#count','#days .day strong','#days .day span'].map(read);
+   });
+   assert.deepEqual(type.map(x=>x[1]),['700','600','400','400','400','400','500','400']);
+   assert.ok(type[0][0]>type[1][0]&&type[1][0]>type[2][0], 'Heading hierarchy');
+   assert.equal(type[2][0],17);assert.equal(type[3][0],17);assert.equal(type[4][0],13);
+   assert.ok(type.every(x=>x[2]===type[0][2]),'Consistent system font family');
    await capture('week-'+width);
   }
   console.log(name+' responsive geometry passed at 320, 375, 390, 402, 430, 440px');
