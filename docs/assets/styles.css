@@ -1454,3 +1454,15 @@ header .view-toggle[aria-expanded=true],header #calendarSubjectToggle[aria-expan
 
 /* More breathing room between the agenda heading and the lesson list. */
 .section-top{margin-bottom:24px}
+
+/* Agenda typography: readable regular-weight titles and a compact time column. */
+.lesson .subject{font-size:1.0625rem;font-weight:400;line-height:1.35;letter-spacing:normal}
+.lesson .time-start{font-size:1.0625rem;font-weight:400;letter-spacing:0}
+.lesson .time-end{font-size:.8125rem;font-weight:400}
+.lesson .chip,.lesson .chip.room,.lesson .teacher{font-size:.875rem;font-weight:400;line-height:1.4}
+.lesson .chip.room{color:var(--muted)}
+.lesson .details{margin-top:5px;gap:4px 10px}
+.lesson .teacher{margin-top:3px}
+@media(max-width:520px){
+ .lesson{--lesson-time-column:48px;--lesson-column-gap:10px}
+}
