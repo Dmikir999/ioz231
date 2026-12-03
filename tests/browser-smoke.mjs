@@ -36,7 +36,11 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.locator('.lesson').first().waitFor();
+  const canvas=await page.evaluate(()=>[document.documentElement,document.body,document.querySelector('main.app-shell')].map(el=>getComputedStyle(el).backgroundColor));
+  assert.deepEqual(canvas,Array(3).fill('rgb(255, 255, 255)'));
   const lessonStyle=await page.locator('.lesson').first().evaluate(el=>({bg:getComputedStyle(el).backgroundColor,shadow:getComputedStyle(el).boxShadow,vertical:getComputedStyle(el.firstElementChild).borderRightWidth}));
+  const metadataIcons=await page.locator('.lesson :is(.chip.calendar-kind-lecture,.chip.calendar-kind-practice,.chip.room,.teacher) svg').evaluateAll(els=>els.map(el=>getComputedStyle(el).display));
+  assert.ok(metadataIcons.every(display=>display==='none'),'Decorative lesson metadata icons remain hidden');
   assert.equal(lessonStyle.bg,'rgba(0, 0, 0, 0)');assert.equal(lessonStyle.shadow,'none');assert.equal(lessonStyle.vertical,'0px');
   if(await page.locator('.lesson').count()>1)assert.equal(await page.locator('.lesson').nth(1).evaluate(el=>getComputedStyle(el).borderTopWidth),'1px');
   assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),day);
@@ -95,6 +99,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.waitForFunction(()=>matchMedia('(prefers-reduced-motion:no-preference)').matches);
   assert.equal(await page.locator('#monthModes').evaluate(el=>getComputedStyle(el).animationName),'polished-menu-enter');
+  assert.equal(await page.locator('#monthModes').evaluate(el=>getComputedStyle(el).animationDuration),'0.24s');
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.locator('#monthModes [data-mode="long"]').click();
   await page.locator('#monthOverview .overview-week').first().waitFor();
@@ -144,7 +149,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    const el=document.querySelector('.status-bar-fill'),s=getComputedStyle(el),b=el.getBoundingClientRect();
    return {style:[s.position,s.height,s.pointerEvents,s.backgroundColor],top:b.top,left:b.left,right:b.right,viewport:document.documentElement.clientWidth,aria:el.getAttribute('aria-hidden')};
   });
-  assert.deepEqual(cover.style,['fixed','44px','none','rgb(248, 250, 252)']);
+  assert.deepEqual(cover.style,['fixed','44px','none','rgb(255, 255, 255)']);
   assert.ok(Math.abs(cover.top)<=1&&Math.abs(cover.left)<=1&&Math.abs(cover.right-cover.viewport)<=1,'Status bar covers full viewport width');
   assert.equal(cover.aria,'true');
   await page.evaluate(()=>document.documentElement.style.removeProperty('--status-bar-safe-top'));
