@@ -1467,3 +1467,17 @@ header .view-toggle[aria-expanded=true],header #calendarSubjectToggle[aria-expan
 @media(max-width:520px){
  .lesson{--lesson-time-column:64px;--lesson-column-gap:12px}
 }
+
+/* Agenda heading: subordinate to the app title, with matching date and weekday. */
+.section-top #dateTitle{font-size:1.25rem;font-weight:var(--weight-medium,500);line-height:1.25;letter-spacing:-.02em;color:var(--ink)}
+.section-top #dateTitle .agenda-weekday{font:inherit;letter-spacing:inherit;color:inherit}
+.section-top #count{font-size:.875rem;font-weight:400}
+@media(max-width:520px){
+ header .group{font-weight:400}
+}
+@media(max-width:360px){
+ .section-top #dateTitle{font-size:1.125rem}
+}
+@media(min-width:851px){
+ .section-top #dateTitle{font-size:1.5rem}
+}
