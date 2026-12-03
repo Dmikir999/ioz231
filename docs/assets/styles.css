@@ -1461,8 +1461,8 @@ header .view-toggle[aria-expanded=true],header #calendarSubjectToggle[aria-expan
  font-family:-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,Arial,sans-serif;
  font-synthesis:weight;
  --weight-regular:400;--weight-medium:500;--weight-semibold:600;--weight-bold:700;
- --type-app:1.75rem;--type-date:1.375rem;--type-group:.875rem;
- --type-subject:1.0625rem;--type-start:1.0625rem;--type-end:.8125rem;
+ --type-app:1.75rem;--type-date:1.4375rem;--type-group:.875rem;
+ --type-subject:1.0625rem;--type-start:1rem;--type-end:.8125rem;
  --type-meta:.875rem;--type-count:.8125rem;--type-weekday:.8125rem;
  --type-week-number:1.25rem;--type-month-control:1rem;--type-today:.9375rem;
  --type-menu:1rem;--type-support:.8125rem;--type-notice:.75rem;--type-message:.875rem;
@@ -1488,10 +1488,10 @@ header .view-toggle[aria-expanded=true],header #calendarSubjectToggle[aria-expan
  --type-week-number:1.5rem;--type-weekday:.875rem;--type-month-control:1.0625rem;
  --type-range:1rem;--type-today:1rem;--type-subject:1.125rem;--type-start:1.125rem;--type-meta:.9375rem}
 }
-header .appname{font-size:var(--type-app);font-weight:var(--weight-bold);line-height:var(--lh-heading);letter-spacing:-.025em}
+header .appname{font-size:var(--type-app);font-weight:var(--weight-semibold);line-height:var(--lh-heading);letter-spacing:-.025em}
 header .group{font-size:var(--type-group);font-weight:var(--weight-regular);line-height:var(--lh-meta);letter-spacing:normal}
 .section-top #dateTitle{font-size:var(--type-date);font-weight:var(--weight-semibold);line-height:var(--lh-date);letter-spacing:-.015em}
-.section-top .agenda-weekday{font:inherit;letter-spacing:inherit}
+.section-top .agenda-weekday{font:inherit;font-weight:var(--weight-regular);letter-spacing:inherit}
 .section-top #count,.section-top #count .filter-reset{font-size:var(--type-count);font-weight:var(--weight-regular);line-height:var(--lh-meta)}
 .calendar-section .controls .month-toggle strong{font-size:var(--type-month-control);font-weight:var(--weight-medium);line-height:var(--lh-time);letter-spacing:-.01em}
 .calendar-section .controls .month-toggle .range-label{font-size:var(--type-range);letter-spacing:-.015em}
@@ -1508,9 +1508,9 @@ header .group{font-size:var(--type-group);font-weight:var(--weight-regular);line
 .month-panel-title,.detailed-month-panel>.month-panel-title,.month-panel>.month-panel-title{
  font-size:var(--type-month-panel);font-weight:var(--weight-medium);line-height:var(--lh-meta)
 }
-.lesson .subject{font-size:var(--type-subject);font-weight:var(--weight-regular);line-height:var(--lh-subject);letter-spacing:normal}
+.lesson .subject{font-size:var(--type-subject);font-weight:var(--weight-medium);line-height:var(--lh-subject);letter-spacing:normal}
 .lesson .time-start,.lesson .time-end{font-weight:var(--weight-regular);line-height:var(--lh-time);letter-spacing:normal;font-variant-numeric:tabular-nums}
-.lesson .time-start{font-size:var(--type-start)}
+.lesson .time-start{font-size:var(--type-start);font-weight:var(--weight-medium)}
 .lesson .time-end{font-size:var(--type-end)}
 .lesson .chip,.lesson .chip.room,.lesson .teacher{font-size:var(--type-meta);font-weight:var(--weight-regular);line-height:var(--lh-meta)}
 .lesson .change-badge,.lesson .final-semester-badge{font-size:var(--type-notice);font-weight:var(--weight-medium);line-height:var(--lh-notice)}
@@ -1536,3 +1536,21 @@ footer,footer .verification .source-tag,footer .footer-disclaimer,footer .footer
 footer .footer-version-label{font-size:var(--type-notice);font-weight:var(--weight-regular)}
 footer #updated,footer .refresh{font-size:var(--type-message);font-weight:var(--weight-medium);line-height:var(--lh-meta)}
 footer .footer-heading{font-size:var(--type-support);font-weight:var(--weight-medium)}
+
+/* Agenda density: preserve the calendar and controls; use the full content column. */
+.section-top{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;gap:4px;margin-bottom:20px}
+.section-top #dateTitle{grid-column:1;grid-row:1}
+.section-top #count{grid-column:1;grid-row:2;justify-self:start;white-space:normal;min-width:0}
+.lesson,.lesson.cancelled{padding-block:14px}
+.lessons>.lesson:first-child{padding-block-start:4px}
+.lesson .details{margin-top:4px;gap:4px 12px;justify-content:space-between;align-items:baseline}
+.lesson .chip:not(.room),.lesson .teacher{font-size:var(--type-support)}
+.lesson .chip.room{margin-inline-start:auto;text-align:end;font-weight:var(--weight-medium);font-size:var(--type-meta);max-width:100%}
+.lesson .teacher{margin-top:4px}
+.lesson .time-end{margin-top:4px}
+.lesson-option + .lesson-option{margin-top:10px;padding-top:10px}
+.agenda-break{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:var(--type-support);line-height:var(--lh-meta);padding-block:5px;text-align:center}
+.agenda-break::before,.agenda-break::after{content:'';flex:1;min-width:8px;border-top:1px solid var(--line)}
+.agenda-break+.lesson{border-top:1px solid transparent}
+@media(max-width:520px){.lesson{--lesson-time-column:52px;--lesson-column-gap:12px}}
+@media(max-width:360px){:root{--type-date:1.1875rem}.lesson{--lesson-time-column:52px;--lesson-column-gap:10px}}

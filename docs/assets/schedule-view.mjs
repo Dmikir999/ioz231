@@ -1,4 +1,4 @@
-import { fmt, shortFmt, date, longNames, capitalize, calendarEntries, calendarKind, buildCalendarCounts, plural, emptyScheduleCopy } from './domain.mjs';
+import { fmt, shortFmt, date, longNames, capitalize, calendarEntries, calendarKind, buildCalendarCounts, plural, emptyScheduleCopy, agendaTiming, breakDuration } from './domain.mjs';
 import { usableSchedule, fullCheckTime } from './data.mjs';
 const $=id=>document.getElementById(id);
 const h=s=>String(s??'').replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
@@ -61,6 +61,7 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
    if(key)groups.set(key,variants);
   }
  }
+ const timing=agendaTiming(lessons);
  const activeCount=(buildCalendarCounts(lessons).get(selected)||[]).reduce((total,n)=>total+n,0);
  const countEl=$('count');
  const totalCount=(buildCalendarCounts((schedule?.entries||[]).filter(e=>e.date===selected)).get(selected)||[]).reduce((total,n)=>total+n,0);
@@ -75,7 +76,7 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
   reset.firstElementChild.textContent=activeCount+' из '+totalCount+' '+(totalCount%10===1&&totalCount%100!==11?'занятия':'занятий');
   reset.setAttribute('aria-label',activeCount+' из '+totalCount+' занятий. Сбросить фильтр по предмету');
   reset.title='Сбросить фильтр по предмету';
- }else countEl.textContent=cards.length?`${activeCount} ${plural(activeCount)}`:'';
+ }else countEl.textContent=cards.length?`${activeCount} ${plural(activeCount)}${timing.range?' · '+timing.range:''}`:'';
 
  let banner='';
  if(!schedule||schedule.status==='unavailable'){
@@ -99,8 +100,15 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
   const {title,msg}=emptyScheduleCopy(schedule,selected,semesterStart,semesterEnd,calendarSubject);
   const empty=document.createElement('div');empty.className='empty';
   empty.innerHTML=`<div class="symbol" aria-hidden="true">☕</div><strong>${h(title)}</strong><p>${h(msg)}</p>`;nextList.append(empty);
- }else for(const variants of cards){
+ }else {
+ const shownBreaks=new Set();
+ for(const variants of cards){
   const e=variants[0];
+  const gap=!calendarSubject&&variants.some(v=>!v.cancelled)?timing.breaks.get(e.time):null;
+  if(gap&&!shownBreaks.has(e.time)){
+   const gapEl=document.createElement('div');gapEl.className='agenda-break';
+   gapEl.textContent='Перерыв · '+breakDuration(gap);nextList.append(gapEl);shownBreaks.add(e.time);
+  }
   const el=document.createElement('article');
   el.className='lesson'+(variants.every(v=>v.cancelled)?' cancelled':'');
   const sections=variants.map(e=>{
@@ -114,6 +122,7 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
   }).join('');
   el.innerHTML=`<div><div class="time-start">${h(e.time)}</div><div class="time-end">${e.end?h(e.end):'время уточняется'}</div></div><div>${sections}</div>`;
   nextList.append(el);
+ }
  }
  const lessonsChanged=list.innerHTML!==nextList.innerHTML;
  if(lessonsChanged){cancelLessonMotion();list.replaceChildren(...nextList.childNodes)}

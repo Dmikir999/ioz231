@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { monday, daysFrom, monthShift, weekNavigationTarget, calendarLabel, buildCalendarCounts } from '../docs/assets/domain.mjs';
+import { monday, daysFrom, monthShift, weekNavigationTarget, calendarLabel, buildCalendarCounts, agendaTiming, breakDuration } from '../docs/assets/domain.mjs';
 import { usableSchedule } from '../docs/assets/data.mjs';
 const data=JSON.parse(fs.readFileSync(new URL('../docs/schedule.json',import.meta.url),'utf8'));
 test('calendar week and month boundaries',()=>{
@@ -31,3 +31,15 @@ test('published schedule validates and malformed payload is refused',()=>{
 });
 
 import './snapshot-order.test.mjs';
+
+test('agenda range and long breaks use actual active time slots',()=>{
+ const a={time:'09:00',end:'10:30'},b={time:'10:40',end:'12:10'},c={time:'13:10',end:'14:40'};
+ const result=agendaTiming([a,b,c,{...a,end:'10:35'},{time:'12:20',end:'13:00',cancelled:true}]);
+ assert.equal(result.range,'09:00–14:40');
+ assert.deepEqual([...result.breaks],[['13:10',60]]);
+ assert.equal(breakDuration(95),'1 ч 35 мин');
+ assert.equal(agendaTiming([{...a,end:''},c]).range,'');
+ assert.equal(agendaTiming([{...a,end:''},c]).breaks.size,0);
+ assert.equal(agendaTiming([{...a,cancelled:true}]).range,'');
+ assert.equal(agendaTiming([a,{time:'10:00',end:'12:55'},c]).breaks.size,0);
+});

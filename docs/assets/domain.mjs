@@ -50,3 +50,31 @@ function emptyScheduleCopy(data,day,start,end,subject){
 }
 
 export { fmt, shortFmt, dnames, longNames, todayMoscow, date, iso, daysFrom, monday, weekNavigationTarget, monthFmt, capitalize, calendarLabel, plural, monthShift, subjectKey, calendarKind, calendarEntries, buildCalendarCounts, calendarCountLabel, emptyScheduleCopy };
+
+/* Actual active time slots only: unknown ends must not invent free time. */
+export function agendaTiming(entries,minBreak=30){
+ const minutes=value=>/^([01]\d|2[0-3]):[0-5]\d$/.test(value||'')?Number(value.slice(0,2))*60+Number(value.slice(3)):null;
+ const active=entries.filter(e=>!e.cancelled);
+ const slots=new Map();
+ for(const e of active){
+  const start=minutes(e.time),end=minutes(e.end);
+  if(start===null)return {range:'',breaks:new Map()};
+  const known=end!==null&&end>start;
+  const previous=slots.get(start);
+  slots.set(start,{time:e.time,end:Math.max(previous?.end??start,known?end:start),known:known&&(previous?.known??true)});
+ }
+ const ordered=[...slots].sort((a,b)=>a[0]-b[0]);
+ const breaks=new Map();
+ let until=null,uncertain=false;
+ for(const [start,slot] of ordered){
+  if(until!==null&&!uncertain&&start-until>=minBreak)breaks.set(slot.time,start-until);
+  until=Math.max(until??start,slot.end);
+  uncertain=uncertain||!slot.known;
+ }
+ const clock=value=>String(Math.floor(value/60)).padStart(2,'0')+':'+String(value%60).padStart(2,'0');
+ return {range:ordered.length&&!uncertain?ordered[0][1].time+'–'+clock(until):'',breaks};
+}
+export function breakDuration(minutes){
+ const hours=Math.floor(minutes/60),rest=minutes%60;
+ return [hours?hours+' ч':'',rest?rest+' мин':''].filter(Boolean).join(' ');
+}
