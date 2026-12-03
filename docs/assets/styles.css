@@ -1451,3 +1451,6 @@ header .view-toggle[aria-expanded=true],header #calendarSubjectToggle[aria-expan
  header .view-toggle,header #calendarSubjectToggle{outline:1px solid var(--ink)}
  .calendar-section .month-toggle::before,.calendar-section .week-nav :is(.icon-button,.month-step,.today-button)::before{border:1px solid var(--ink)}
 }
+
+/* More breathing room between the agenda heading and the lesson list. */
+.section-top{margin-bottom:24px}
