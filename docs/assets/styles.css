@@ -1554,3 +1554,19 @@ footer .footer-heading{font-size:var(--type-support);font-weight:var(--weight-me
 .agenda-break+.lesson{border-top:1px solid transparent}
 @media(max-width:520px){.lesson{--lesson-time-column:52px;--lesson-column-gap:12px}}
 @media(max-width:360px){:root{--type-date:1.1875rem}.lesson{--lesson-time-column:52px;--lesson-column-gap:10px}}
+
+/* Date selection motion: an independent circle travels behind the numerals.
+   No layout shifts, no changes to native picker, scrolling or resting colors. */
+.calendar-section :is(#days,#monthScroll,#monthOverview) .day{position:relative;z-index:1}
+.calendar-section .calendar-selection-glider{display:block;position:absolute;z-index:0;border-radius:50%;pointer-events:none;transform-origin:center}
+.calendar-section .day.active strong.selection-in-flight{background:transparent!important}
+@media(prefers-reduced-motion:no-preference){
+ .calendar-section :is(#days,#monthScroll,#monthOverview) .day strong{transition:transform 150ms var(--motion-ease)}
+ .calendar-section .calendar-body:not(.is-week-moving):not(.is-folding) :is(#days,#monthScroll,#monthOverview) .day:active strong{transform:scale(.88)}
+}
+@media(prefers-reduced-motion:reduce){
+ .calendar-section .day strong{transition:none!important;transform:none!important}
+ .calendar-selection-glider{display:none!important}
+ .calendar-section .day.active strong.selection-in-flight{background:var(--selected-date)!important}
+ .calendar-section .day.active.today strong.selection-in-flight{background:var(--red)!important}
+}

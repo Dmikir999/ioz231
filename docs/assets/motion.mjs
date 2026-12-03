@@ -1,5 +1,5 @@
 import { weekNavigationTarget, monday, daysFrom } from './domain.mjs';
-export const MOTION={press:100,selection:160,week:250,open:270,close:240,month:260,lessons:185,lessonResize:240,ease:'cubic-bezier(.22,.72,.25,1)'};
+export const MOTION={press:100,selection:240,week:250,open:270,close:240,month:260,lessons:220,lessonResize:240,ease:'cubic-bezier(.22,.72,.25,1)'};
 const EASE_FROM_DRAG='cubic-bezier(.16,.76,.25,1)';
 export const reducedMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -11,16 +11,58 @@ export function weekSettleDuration(distance,width,velocity=0){
 export function createMotion({ $, getState, calendarDateSet, makeDateButton, findMonthPanel, monthViewportInset, renderDetailedPreview }){
 const weekRoot=()=>$(getState().detailed?'monthOverview':'days');
 let selectionMotion=null,weekMotion=null,weekPreview=null,weekPreviewMotion=null,lessonHeightMotion=null,calendarFold=null;
+const selectionRoot=()=>$(getState().detailed?'monthOverview':getState().expanded?'monthScroll':'days');
 function clearSelectionMotion(){
- const current=selectionMotion;selectionMotion=null;current?.cancel();
+ const current=selectionMotion;selectionMotion=null;
+ if(!current)return;
+ for(const animation of current.animations)animation.cancel();
+ current.layer?.remove();
+ current.target.classList.remove('selection-in-flight');
 }
-function animateSelection(){
+function captureSelection(){
+ if(reducedMotion())return null;
+ const root=selectionRoot(),number=root.querySelector('.day.active strong');
+ if(!number)return null;
+ const layer=selectionMotion?.layer;
+ const from=layer?.isConnected&&root.contains(layer)?layer:number;
+ const rect=from.getBoundingClientRect(),bounds=root.getBoundingClientRect();
+ if(!rect.width||!rect.height||rect.bottom<=bounds.top||rect.top>=bounds.bottom||rect.right<=bounds.left||rect.left>=bounds.right)return null;
+ return {root,rect,color:getComputedStyle(from).backgroundColor,number};
+}
+function animateSelection(previous){
  clearSelectionMotion();
  if(reducedMotion())return;
- const number=$(getState().detailed?'monthOverview':getState().expanded?'monthScroll':'days').querySelector('.day.active strong');
+ const root=selectionRoot(),number=root.querySelector('.day.active strong');
  if(!number||typeof number.animate!=='function')return;
- const a=number.animate([{transform:'scale(.965)'},{transform:'scale(1)'}],{duration:MOTION.selection,easing:MOTION.ease});
- a.id='calendar-selection';selectionMotion=a;a.onfinish=()=>{if(selectionMotion===a)selectionMotion=null};
+ const to=number.getBoundingClientRect(),bounds=root.getBoundingClientRect();
+ if(!to.width||!to.height)return;
+ const dx=previous?previous.rect.left+previous.rect.width/2-to.left-to.width/2:0;
+ const dy=previous?previous.rect.top+previous.rect.height/2-to.top-to.height/2:0;
+ const slide=previous?.root===root&&Math.abs(dy)<8&&Math.abs(dx)>2&&Math.abs(dx)<=Math.max(100,to.width*2.15)&&to.bottom>bounds.top&&to.top<bounds.bottom;
+ const state={target:number,layer:null,animations:[]};
+ selectionMotion=state;
+ const options={duration:MOTION.selection,easing:MOTION.ease,fill:'both'};
+ const run=(el,frames,opts=options)=>{const a=el.animate(frames,opts);a.id='calendar-selection';state.animations.push(a);return a};
+ let primary;
+ if(slide){
+  const color=getComputedStyle(number).backgroundColor;
+  const layer=document.createElement('span');layer.className='calendar-selection-glider';
+  layer.setAttribute('aria-hidden','true');
+  Object.assign(layer.style,{left:(to.left-bounds.left+root.scrollLeft-root.clientLeft)+'px',top:(to.top-bounds.top+root.scrollTop-root.clientTop)+'px',width:to.width+'px',height:to.height+'px',backgroundColor:color});
+  root.append(layer);state.layer=layer;number.classList.add('selection-in-flight');
+  const ratio=previous.rect.width/to.width;
+  primary=run(layer,[{transform:'translate3d('+dx+'px,'+dy+'px,0) scale('+ratio+')',backgroundColor:previous.color},{transform:'translate3d(0,0,0) scale(1)',backgroundColor:color}]);
+  const ink=getComputedStyle(root).getPropertyValue(number.closest('.today')?'--red':'--ink').trim()||'#1c1c1e';
+  run(number,[{webkitTextFillColor:ink,offset:0},{webkitTextFillColor:ink,offset:.34},{webkitTextFillColor:'#fff',offset:.76},{webkitTextFillColor:'#fff',offset:1}]);
+  if(previous.number.isConnected&&root.contains(previous.number)&&previous.number!==number){
+   const oldInk=getComputedStyle(previous.number).color;
+   run(previous.number,[{webkitTextFillColor:'#fff',offset:0},{webkitTextFillColor:oldInk,offset:.5},{webkitTextFillColor:oldInk,offset:1}]);
+  }
+ }else{
+  primary=run(number,[{transform:'scale(.84)',opacity:.78},{transform:'scale(1.035)',opacity:1,offset:.72},{transform:'scale(1)',opacity:1}]);
+ }
+ primary.onfinish=()=>{if(selectionMotion===state)clearSelectionMotion()};
+ primary.oncancel=()=>{if(selectionMotion===state)clearSelectionMotion()};
 }
 function clearWeekMotion(){
  const days=$('days');if(weekMotion){const a=weekMotion;weekMotion=null;a.cancel()}
@@ -48,6 +90,7 @@ function buildWeekPreview(delta,copyCurrent=false){
  $('calendarBody').append(row);weekPreview=row;return row;
 }
 function trackWeekDrag(offset){
+ clearSelectionMotion();
  const days=weekRoot(),width=days.clientWidth,delta=offset<0?1:-1;
  $('calendarBody').classList.add('is-week-moving');
  if(!weekPreview||weekPreview.dataset.direction!==String(delta))buildWeekPreview(delta);
@@ -174,7 +217,7 @@ function animateLessons(oldHeight){
  cancelLessonMotion();
  if(reducedMotion()||typeof list.animate!=='function')return;
  const endHeight=viewport.getBoundingClientRect().height;
- const a=list.animate([{opacity:.92,transform:'translate3d(0,3px,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],{duration:MOTION.lessons,easing:MOTION.ease});a.id='lesson-change';
+ const a=list.animate([{opacity:.55,transform:'translate3d(0,7px,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],{duration:MOTION.lessons,easing:MOTION.ease});a.id='lesson-change';
  if(!Number.isFinite(oldHeight)||oldHeight<=0||Math.abs(endHeight-oldHeight)<3)return;
  viewport.classList.add('is-resizing');
  const height=viewport.animate([{height:oldHeight+'px'},{height:endHeight+'px'}],{duration:MOTION.lessonResize,easing:MOTION.ease});
@@ -223,5 +266,5 @@ function playMonthOpen(fold,oldHeight){
  fold.timer=setTimeout(()=>{if(calendarFold===fold)clearCalendarFold()},duration+80);
 }
 
- return { clearSelectionMotion, animateSelection, clearWeekMotion, buildWeekPreview, trackWeekDrag, settleWeekPair, cancelCalendarAnimations, animateCalendar, captureMonthFold, playMonthFold, prepareCalendarAnimation, cancelLessonMotion, measureLessonHeight, animateLessons, captureWeekOpen, playMonthOpen, getWeekPreview:()=>weekPreview };
+ return { clearSelectionMotion, captureSelection, animateSelection, clearWeekMotion, buildWeekPreview, trackWeekDrag, settleWeekPair, cancelCalendarAnimations, animateCalendar, captureMonthFold, playMonthFold, prepareCalendarAnimation, cancelLessonMotion, measureLessonHeight, animateLessons, captureWeekOpen, playMonthOpen, getWeekPreview:()=>weekPreview };
 }
