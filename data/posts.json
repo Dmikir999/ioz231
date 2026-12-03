@@ -67,11 +67,7 @@
       "date": 1781688244,
       "edited": 0,
       "text": "📃 Обновлённые списки подгрупп для сессии #ПОБИ_251, #ПОБИ_252, #ИОЗ_241, #ИОЗ_242, #ИОЗ_231, #ИОЗ_232, #ИОЗ_221, #ИОЗ_222, #ИСТ_251, #ИСТ_231, #ТМОИ_251м, #ФГП_251м, #ОИ_251м, #СК_251м",
-      "attachments": [
-        {
-          "type": "doc"
-        }
-      ]
+      "attachments": []
     },
     {
       "id": 20102,
@@ -248,9 +244,6 @@
       "attachments": [
         {
           "type": "photo"
-        },
-        {
-          "type": "doc"
         }
       ],
       "state": "attachment_review"
@@ -277,9 +270,6 @@
       "attachments": [
         {
           "type": "photo"
-        },
-        {
-          "type": "doc"
         }
       ],
       "state": "attachment_review"
@@ -306,9 +296,6 @@
       "attachments": [
         {
           "type": "photo"
-        },
-        {
-          "type": "doc"
         }
       ],
       "state": "attachment_review"
