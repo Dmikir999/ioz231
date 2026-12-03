@@ -189,38 +189,6 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   await page.locator('#prev').click();
   await page.waitForFunction(()=>!document.querySelector('.calendar-fold-layer,.calendar-open-layer,.week-swipe-preview'));
   assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),today);
-  // Date selection has a travelling circle, cleans up on rapid selection,
-  // and is suppressed under the reduced-motion preference.
-  const checkDateMotion=async root=>{
-   const result=await page.evaluate(root=>{
-    const calendar=document.querySelector(root),days=[...calendar.querySelectorAll('.day')],index=days.findIndex(b=>b.classList.contains('active'));
-    const next=days[index+1]||days[index-1];
-    if(!next)throw Error('Missing adjacent day');
-    next.click();
-    const layer=calendar.querySelector('.calendar-selection-glider');
-    const active=calendar.querySelector('.day.active strong');
-    const motion=(layer||active).getAnimations().find(a=>a.id==='calendar-selection');
-    return {duration:motion?.effect.getTiming().duration,glider:!!layer,date:active.closest('.day').dataset.date,expected:next.dataset.date,keyframes:motion?.effect.getKeyframes().map(f=>f.transform||'none'),circleWidth:layer?.getBoundingClientRect().width,targetWidth:active.getBoundingClientRect().width};
-   },root);
-   assert.equal(result.date,result.expected);assert.equal(result.duration,240);assert.ok(result.glider);assert.ok(result.keyframes.every(f=>!f.includes('scale')));assert.ok(Math.abs(result.circleWidth-result.targetWidth)<1,'Selection circle must retain its diameter');
-   await page.waitForFunction(()=>!document.querySelector('.calendar-selection-glider,.selection-in-flight'));
-  };
-  await checkDateMotion('#days');
-  await page.locator('#viewToggle').click();
-  await page.locator('#monthModes [data-mode="long"]').click();
-  await page.waitForFunction(()=>!document.querySelector('#monthOverview').hidden);
-  await checkDateMotion('#monthOverview');
-  await page.locator('#viewToggle').click();
-  await page.locator('#monthModes [data-mode="short"]').click();
-  await page.emulateMedia({reducedMotion:'reduce'});
-  assert.equal(await page.evaluate(()=>{
-   const days=[...document.querySelectorAll('#days .day')],index=days.findIndex(b=>b.classList.contains('active'));
-   (days[index+1]||days[index-1]).click();
-   return !!document.querySelector('.calendar-selection-glider,.selection-in-flight');
-  }),false);
-  await page.emulateMedia({reducedMotion:'no-preference'});
-  await page.locator('#today').click();
-  await page.waitForFunction(()=>!document.querySelector('.calendar-selection-glider,.selection-in-flight'));
   // Regression: pull-to-refresh -> horizontal week swipe -> vertical scroll.
   // Synthetic touch events exercise both application controllers on Chromium and WebKit.
   const gesture=async(selector,dx,dy,paint=false)=>page.evaluate(async({selector,dx,dy,paint})=>{

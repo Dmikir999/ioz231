@@ -1453,16 +1453,16 @@ header .view-toggle[aria-expanded=true],header #calendarSubjectToggle[aria-expan
 }
 
 /* More breathing room between the agenda heading and the lesson list. */
-.section-top{margin-bottom:20px}
+.section-top{margin-bottom:24px}
 
-/* Date selection moves without changing the circle diameter. */
-.calendar-section :is(#days,#monthScroll,#monthOverview) .day{position:relative;z-index:1;transform:none}
-.calendar-section .calendar-selection-glider{display:block;position:absolute;z-index:0;border-radius:50%;pointer-events:none;transform-origin:center}
-.calendar-section .day.active strong.selection-in-flight{background:transparent!important}
-.calendar-section :is(#days,#monthScroll,#monthOverview) .day strong{transition:none;transform:none;scale:none}
-.calendar-section :is(#days,#monthScroll,#monthOverview) .day:active{transform:none;scale:none}
-@media(prefers-reduced-motion:reduce){
- .calendar-selection-glider{display:none!important}
- .calendar-section .day.active strong.selection-in-flight{background:var(--selected-date)!important}
- .calendar-section .day.active.today strong.selection-in-flight{background:var(--red)!important}
+/* Agenda typography: readable regular-weight titles and a compact time column. */
+.lesson .subject{font-size:1.0625rem;font-weight:400;line-height:1.35;letter-spacing:normal}
+.lesson .time-start{font-size:1.0625rem;font-weight:400;letter-spacing:0}
+.lesson .time-end{font-size:.8125rem;font-weight:400}
+.lesson .chip,.lesson .chip.room,.lesson .teacher{font-size:.875rem;font-weight:400;line-height:1.4}
+.lesson .chip.room{color:var(--muted)}
+.lesson .details{margin-top:5px;gap:4px 10px}
+.lesson .teacher{margin-top:3px}
+@media(max-width:520px){
+ .lesson{--lesson-time-column:48px;--lesson-column-gap:10px}
 }
