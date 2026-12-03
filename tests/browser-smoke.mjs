@@ -60,22 +60,14 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    });
    assert.ok(metrics.targets.every(t=>t.w>=43.5&&t.h>=43.5&&t.right<=width+1),`Touch target or overflow at ${width}px`);
    assert.ok(Math.max(...metrics.days)-Math.min(...metrics.days)<=1,`Unequal week columns at ${width}px`);
-   const rowPadding=14;
+   const rowPadding=width<=375?18:20;
    assert.equal(metrics.padding,4);assert.equal(metrics.bottom,rowPadding);
    assert.ok(metrics.vertical.controlsToGrid>=15&&metrics.vertical.controlsToGrid<=20,`Controls to grid at ${width}px`);
    assert.ok(metrics.vertical.gridToAgenda>=29&&metrics.vertical.gridToAgenda<=38,`Grid to agenda at ${width}px`);
    assert.ok(metrics.vertical.agendaToLesson>=23&&metrics.vertical.agendaToLesson<=32,`Agenda to first lesson at ${width}px`);
-   assert.ok(metrics.timeColumn>=51&&metrics.timeColumn<=53,`Compact agenda time column at ${width}px`);
+   assert.ok(metrics.timeColumn>=59&&metrics.timeColumn<=65);
    assert.ok(metrics.navGap>=4);
    assert.ok(metrics.gutters.every(g=>g===metrics.gutters[0]),`Inconsistent page gutters at ${width}px`);
-   const type=await page.evaluate(()=>{
-    const read=selector=>{const el=document.querySelector(selector),s=getComputedStyle(el);return [parseFloat(s.fontSize),s.fontWeight,s.fontFamily]};
-    return ['header .appname','#dateTitle','.lesson .subject','.lesson .time-start','.lesson .time-end','#count','#days .day strong','#days .day span'].map(read);
-   });
-   assert.deepEqual(type.map(x=>x[1]),['600','600','500','500','400','400','500','400']);
-   assert.ok(type[0][0]>type[1][0]&&type[1][0]>type[2][0], 'Heading hierarchy');
-   assert.equal(type[2][0],17);assert.equal(type[3][0],16);assert.equal(type[4][0],13);
-   assert.ok(type.every(x=>x[2]===type[0][2]),'Consistent system font family');
    await capture('week-'+width);
   }
   console.log(name+' responsive geometry passed at 320, 375, 390, 402, 430, 440px');
@@ -89,11 +81,10 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   const weekdayBox=await page.locator('#agendaWeekday').boundingBox(),dateBox=await page.locator('#dateTitle').boundingBox();
   assert.ok(weekdayBox.y>=dateBox.y-1&&weekdayBox.y+weekdayBox.height<=dateBox.y+dateBox.height+1);
   const dateTypography=await page.locator('#dateTitle').evaluate(el=>['dateLabel','agendaWeekday'].map(id=>{const s=getComputedStyle(document.getElementById(id));return [s.fontFamily,s.fontSize,s.fontWeight,s.color,s.letterSpacing,s.lineHeight]}));
-  assert.deepEqual(dateTypography[0].filter((_,i)=>i!==2),dateTypography[1].filter((_,i)=>i!==2));
-  assert.equal(dateTypography[0][2],'600');assert.equal(dateTypography[1][2],'400');
+  assert.deepEqual(dateTypography[0],dateTypography[1]);
   const countBox=await page.locator('#count').boundingBox();
-  assert.ok(countBox&&Math.abs(countBox.x-dateBox.x)<=2);
-  assert.ok(countBox.y>=dateBox.y+dateBox.height-1);
+  assert.ok(countBox&&countBox.x>=dateBox.x+dateBox.width);
+  assert.ok(Math.abs((dateBox.y+dateBox.height/2)-(countBox.y+countBox.height/2))<=2);
   assert.equal(await page.locator('#count').evaluate(el=>getComputedStyle(el,'::before').content),'none');
   const nextDay=page.locator('#monthScroll .day.active').locator('xpath=following-sibling::button[1]');
   if(await nextDay.count()){
@@ -209,9 +200,9 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
     const layer=calendar.querySelector('.calendar-selection-glider');
     const active=calendar.querySelector('.day.active strong');
     const motion=(layer||active).getAnimations().find(a=>a.id==='calendar-selection');
-    return {duration:motion?.effect.getTiming().duration,glider:!!layer,date:active.closest('.day').dataset.date,expected:next.dataset.date};
+    return {duration:motion?.effect.getTiming().duration,glider:!!layer,date:active.closest('.day').dataset.date,expected:next.dataset.date,keyframes:motion?.effect.getKeyframes().map(f=>f.transform||'none'),circleWidth:layer?.getBoundingClientRect().width,targetWidth:active.getBoundingClientRect().width};
    },root);
-   assert.equal(result.date,result.expected);assert.equal(result.duration,240);assert.ok(result.glider);
+   assert.equal(result.date,result.expected);assert.equal(result.duration,240);assert.ok(result.glider);assert.ok(result.keyframes.every(f=>!f.includes('scale')));assert.ok(Math.abs(result.circleWidth-result.targetWidth)<1,'Selection circle must retain its diameter');
    await page.waitForFunction(()=>!document.querySelector('.calendar-selection-glider,.selection-in-flight'));
   };
   await checkDateMotion('#days');

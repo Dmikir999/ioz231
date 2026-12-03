@@ -50,8 +50,7 @@ function animateSelection(previous){
   layer.setAttribute('aria-hidden','true');
   Object.assign(layer.style,{left:(to.left-bounds.left+root.scrollLeft-root.clientLeft)+'px',top:(to.top-bounds.top+root.scrollTop-root.clientTop)+'px',width:to.width+'px',height:to.height+'px',backgroundColor:color});
   root.append(layer);state.layer=layer;number.classList.add('selection-in-flight');
-  const ratio=previous.rect.width/to.width;
-  primary=run(layer,[{transform:'translate3d('+dx+'px,'+dy+'px,0) scale('+ratio+')',backgroundColor:previous.color},{transform:'translate3d(0,0,0) scale(1)',backgroundColor:color}]);
+  primary=run(layer,[{transform:'translate3d('+dx+'px,'+dy+'px,0)',backgroundColor:previous.color},{transform:'translate3d(0,0,0)',backgroundColor:color}]);
   const ink=getComputedStyle(root).getPropertyValue(number.closest('.today')?'--red':'--ink').trim()||'#1c1c1e';
   run(number,[{webkitTextFillColor:ink,offset:0},{webkitTextFillColor:ink,offset:.34},{webkitTextFillColor:'#fff',offset:.76},{webkitTextFillColor:'#fff',offset:1}]);
   if(previous.number.isConnected&&root.contains(previous.number)&&previous.number!==number){
@@ -59,7 +58,7 @@ function animateSelection(previous){
    run(previous.number,[{webkitTextFillColor:'#fff',offset:0},{webkitTextFillColor:oldInk,offset:.5},{webkitTextFillColor:oldInk,offset:1}]);
   }
  }else{
-  primary=run(number,[{transform:'scale(.84)',opacity:.78},{transform:'scale(1.035)',opacity:1,offset:.72},{transform:'scale(1)',opacity:1}]);
+  primary=run(number,[{opacity:.72},{opacity:1}]);
  }
  primary.onfinish=()=>{if(selectionMotion===state)clearSelectionMotion()};
  primary.oncancel=()=>{if(selectionMotion===state)clearSelectionMotion()};
