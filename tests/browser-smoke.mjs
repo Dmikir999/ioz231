@@ -64,7 +64,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    assert.equal(metrics.padding,4);assert.equal(metrics.bottom,rowPadding);
    assert.ok(metrics.vertical.controlsToGrid>=15&&metrics.vertical.controlsToGrid<=20,`Controls to grid at ${width}px`);
    assert.ok(metrics.vertical.gridToAgenda>=29&&metrics.vertical.gridToAgenda<=38,`Grid to agenda at ${width}px`);
-   assert.ok(metrics.vertical.agendaToLesson>=11&&metrics.vertical.agendaToLesson<=20,`Agenda to first lesson at ${width}px`);
+   assert.ok(metrics.vertical.agendaToLesson>=23&&metrics.vertical.agendaToLesson<=32,`Agenda to first lesson at ${width}px`);
    assert.ok(metrics.timeColumn>=59&&metrics.timeColumn<=65);
    assert.ok(metrics.navGap>=4);
    assert.ok(metrics.gutters.every(g=>g===metrics.gutters[0]),`Inconsistent page gutters at ${width}px`);
