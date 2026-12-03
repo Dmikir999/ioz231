@@ -60,7 +60,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    });
    assert.ok(metrics.targets.every(t=>t.w>=43.5&&t.h>=43.5&&t.right<=width+1),`Touch target or overflow at ${width}px`);
    assert.ok(Math.max(...metrics.days)-Math.min(...metrics.days)<=1,`Unequal week columns at ${width}px`);
-   const rowPadding=width<=375?18:20;
+   const rowPadding=16; // Deployed compact agenda rows.
    assert.equal(metrics.padding,4);assert.equal(metrics.bottom,rowPadding);
    assert.ok(metrics.vertical.controlsToGrid>=15&&metrics.vertical.controlsToGrid<=20,`Controls to grid at ${width}px`);
    assert.ok(metrics.vertical.gridToAgenda>=29&&metrics.vertical.gridToAgenda<=38,`Grid to agenda at ${width}px`);
@@ -144,15 +144,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   await page.locator('#viewToggle').click();
   await page.locator('#monthModes [data-mode="short"]').click();
   await page.locator('#monthScroll').waitFor();
-  await page.evaluate(()=>document.documentElement.style.setProperty('--status-bar-safe-top','44px'));
-  const cover=await page.evaluate(()=>{
-   const el=document.querySelector('.status-bar-fill'),s=getComputedStyle(el),b=el.getBoundingClientRect();
-   return {style:[s.position,s.height,s.pointerEvents,s.backgroundColor],top:b.top,left:b.left,right:b.right,viewport:document.documentElement.clientWidth,aria:el.getAttribute('aria-hidden')};
-  });
-  assert.deepEqual(cover.style,['fixed','44px','none','rgb(255, 255, 255)']);
-  assert.ok(Math.abs(cover.top)<=1&&Math.abs(cover.left)<=1&&Math.abs(cover.right-cover.viewport)<=1,'Status bar covers full viewport width');
-  assert.equal(cover.aria,'true');
-  await page.evaluate(()=>document.documentElement.style.removeProperty('--status-bar-safe-top'));
+  assert.equal(await page.locator('.status-bar-fill').count(),0,'Do not cover the calendar with a separate status-bar overlay');
   await page.locator('#monthToggle').click();
   await page.locator('#days .day.active').waitFor();
   const filter=page.locator('#calendarSubjectToggle');
