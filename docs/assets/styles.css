@@ -1466,3 +1466,86 @@ header .view-toggle[aria-expanded=true],header #calendarSubjectToggle[aria-expan
 @media(max-width:520px){
  .lesson{--lesson-time-column:48px;--lesson-column-gap:10px}
 }
+
+/* Canonical typography contract — semantic roles, not per-screen overrides.
+   Keep the OS font, user text scale, and existing layout/interaction geometry.
+   Values below are the authoritative responsive type tokens. */
+:root{
+ font-family:-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,Arial,sans-serif;
+ font-synthesis:weight;
+ --weight-regular:400;--weight-medium:500;--weight-semibold:600;--weight-bold:700;
+ --type-app:1.75rem;--type-date:1.375rem;--type-group:.875rem;
+ --type-subject:1.0625rem;--type-start:1.0625rem;--type-end:.8125rem;
+ --type-meta:.875rem;--type-count:.8125rem;--type-weekday:.8125rem;
+ --type-week-number:1.25rem;--type-month-control:1rem;--type-today:.9375rem;
+ --type-menu:1rem;--type-support:.8125rem;--type-notice:.75rem;--type-message:.875rem;
+ --type-month-panel:.9375rem;--type-range:.875rem;
+ --type-overview:clamp(.625rem,2.8vw,.8125rem);
+ --type-overview-split:clamp(.5625rem,2.4vw,.6875rem);
+ --type-overview-time:clamp(.5625rem,2.6vw,.75rem);
+ --lh-heading:1.2;--lh-subject:1.35;--lh-time:1.25;
+ --lh-meta:1.4;--lh-teacher:1.4;--lh-notice:1.4;--lh-support:1.5;
+}
+@media(max-width:375px){
+ :root{--type-app:clamp(1.25rem,6.2vw,1.5rem);--type-group:.8125rem;
+ --type-overview:.59375rem;--type-overview-split:.5625rem}
+}
+@media(max-width:360px){
+ :root{--type-date:1.1875rem;--type-month-control:.875rem;--type-range:.75rem;--type-today:.8125rem}
+}
+@media(min-width:521px) and (max-width:850px){
+ :root{--type-app:1.875rem;--type-date:1.625rem;--type-week-number:1.375rem;--type-subject:1.125rem}
+}
+@media(min-width:851px){
+ :root{--type-app:2.125rem;--type-date:1.75rem;--type-group:1rem;
+ --type-week-number:1.5rem;--type-weekday:.875rem;--type-month-control:1.0625rem;
+ --type-range:1rem;--type-today:1rem;--type-subject:1.125rem;--type-start:1.125rem;--type-meta:.9375rem}
+}
+header .appname{font-size:var(--type-app);font-weight:var(--weight-bold);line-height:var(--lh-heading);letter-spacing:-.025em}
+header .group{font-size:var(--type-group);font-weight:var(--weight-regular);line-height:var(--lh-meta);letter-spacing:normal}
+.section-top #dateTitle{font-size:var(--type-date);font-weight:var(--weight-semibold);line-height:1.4;letter-spacing:-.015em}
+.section-top .agenda-weekday{font:inherit;letter-spacing:inherit}
+.section-top #count,.section-top #count .filter-reset{font-size:var(--type-count);font-weight:var(--weight-regular);line-height:var(--lh-meta)}
+.calendar-section .controls .month-toggle strong{font-size:min(var(--type-month-control),clamp(.875rem,3.8vw,1.0625rem));font-weight:var(--weight-medium);line-height:var(--lh-time);letter-spacing:-.01em}
+.calendar-section .controls .month-toggle .range-label{font-size:min(var(--type-range),clamp(.75rem,3.3vw,.875rem));letter-spacing:-.015em}
+.calendar-section .week-nav .today-button,.calendar-section .week-nav .today-button[data-return-needed]{font-size:var(--type-today);font-weight:var(--weight-medium);line-height:var(--lh-time)}
+.calendar-section :is(#days,.week-swipe-preview) .day strong,
+.calendar-open-layer .day strong,.calendar-section .month-panel .day strong,.calendar-fold-layer .month-panel .day strong,
+:is(#monthOverview,.overview-week-preview) .day strong{
+ font-size:var(--type-week-number);font-weight:var(--weight-medium);letter-spacing:normal;font-variant-numeric:tabular-nums
+}
+.calendar-section :is(#days,.week-swipe-preview) .day span,.calendar-open-layer .day span,
+.month-panel .month-weekday,:is(#monthOverview,.overview-week-preview) .month-weekday{
+ font-size:var(--type-weekday);font-weight:var(--weight-regular);line-height:var(--lh-meta)
+}
+.month-panel-title,.detailed-month-panel>.month-panel-title,.month-panel>.month-panel-title{
+ font-size:var(--type-month-panel);font-weight:var(--weight-medium);line-height:var(--lh-meta)
+}
+.lesson .subject{font-size:var(--type-subject);font-weight:var(--weight-regular);line-height:var(--lh-subject);letter-spacing:normal}
+.lesson .time-start,.lesson .time-end{font-weight:var(--weight-regular);line-height:var(--lh-time);letter-spacing:normal;font-variant-numeric:tabular-nums}
+.lesson .time-start{font-size:var(--type-start)}
+.lesson .time-end{font-size:var(--type-end)}
+.lesson .chip,.lesson .chip.room,.lesson .teacher{font-size:var(--type-meta);font-weight:var(--weight-regular);line-height:var(--lh-meta)}
+.lesson .change-badge,.lesson .final-semester-badge{font-size:var(--type-notice);font-weight:var(--weight-medium);line-height:var(--lh-notice)}
+header :is(.view-menu button,.subject-chip),header :is(.view-menu button,.subject-chip)[aria-pressed=true]{
+ font-size:var(--type-menu);font-weight:var(--weight-regular);line-height:var(--lh-meta)
+}
+header .subject-hint,header .subject-hint-copy p{font-size:var(--type-message);font-weight:var(--weight-regular);line-height:var(--lh-meta)}
+header .subject-hint-copy strong{font-size:var(--type-menu);font-weight:var(--weight-semibold);line-height:var(--lh-meta)}
+:is(#monthOverview,.overview-week-preview) .overview-pair{font-size:var(--type-overview);font-weight:var(--weight-medium);line-height:1.15}
+:is(#monthOverview,.overview-week-preview) .overview-split .overview-pair{font-size:var(--type-overview-split)}
+:is(#monthOverview,.overview-week-preview) .overview-time{font-size:var(--type-overview-time);font-weight:var(--weight-regular)}
+:is(#monthOverview,.overview-week-preview) .overview-pair small{font-size:var(--type-overview-time);font-weight:var(--weight-regular)}
+.overview-dialog h2{font-size:var(--type-date);font-weight:var(--weight-semibold);line-height:var(--lh-heading)}
+.overview-dialog .overview-detail-time{font-size:var(--type-start);font-weight:var(--weight-regular)}
+.overview-dialog .overview-detail-date,.overview-detail-meta p,.overview-detail-teacher{font-size:var(--type-meta);font-weight:var(--weight-regular);line-height:var(--lh-meta)}
+.alert,.empty p,.review,.more summary{font-size:var(--type-message);font-weight:var(--weight-regular);line-height:var(--lh-support)}
+.alert strong,.empty strong,.review strong,.more summary{font-weight:var(--weight-medium)}
+.empty strong{font-size:var(--type-subject)}
+.review time{font-size:var(--type-notice)}
+footer,footer .verification .source-tag,footer .footer-disclaimer,footer .footer-links a{
+ font-size:var(--type-support);font-weight:var(--weight-regular);line-height:var(--lh-support)
+}
+footer .footer-version-label{font-size:var(--type-notice);font-weight:var(--weight-regular)}
+footer #updated,footer .refresh{font-size:var(--type-message);font-weight:var(--weight-medium);line-height:var(--lh-meta)}
+footer .footer-heading{font-size:var(--type-support);font-weight:var(--weight-medium)}
