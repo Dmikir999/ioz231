@@ -1,0 +1,36 @@
+name: Сверка публикаций ВК с расписанием ИОЗ-231
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/vk-gap-watch.yml', 'scripts/vk_gap_watch.py']
+  schedule:
+    - cron: '13,43 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: ioz231-vk-gap-watch
+  cancel-in-progress: false
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compare original posts with published calendar
+        env:
+          VK_TOKEN: ${{ secrets.VK_TOKEN }}
+        run: |
+          python -m scripts.vk_gap_watch > "$RUNNER_TEMP/vk-gap-watch.json"
+          printf "VK_GAP_WATCH "
+          cat "$RUNNER_TEMP/vk-gap-watch.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vk-gap-watch
+          path: ${{ runner.temp }}/vk-gap-watch.json
+          retention-days: 3

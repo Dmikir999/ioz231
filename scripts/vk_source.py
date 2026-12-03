@@ -1,6 +1,7 @@
 """VK transport and reversible cache reconciliation. Network failures never imply deletion."""
 import json
 import os
+import re
 import time
 from datetime import datetime, timedelta, date
 from urllib.parse import urlencode
@@ -123,6 +124,36 @@ def has_external_content(post):
     return bool(post.get('attachments') or post.get('copy_history'))
 
 
+# These announcements might affect the group, but the statement alone
+# cannot prove it. Keep them out of active_posts and the lesson resolver.
+GENERAL_SCOPE = re.compile(
+    r'\b(?:все(?:х|м|ми)?\s+(?:групп\w*|курс\w*|студент\w*|поток\w*|заняти\w*|пар\w*)'
+    r'|весь\s+(?:поток|курс)|(?:курс\s+)?(?:[1-6](?:[-– ]?(?:й|го|му|м))?|I{1,3}|IV|VI?)\s*курс\w*'
+    r'|(?:для\s+)?всего\s+потока)\b', re.I)
+TIMETABLE_CHANGE = re.compile(
+    r'\b(?:отмен\w*|перен[её]с\w*|перенос\w*|вместо|замен\w*'
+    r'|не\s+состо\w*|измен\w*\s+(?:в\s+)?(?:расписани\w*|аудитори\w*))\b', re.I)
+TIMETABLE_WORD = re.compile(
+    r'\b(?:заняти\w*|пар(?:а|ы|у|е|ой|ам|ах)?|лекци\w*|практ\w*|семинар\w*|аудитори\w*|расписани\w*)\b',
+    re.I)
+EXPLICIT_GROUP = re.compile(
+    r'(?:#[А-ЯЁA-Z]{2,}[\s_–—-]*|(?<![А-ЯЁA-Z0-9])[А-ЯЁA-Z]{2,}[-_–—]\s*'
+    r'|\b(?:ИОЗ|ИЯЗ|ИСТ|ИСТОБЩ)\s+)[0-9]{3}(?![0-9])', re.I)
+
+
+def uncertain_scope(post, periods):
+    text = ' '.join(post.get('text','').split())
+    return bool(GENERAL_SCOPE.search(text) and TIMETABLE_CHANGE.search(text)
+                and TIMETABLE_WORD.search(text) and not EXPLICIT_GROUP.search(text)
+                and in_semester(post, periods))
+
+
+REVIEW_REASONS = {
+    'attachment_review': 'Вложение или репост без подтверждённой группы',
+    'scope_review': 'Общее изменение без номера группы; принадлежность ИОЗ-231 не подтверждена',
+}
+
+
 def snapshot(post):
     return {'id':post['id'],'owner_id':OWNER,'date':post['date'],'edited':post.get('edited',0),
             'text':post['text'],'attachments':[{'type':a.get('type','unknown') if isinstance(a,dict) else 'unknown'} for a in post.get('attachments',[])],
@@ -162,11 +193,13 @@ def sync_history(previous, recent, lookup, periods, *, applied_links=()):
                               and (post_url(old) in applied_links or old.get('retain_applied') is True)}
             continue
         if not _target(post['text']):
-            if has_external_content(post) and in_semester(post,periods):
+            review_state = ('attachment_review' if has_external_content(post) and in_semester(post,periods)
+                            else 'scope_review' if uncertain_scope(post, periods) else None)
+            if review_state:
                 if old and (post_url(old) in applied_links or old.get('retain_applied') is True):
-                    known[ident]={**old,'state':'unavailable','unavailable_reason':'attachment_review','retain_applied':True}
+                    known[ident]={**old,'state':'unavailable','unavailable_reason':review_state,'retain_applied':True}
                 else:
-                    known[ident]={**snapshot(post),'state':'attachment_review'}
+                    known[ident]={**snapshot(post),'state':review_state}
                 continue
             if old:
                 known[ident]={**snapshot(post),'state':'irrelevant'}
@@ -174,11 +207,11 @@ def sync_history(previous, recent, lookup, periods, *, applied_links=()):
         known[ident]=snapshot(post)
     warnings=[]
     for p in known.values():
-        if p.get('state')=='attachment_review' and in_semester(p,periods):
-            warnings.append(f'Публикация VK №{p["id"]}: вложение или пересланная запись без подтверждённой группы; требуется сверка.')
+        if p.get('state') in REVIEW_REASONS and in_semester(p,periods):
+            warnings.append(f'Публикация VK №{p["id"]}: {REVIEW_REASONS[p["state"]]}; требуется сверка.')
         if p.get('state')!='unavailable' or not in_semester(p,periods):
             continue
-        cause={'deleted':'удалена','attachment_review':'изменена на вложение без подтверждённой группы'}.get(p.get('unavailable_reason'),'не возвращается API')
+        cause={'deleted':'удалена','attachment_review':'изменена на вложение без подтверждённой группы','scope_review':'изменена на общее объявление без номера группы'}.get(p.get('unavailable_reason'),'не возвращается API')
         action=('Сохранено последнее подтверждённое изменение; требуется сверка.'
                 if p.get('retain_applied') else 'Изменение не применяется; требуется сверка.')
         warnings.append(f'Публикация VK №{p["id"]}: {cause}. {action}')
