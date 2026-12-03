@@ -17,6 +17,28 @@ let selected=readSavedDate(),schedule=null,expanded=false,viewMonth=selected.sli
 let monthMode='short';
 try{if(localStorage.getItem('ioz231:calendarMode')==='long')monthMode='long'}catch{}
 const detailed=()=>monthMode==='long';
+ // iPhone uses a genuine HTML select, allowing WebKit to present its system picker.
+ const iphonePicker=/iPhone|iPod/i.test(navigator.userAgent)&&/AppleWebKit/i.test(navigator.userAgent);
+ function nativePicker(buttonId,id,label,options,change){
+  if(!iphonePicker)return null;
+  const button=$(buttonId),host=button.parentElement,picker=document.createElement('select');
+  picker.id=id;picker.setAttribute('aria-label',label);
+  picker.style.cssText='position:absolute;inset:0 auto auto 0;width:44px;height:44px;opacity:0;z-index:2;cursor:pointer;font-size:16px;margin:0;padding:0;';
+  // The host may be larger than the button; anchor the select to the button itself.
+  button.style.position='relative';
+  button.insertAdjacentElement('afterend',picker);
+  const position=()=>{picker.style.left=button.offsetLeft+'px';picker.style.top=button.offsetTop+'px';picker.style.width=button.offsetWidth+'px';picker.style.height=button.offsetHeight+'px'};
+  position();if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(position);observer.observe(button);observer.observe(host)}window.addEventListener('resize',position,{passive:true});
+  button.tabIndex=-1;button.setAttribute('aria-hidden','true');
+  picker.replaceChildren(...options.map(([value,text])=>new Option(text,value)));
+  picker.addEventListener('change',()=>change(picker.value));
+  return picker;
+ }
+ const nativeView=nativePicker('viewToggle','nativeViewPicker','Вид календаря',[['short','Компактный'],['long','Подробный']],value=>chooseMonthMode(value));
+ const nativeSubject=nativePicker('calendarSubjectToggle','nativeSubjectPicker','Фильтр по предметам',[['','Все предметы']],value=>chooseCalendarSubject(value));
+ if(nativeView)nativeView.value=monthMode;
+ if(nativeSubject)nativeSubject.addEventListener('pointerdown',()=>dismissSubjectHint(),{passive:true});
+
 function setViewMenu(open,focus=false){if(open)setSubjectStripOpen(false);$('monthModes').hidden=!open;$('viewToggle').setAttribute('aria-expanded',String(open));if(focus)$('viewToggle').focus({preventScroll:true})}
 $('viewToggle').onclick=()=>setViewMenu($('monthModes').hidden);
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#viewPicker'))setViewMenu(false)},{passive:true});
@@ -24,6 +46,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('monthModes').hi
 function updateCalendarControls(){
  $('viewToggle').setAttribute('aria-label','Вид календаря: '+(detailed()?'подробный':'компактный'));
  for(const el of $('viewToggle').querySelectorAll('[data-icon]'))el.hidden=el.dataset.icon!==monthMode;
+ if(nativeView)nativeView.value=monthMode;
  $('monthModes').dataset.mode=monthMode;
  for(const b of $('monthModes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.mode===monthMode));
  const label=calendarLabel(selected,expanded,viewMonth),labelEl=$('weekLabel');
@@ -127,6 +150,7 @@ function refreshCalendarSubject(){
  if(calendarSubject&&!options.has(calendarSubject))calendarSubject='';
  const labels=[['','Все предметы'],...[...options].sort((a,b)=>a[1].localeCompare(b[1],'ru'))];
  const fingerprint=JSON.stringify(labels);
+ if(nativeSubject){if(nativeSubject.dataset.options!==fingerprint){nativeSubject.replaceChildren(...labels.map(([key,label])=>new Option(label,key)));nativeSubject.dataset.options=fingerprint;}nativeSubject.value=calendarSubject;}
  if(list.dataset.options!==fingerprint){
   const scroll=list.scrollLeft,fragment=document.createDocumentFragment();
   for(const [key,label] of labels){
@@ -439,7 +463,8 @@ function setMonthExpanded(value){
  expanded=value;viewMonth=selected.slice(0,7)+'-01';
  renderCalendar();if(fold)playMonthOpen(fold,height);else animateCalendar(0,height);
 }
-$('monthModes').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(!b)return;setViewMenu(false,true);if(b.dataset.mode===monthMode)return;cancelCalendarAnimations();cancelMonthMotion();monthMode=b.dataset.mode;try{localStorage.setItem('ioz231:calendarMode',monthMode)}catch{}if(detailed()&&expanded&&selected.slice(0,7)!==viewMonth.slice(0,7)){const today=todayMoscow();selected=today.slice(0,7)===viewMonth.slice(0,7)?today:viewMonth;saveSelectedDate();}render();});
+function chooseMonthMode(value){if(value===monthMode)return;cancelCalendarAnimations();cancelMonthMotion();monthMode=value;try{localStorage.setItem('ioz231:calendarMode',monthMode)}catch{}if(detailed()&&expanded&&selected.slice(0,7)!==viewMonth.slice(0,7)){const today=todayMoscow();selected=today.slice(0,7)===viewMonth.slice(0,7)?today:viewMonth;saveSelectedDate();}render();}
+$('monthModes').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(!b)return;setViewMenu(false,true);chooseMonthMode(b.dataset.mode);});
 bindCalendarGestures({ $, getState, setMonthExpanded, navigateMonth, findMonthPanel, navigateWeek, clearWeekMotion, clearSelectionMotion, trackWeekDrag, settleWeekPair, getWeekPreview });
 let lastCalendarToday=todayMoscow();
 function updateCalendarToday(){
