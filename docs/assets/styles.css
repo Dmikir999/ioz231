@@ -1413,3 +1413,41 @@ header .subject-chip::before{display:none}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
  header :is(.view-menu,.calendar-subject-strip){background:#f7f7f9;backdrop-filter:none;-webkit-backdrop-filter:none;border-color:var(--control-outline)}
 }
+
+/* Individual floating controls, inspired by the supplied iOS reference.
+   Preserve existing hit areas, SVG geometry, layout and native select overlays. */
+:root{--floating-control-shadow:0 6px 20px rgba(0,0,0,.065),0 1px 5px rgba(0,0,0,.025)}
+header .view-toggle,header #calendarSubjectToggle{
+ border:0;background:#fff;box-shadow:var(--floating-control-shadow);
+}
+.calendar-section .month-toggle::before,
+.calendar-section .week-nav :is(.icon-button,.month-step)::before,
+.calendar-section .week-nav .today-button[data-return-needed=false]::before,
+.calendar-section .week-nav .today-button[data-return-needed=true]::before{
+ background:#fff;border:0;box-shadow:var(--floating-control-shadow);
+}
+@media(max-width:520px){
+ header .view-toggle,header #calendarSubjectToggle{background:transparent;box-shadow:none}
+ header .view-toggle::before,header #calendarSubjectToggle::before{
+  background:#fff;border:0;box-shadow:var(--floating-control-shadow);
+ }
+}
+@media(hover:hover) and (pointer:fine){
+ .calendar-section .month-toggle:hover::before,
+ .calendar-section .week-nav :is(.icon-button,.month-step,.today-button):hover::before{background:var(--control-hover)}
+}
+.calendar-section .month-toggle:active::before,
+.calendar-section .week-nav :is(.icon-button,.month-step,.today-button):active::before{background:var(--control-pressed)}
+/* Keep the current active filter and open-menu cues. */
+header .view-toggle[aria-expanded=true],header #calendarSubjectToggle[aria-expanded=true]{background:var(--selection-fill)}
+@media(max-width:520px){
+ header .view-toggle[aria-expanded=true],header #calendarSubjectToggle[aria-expanded=true]{background:transparent}
+ header .view-toggle[aria-expanded=true]::before,header #calendarSubjectToggle[aria-expanded=true]::before,
+ header .calendar-subject-filter[data-active=true] #calendarSubjectToggle::before,
+ header .calendar-subject-filter[data-coach=true] #calendarSubjectToggle::before{background:var(--selection-fill)}
+ header .view-toggle:active::before,header #calendarSubjectToggle:active::before{background:var(--control-pressed)}
+}
+@media(prefers-contrast:more){
+ header .view-toggle,header #calendarSubjectToggle{outline:1px solid var(--ink)}
+ .calendar-section .month-toggle::before,.calendar-section .week-nav :is(.icon-button,.month-step,.today-button)::before{border:1px solid var(--ink)}
+}
