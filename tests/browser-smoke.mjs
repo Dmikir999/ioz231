@@ -24,7 +24,7 @@ if(output)fs.mkdirSync(output,{recursive:true});
 for(const [name,engine] of engines.filter(([name])=>!requested||requested===name)){
  const browser=await engine.launch();
  try{
-  const context=await browser.newContext({...devices['iPhone 13'],reducedMotion:'reduce'});
+  const context=await browser.newContext({...devices['iPhone 13'],userAgent:'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36',reducedMotion:'reduce'});
   await context.addInitScript(d=>{
    if(!sessionStorage.getItem('ioz231:selectedDate'))sessionStorage.setItem('ioz231:selectedDate',d);
    localStorage.setItem('mgpu-install-opt-out-v1','1');
@@ -312,6 +312,26 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    assert.equal(await vkCheck.isVisible(),false);
    await sourcePage.locator('#verification').getByText('Изменения ВКонтакте не проверены').waitFor();
   }finally{await sourceContext.close()}
+  const nativeContext=await browser.newContext({...devices['iPhone 13'],serviceWorkers:'block'});
+  try{
+   await nativeContext.addInitScript(d=>{sessionStorage.setItem('ioz231:selectedDate',d);localStorage.setItem('mgpu-install-opt-out-v1','1');localStorage.setItem('ioz231:subjectFilterCoachSeen:v1','1');},day);
+   const p=await nativeContext.newPage();await p.goto(url);await p.locator('.lesson').first().waitFor();
+   const mode=p.locator('#nativeViewPicker'),subject=p.locator('#nativeSubjectPicker');
+   for(const [picker,button] of [[mode,'#viewToggle'],[subject,'#calendarSubjectToggle']]){
+    assert.equal(await picker.evaluate(el=>el.tagName),'SELECT');
+    const a=await picker.boundingBox(),b=await p.locator(button).boundingBox();
+    assert.ok(a&&b&&Math.abs(a.x-b.x)<=1&&Math.abs(a.y-b.y)<=1&&a.width>=43.5&&a.height>=43.5,'Native picker covers its button');
+    assert.equal(await picker.evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el}),true);
+   }
+   await mode.selectOption('long');await p.locator('#monthOverview .overview-week').first().waitFor();
+   await mode.selectOption('short');await p.locator('#days .day.active').waitFor();
+   const value=await subject.locator('option').nth(1).getAttribute('value');
+   await subject.selectOption(value);await p.locator('#count .filter-reset').waitFor();
+   await subject.selectOption('');assert.equal(await p.locator('#count .filter-reset').count(),0);
+   assert.equal(await p.locator('#days .day.active').getAttribute('data-date'),day);
+   assert.equal(await p.locator('#monthModes').isVisible(),false);
+   assert.equal(await p.locator('#calendarSubjectStrip').getAttribute('data-open'),'false');
+  }finally{await nativeContext.close()}
   console.log(name+' browser smoke passed');
  }finally{await browser.close()}
 }
