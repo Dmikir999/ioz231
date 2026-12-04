@@ -4,7 +4,7 @@ import re
 
 GROUP_ID = r'[А-ЯЁA-Z]{2,}[ _‐‑–—−-]?\d{1,3}(?:\.\d+)?[мМзЗ]?(?!\w|\.\d)'
 TAG = re.compile(r'#(?P<id>'+GROUP_ID+r')', re.I)
-QUALIFIER = r'подгруппа\s+(?:(?:№|No)\s*)?\d+|КВ'
+QUALIFIER = r'подгрупп[ауые]\s+(?:(?:№|No)\s*)?\d+|КВ'
 GROUP_ITEM = r'#?'+GROUP_ID+r'(?:\s*,?\s*(?:'+QUALIFIER+r'))?'
 GROUP_LIST = GROUP_ITEM+r'(?:\s*,\s*'+GROUP_ITEM+r')*'
 QUALIFIED_TAG = re.compile(r'#?(?P<id>'+GROUP_ID+r')(?:\s*,?\s*(?P<sub>'+QUALIFIER+r'))?', re.I)

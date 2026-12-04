@@ -488,22 +488,63 @@ def split_subject_transfers(body, header, groups, subgroup, stamp):
 
 
 SUBGROUP_CLAUSE_CUT = re.compile(r',\s*(?:а|и)\s+(?=для\s+'+SUBGROUP_NUM+r')',re.I)
+SUBGROUP_LABEL = re.compile(
+    r'\b(\d+)(?:-й|-ой|-я|-ая)?\s+подгрупп[аыоеу]\b|'
+    r'\bподгрупп[аыоеу]\s*(?:(?:№|No)\s*)?(\d+)\b',re.I)
+SUBGROUP_SLOT = re.compile(r'(?:на\s+)?'+PAIR_RX.pattern+r'\s+для\s+'+SUBGROUP_NUM+r'\b',re.I)
+SUBGROUP_SLOT_CUT = re.compile(r',\s*(?:(?:а|и)\s+)?|\s+и\s+',re.I)
+TRAILING_SUBGROUP_LOCATION = re.compile(
+    r'\s*[.,:]?\s*(?:в\s+)?(?:ауд(?:\.|итории)?|каб\.|ад\.)\s*№?\s*'
+    +ROOM_NUMBER+r'\s*[.!]?\s*$',re.I)
+
+
+def shared_subgroup_slots(clause, stamp):
+    """Split one dated lesson statement with separately named destination slots."""
+    syntax=outside_quotes(clause)
+    if CANCEL.search(syntax) or MOVE.search(syntax) or negative_scope(clause,'') or re.search(r'\b(?:вместо|только)\b',syntax,re.I):
+        return None
+    first=PAIR_RX.search(syntax)
+    if not first:
+        return None
+    offset=first.start()
+    leading_on=re.search(r'\bна\s*$',syntax[:offset],re.I)
+    if leading_on:offset=leading_on.start()
+    prefix=clause[:offset].rstrip()
+    if (len(list(TEACHER.finditer(outside_quotes(prefix))))!=1
+            or len(list(SCHEDULED.finditer(outside_quotes(prefix))))!=1
+            or len(date_values(prefix,stamp))!=1 or time_values(prefix)
+            or SUBGROUP_LABEL.search(outside_quotes(prefix)) or ROOMS.search(outside_quotes(prefix))):
+        return None
+    tail=clause[offset:].strip()
+    location=TRAILING_SUBGROUP_LOCATION.search(tail)
+    if location:
+        tail=tail[:location.start()].rstrip()
+    arms=[arm.strip() for arm in split_outside(SUBGROUP_SLOT_CUT,tail.rstrip('.!'))]
+    if len(arms)<2 or not all(SUBGROUP_SLOT.fullmatch(arm) for arm in arms):
+        return None
+    ids=[next(x for x in SUBGROUP_LABEL.search(arm).groups() if x) for arm in arms]
+    if len(set(ids))!=len(ids):
+        return None
+    issue='Неясно, к какой подгруппе относится заключительная аудитория' if location else None
+    return [(prefix+' '+arm,issue) for arm in arms]
+
 
 def expand_clause(clause, stamp):
     try:
-        # Distinct dates and predicates are separate assertions. If the second
-        # arm relies on a shared date/teacher, only the existing narrowly
-        # defined restriction grammar may inherit those facts.
+        # Independent assertions keep their own predicates and dates.
         arms=list(split_outside(SUBGROUP_CLAUSE_CUT,clause))
         if (len(arms)>1 and all(re.search(r'для\s+'+SUBGROUP_NUM,arm,re.I)
                                and date_values(arm,stamp)
                                and (CANCEL.search(arm) or MOVE.search(arm) or SCHEDULED.search(arm))
                                for arm in arms)):
-            return arms
-        return split_restriction(clause,stamp)
+            return [(arm,None) for arm in arms]
+        slots=shared_subgroup_slots(clause,stamp)
+        if slots:
+            return slots
+        return [(arm,None) for arm in split_restriction(clause,stamp)]
     except ValueError:
         # Keep malformed date evidence for ordinary per-clause review.
-        return [clause]
+        return [(clause,None)]
 
 
 def parse_post(post):
@@ -518,19 +559,24 @@ def parse_post(post):
             operations.extend(dict(op,evidence=block.evidence(body)) for op in subject_transfers)
             continue
         clauses=(arm for original in split_clauses(body,header) for arm in expand_clause(original,post['date']))
-        for clause in clauses:
+        for clause,scope_issue in clauses:
             clause=clause.strip()
             if not clause:continue
             try:
-                op=parse_statement(clause,header,post['date'])
-                inline_sub=re.search(r'\b(?:для\s+)?(\d+)(?:-й|-ой|-я|-ая)?\s+подгрупп[аыоеу]\b',clause,re.I)
-                if not inline_sub:
-                    inline_sub=re.search(r'\bподгрупп[аыоеу]\s*(?:(?:№|No)\s*)?(\d+)\b',clause,re.I)
-                clause_sub=sub or ('подгруппа '+inline_sub[1] if inline_sub else None)
-                if not clause_sub and re.search(r'\bподгрупп\w*\b',clause,re.I):
-                    clause_sub='неуточнённая подгруппа'
-                if sub and inline_sub and sub.casefold()!='подгруппа '+inline_sub[1]:
+                syntax=outside_quotes(clause)
+                inline_ids={next(v for v in m.groups() if v) for m in SUBGROUP_LABEL.finditer(syntax)}
+                if len(inline_ids)>1:
+                    raise ValueError('Не удалось однозначно распределить пары между подгруппами')
+                inline_sub='подгруппа '+next(iter(inline_ids)) if inline_ids else None
+                if sub and inline_sub and sub.casefold()!=inline_sub:
                     raise ValueError('Строка и метка указывают разные подгруппы')
+                op=parse_statement(clause,header,post['date'])
+                clause_sub=sub or inline_sub
+                if not clause_sub and re.search(r'\bподгрупп\w*\b',syntax,re.I):
+                    clause_sub='неуточнённая подгруппа'
+                if scope_issue:
+                    op['flags'].append(scope_issue)
+                    op['text_issues'].append(scope_issue)
                 op.update(groups=groups,subgroup=clause_sub,text=clause,evidence=block.evidence(clause))
                 # Keep the pairing between individual dates and slots rather than
                 # collapsing two destinations into a flat date/slot cross product.
