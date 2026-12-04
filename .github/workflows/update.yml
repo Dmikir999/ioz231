@@ -1,6 +1,12 @@
 name: Обновление и публикация ИОЗ-231
+run-name: ${{ inputs.recovery_id && format('ioz231-recovery:{0}', inputs.recovery_id) || 'Обновление и публикация ИОЗ-231' }}
 on:
   workflow_dispatch:
+    inputs:
+      recovery_id:
+        description: Метка автоматического восстановления (для ручного запуска оставить пустой)
+        required: false
+        type: string
   schedule:
     - cron: '7,22,37,52 * * * *'
   push:
@@ -47,7 +53,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          # Delayed cron runs must start from the current published branch.
+          # Manual runs keep the exact SHA checked by the separate check job.
+          ref: ${{ github.event_name == 'schedule' && 'refs/heads/main' || github.sha }}
           fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
@@ -59,7 +67,7 @@ jobs:
         env:
           VK_TOKEN: ${{ secrets.VK_TOKEN }}
           XLSX_DIRECT_URL: ${{ secrets.XLSX_DIRECT_URL }}
-          FORCE_SNAPSHOT: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+          FORCE_SNAPSHOT: ${{ github.event_name == 'workflow_dispatch' && !inputs.recovery_id && '1' || '0' }}
         run: python -m scripts.engine
       - name: Проверить полученные данные
         run: node --test tests/frontend.test.mjs
@@ -84,6 +92,8 @@ jobs:
           excel=data.get('source_live') is True
           vk=data.get('vk_ok') is True
           text=f"Excel: {'OK' if excel else 'fallback'}; VK: {'OK' if vk else 'fallback'}; last full check: {data.get('sources_checked_at')}"
+          queue=data.get('vk_retry_queue',[])
+          text += f"; pending text changes: {len(queue)}"
           if not (excel and vk): print('::warning::'+text)
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as summary: summary.write(text+'\n')
           PY

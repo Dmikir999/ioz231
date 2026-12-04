@@ -55,6 +55,20 @@ def checked_items(value):
     return items
 
 
+
+def wall_head_evidence(items):
+    """Compare only data that can change timetable history, not view counters."""
+    return [
+        (p['id'],bool(p.get('is_deleted')),bool(p.get('is_pinned')),
+         None if p.get('is_deleted') else snapshot(p))
+        for p in items
+    ]
+
+
+class WallChanged(RuntimeError):
+    """The paginated wall changed while reading; no partial history is usable."""
+
+
 def fetch_vk_posts(*, since=None, max_pages=100):
     """Read overlapping pages up to a time boundary; fail closed on gaps."""
     def page(offset):
@@ -78,18 +92,31 @@ def fetch_vk_posts(*, since=None, max_pages=100):
     for _ in range(max_pages):
         count,items=(total,first) if offset==0 else page(offset)
         if count!=total or len(items)!=min(100,max(0,total-offset)):
-            raise RuntimeError('История VK изменилась или неполна')
-        if previous is not None and [p['id'] for p in previous[-10:]] != [p['id'] for p in items[:10]]:
-            raise RuntimeError('Разрыв страниц VK')
+            raise WallChanged('История VK изменилась или неполна')
+        if previous is not None and wall_head_evidence(previous[-10:]) != wall_head_evidence(items[:10]):
+            raise WallChanged('Разрыв страниц VK')
         rows.update((p['id'],p) for p in items)
         dated=[p['date'] for p in items if not p.get('is_deleted') and not p.get('is_pinned')]
         if offset+len(items)>=total or (dated and max(dated)<since):
-            if page(0)!=(total,first):
-                raise RuntimeError('Стена VK изменилась во время проверки')
+            check_count, check_first = page(0)
+            if check_count != total or wall_head_evidence(check_first) != wall_head_evidence(first):
+                raise WallChanged('Стена VK изменилась во время проверки')
             return list(rows.values())
         previous=items
         offset+=90
     raise RuntimeError('Превышен предел восстановления истории VK')
+
+
+def fetch_vk_history(*,since,max_pages=100):
+    """Retry a moving wall from page one, without combining partial attempts."""
+    for attempt in range(3):
+        try:
+            return fetch_vk_posts(since=since,max_pages=max_pages)
+        except WallChanged:
+            if attempt==2:
+                raise
+            time.sleep(2**attempt)
+
 
 
 def fetch_known_posts(ids):

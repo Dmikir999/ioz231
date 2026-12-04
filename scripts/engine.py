@@ -16,8 +16,12 @@ from scripts.validation import validate_entries, check_import_size, check_times
 from scripts.storage import read_json, write_json, write_snapshots
 from scripts.publication import should_publish
 from scripts.diagnostics import diagnostics
-from scripts.vk_source import fetch_vk_posts, fetch_known_posts, sync_history, active_posts, retained_links, in_semester, guard_rejected_revisions
+from scripts.vk_source import (
+    fetch_vk_history as fetch_vk_posts, fetch_known_posts, sync_history,
+    active_posts, retained_links, in_semester, guard_rejected_revisions,
+)
 from scripts.vk_excel_history import load_excel_history
+from scripts.vk_retry import retry_queue
 
 ROOT=Path(__file__).resolve().parent.parent
 DATA=ROOT/'data'
@@ -89,6 +93,7 @@ def run():
     prior_links=old.get('applied_change_links',[]) if not switching and old.get('group')==GROUP else []
     history=known
     vk_ok=False
+    wall_checked=False
     try:
         since=int(datetime.combine(periods[0][0]-timedelta(days=30), datetime.min.time(), tzinfo=TZ).timestamp())
         history, history_warnings=sync_history(known, fetch_vk_posts(since=since), fetch_known_posts, periods, applied_links=prior_links)
@@ -96,16 +101,46 @@ def run():
         warnings.extend(history_warnings)
         pending_history={'group':GROUP,'items':history}
         vk_ok=not any(p.get('state')=='unavailable' and in_semester(p,periods) for p in history)
+        wall_checked=True
     except Exception as exc:
         # Avoid publishing API URLs or credentials from exception messages.
         errors.append('VK: '+type(exc).__name__)
         relevant=active_posts(known, periods)
         LOG.warning('VK unavailable: %s; reason=%s', type(exc).__name__,
-                    str(exc) if type(exc) is RuntimeError and str(exc) in (
+                    str(exc) if isinstance(exc, RuntimeError) and str(exc) in (
                         'Не задан VK_TOKEN', 'VK не подтвердил запрос',
                         'История VK изменилась или неполна', 'Разрыв страниц VK',
                         'Стена VK изменилась во время проверки',
                         'Превышен предел восстановления истории VK') else 'transport_or_validation_failure')
+    # Do not publish a new decision based on an old VK or Excel snapshot.
+    # A complete wall scan may still warn about a single unavailable bulletin;
+    # revision/retention guards below handle those without freezing other posts.
+    compatible=(not switching and old.get('group')==GROUP and old.get('periods')==config['periods']
+                and old.get('source') in (None,source) and old.get('entries'))
+    queue_before=old.get('vk_retry_queue',[]) if compatible else []
+
+    def queue_inputs(items):
+        active=active_posts(items,periods)
+        seen={p['id'] for p in active}
+        return active+[p for p in items if p.get('state')=='unavailable' and p.get('id') not in seen
+                       and in_semester(p,periods)]
+
+    if compatible and not (source_live and wall_checked):
+        message='Сохранено последнее подтверждённое расписание; новые замены ждут сверки источников.'
+        # Keep source caches at the last accepted pair. Do not advance their
+        # proof timestamps when a different snapshot is only in memory.
+        clocks=check_times(old,now,source_live and pending_base is None,
+                           vk_ok and pending_history==posts_history)
+        fallback={**old,**clocks,'source_live':source_live,'vk_ok':vk_ok,
+                  'warnings':list(dict.fromkeys([message,*warnings])),'errors':errors,
+                  'vk_retry_queue':retry_queue(queue_before,queue_inputs(history),[],entries,now,verified=False,
+                                               registry=old.get('change_registry',[]),prior_posts=known)}
+        fallback['diagnostics']=diagnostics(fallback,now)
+        validate_entries(fallback['entries'],periods)
+        if should_publish(old,fallback,now,force=os.getenv('FORCE_SNAPSHOT')=='1'):
+            write_snapshots([(DOCS/'schedule.json',fallback)])
+        LOG.warning('%s',message)
+        return
     # Only the verified production adapter can modify published VK lesson rows.
     from scripts.vk_production import apply_verified_changes
     previous_base=base.get('entries',[]) if not switching and base.get('group')==GROUP else []
@@ -157,6 +192,9 @@ def run():
              'applied_change_links':sorted(set(applied)),
              'change_history':change_history,
              'change_registry':build_registry(history,periods,applied,notices,change_history,outcomes),
+               'vk_retry_queue':retry_queue(queue_before,queue_inputs(history),notices,entries,now,
+                                           verified=source_live and wall_checked,
+                                           registry=old.get('change_registry',[]),prior_posts=known),
              'warnings':warnings,'errors':errors}
     payload['diagnostics']=diagnostics(payload,now)
     destination=DOCS/'schedule.json'

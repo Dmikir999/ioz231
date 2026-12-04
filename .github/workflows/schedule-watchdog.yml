@@ -1,0 +1,59 @@
+name: Контроль свежести опубликованного расписания
+on:
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: io231-schedule-watchdog
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'Dmikir999/ioz231' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      needs_recovery: ${{ steps.status.outputs.needs_recovery }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Проверить публичный снимок и состояние импорта
+        id: status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python -m scripts.schedule_watchdog | tee "$RUNNER_TEMP/schedule-watchdog.json"
+          printf 'SCHEDULE_WATCHDOG '
+          cat "$RUNNER_TEMP/schedule-watchdog.json"
+          jq -r '"needs_recovery=\(.dispatch == true)"' "$RUNNER_TEMP/schedule-watchdog.json" >> "$GITHUB_OUTPUT"
+          echo "Watchdog: $(cat "$RUNNER_TEMP/schedule-watchdog.json")" >> "$GITHUB_STEP_SUMMARY"
+  recover:
+    needs: verify
+    if: github.repository == 'Dmikir999/ioz231' && github.ref == 'refs/heads/main' && github.event_name == 'schedule' && vars.SCHEDULE_RECOVERY_ENABLED == 'true' && needs.verify.outputs.needs_recovery == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Перепроверить и запросить один резервный импорт
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m scripts.schedule_watchdog --allow-dispatch
