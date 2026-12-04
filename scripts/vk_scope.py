@@ -35,6 +35,11 @@ def normalize_subgroup(value):
     return 'подгруппа '+re.search(r'\d+',value)[0]
 
 
+def outside_quotes(text):
+    """Mask quoted names/titles without moving evidence offsets."""
+    return QUOTED.sub(lambda match:' '*len(match[0]),text)
+
+
 def split_outside(pattern, text):
     """Split at recognized delimiters, not punctuation inside a quoted subject."""
     protected = tuple(m.span() for m in QUOTED.finditer(text))
