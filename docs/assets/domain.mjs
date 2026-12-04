@@ -13,7 +13,14 @@ function weekNavigationTarget(s,delta,today=todayMoscow()){
 }
 const monthFmt=new Intl.DateTimeFormat('ru-RU',{month:'long',timeZone:'UTC'});
 const capitalize=s=>s.charAt(0).toUpperCase()+s.slice(1);
-function calendarLabel(selected,expanded,viewMonth){
+function calendarLabel(selected,expanded,viewMonth,detailed=false){
+ if(detailed&&!expanded){
+  const first=monday(selected),last=daysFrom(first,6);
+  const a=date(first),b=date(last);
+  const text=typeof shortFmt.formatRange==='function'?shortFmt.formatRange(a,b):
+   (first.slice(0,7)===last.slice(0,7)?a.getUTCDate():shortFmt.format(a))+' – '+shortFmt.format(b);
+  return {text,range:true};
+ }
  const shown=date(expanded?viewMonth:selected);
  const monthLabel=capitalize(monthFmt.format(shown))+' '+shown.getUTCFullYear();
  return {text:monthLabel,range:false};

@@ -36,7 +36,7 @@ function updateCalendarControls(){
  if(nativeView)nativeView.value=monthMode;
  $('monthModes').dataset.mode=monthMode;
  for(const b of $('monthModes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.mode===monthMode));
- const label=calendarLabel(selected,expanded,viewMonth),labelEl=$('weekLabel');
+ const label=calendarLabel(selected,expanded,viewMonth,detailed()),labelEl=$('weekLabel');
  labelEl.textContent=label.text;labelEl.classList.toggle('range-label',label.range);
  labelEl.title=label.title||label.text;
  $('today').disabled=false;
@@ -120,7 +120,8 @@ function renderCalendar(){
   if(expanded)renderDetailedMonths();else{const root=$('monthOverview');if(root.dataset.multi==='true'){root.dataset.multi='false';root.dataset.fingerprint='';root.replaceChildren()}renderMonthOverview(root,{month:viewMonth,weekStart:monday(selected),selected,schedule,calendarSubject,dateSet,makeDateButton,updateDateButton,subjectShortNames})}
   return;
  }
- if(!expanded)cancelMonthMotion();
+ // Mode changes and month folding clear the old gesture before rendering.
+ // A week navigation render must keep its freshly captured slide preview.
  week.hidden=expanded;scroller.hidden=!expanded;$('monthViewport').hidden=!expanded;
  if(!expanded)monthTouching=false;
  updateCalendarControls();
@@ -158,7 +159,7 @@ const { load }=scheduleLoader;
 function getState(){return {selected,expanded,viewMonth,detailed:detailed()};}
 function monthTarget(month){const today=todayMoscow();return today.slice(0,7)===month.slice(0,7)?today:month}
 function renderMonthPreview(root,delta){
- const month=monthShift(viewMonth,delta),target=monthTarget(month);
+ const month=monthShift(viewMonth,delta),target=detailed()?selected:monthTarget(month);
  const panel=detailed()?detailedMonthPanel(month):makeMonthPanel(month,calendarDateSet());
  root.append(panel);
  if(detailed())updateDetailedPanel(panel);
@@ -208,7 +209,10 @@ function navigateMonth(delta,drag=0,velocity=0){
  const slide=width>0&&!reducedMotion()&&typeof root.animate==='function';
  const oldHeight=measureLessonHeight(),oldCalendarHeight=prepareCalendarAnimation();
  const outgoing=slide?buildWeekPreview(-delta,true):null;
- viewMonth=monthShift(viewMonth,delta);selected=monthTarget(viewMonth);saveSelectedDate();haptic();
+ viewMonth=monthShift(viewMonth,delta);
+ // In the detailed month, browsing is separate from selecting a date.
+ if(!detailed()){selected=monthTarget(viewMonth);saveSelectedDate()}
+ haptic();
  const changed=render();
  if(outgoing){
   const start=drag+delta*width,duration=drag?weekSettleDuration(start,width,velocity):MOTION.week;
@@ -239,7 +243,16 @@ function setMonthExpanded(value){
  expanded=value;viewMonth=selected.slice(0,7)+'-01';
  renderCalendar();if(fold)playMonthOpen(fold,height);else animateCalendar(0,height);
 }
-function chooseMonthMode(value){if(value===monthMode)return;cancelCalendarAnimations();cancelMonthMotion();monthMode=value;try{localStorage.setItem('ioz231:calendarMode',monthMode)}catch{}if(detailed()&&expanded&&selected.slice(0,7)!==viewMonth.slice(0,7)){const today=todayMoscow();selected=today.slice(0,7)===viewMonth.slice(0,7)?today:viewMonth;saveSelectedDate();}render();}
+function chooseMonthMode(value){
+ if(value===monthMode)return;
+ cancelCalendarAnimations();cancelMonthMotion();
+ monthTouching=false;
+ // A mode change starts in the selected day's week. Only the month control
+ // can expand the newly selected mode; neither date nor filter is reset.
+ expanded=false;viewMonth=selected.slice(0,7)+'-01';monthMode=value;
+ try{localStorage.setItem('ioz231:calendarMode',monthMode)}catch{}
+ render();
+}
 $('monthModes').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(!b)return;setViewMenu(false,true);chooseMonthMode(b.dataset.mode);});
 bindCalendarGestures({ $, getState, setMonthExpanded, navigateMonth, findMonthPanel, navigateWeek, clearWeekMotion, clearSelectionMotion, trackWeekDrag, settleWeekPair, getWeekPreview });
 let lastCalendarToday=todayMoscow();
