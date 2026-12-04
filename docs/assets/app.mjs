@@ -266,9 +266,13 @@ function backgroundCheck(minAge=120000){
  if(document.hidden||navigator.onLine===false||refresh.isBusy()||scheduleLoader.isLoading()||monthTouching)return;
  if(Date.now()-scheduleLoader.lastAttempt()>=minAge)load({background:true});
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateCalendarToday();backgroundCheck(60000)}});
-window.addEventListener('pageshow',()=>{updateCalendarToday();backgroundCheck(60000)});
-window.addEventListener('online',()=>backgroundCheck(0));
+function resumeSchedule(){
+ updateCalendarToday();backgroundCheck(60000);
+ if(!monthTouching)refresh.checkInterfaceOnResume();
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeSchedule()});
+window.addEventListener('pageshow',resumeSchedule);
+window.addEventListener('online',()=>{backgroundCheck(0);if(!monthTouching)refresh.checkInterfaceOnResume(0)});
 setInterval(()=>{if(!document.hidden){updateCalendarToday();backgroundCheck()}},30000);
 
 const initialBuild=document.querySelector('meta[name="app-build"]')?.content;

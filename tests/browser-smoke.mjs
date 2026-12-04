@@ -341,6 +341,43 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   assert.deepEqual(errors,[]);
   }catch(error){if(output)await capture('failure').catch(()=>{});throw error;}
   finally{await context.close();}
+  // Resume a still-open app with an old shell after a new deploy; preserve the chosen day.
+  const resumeContext=await browser.newContext({...devices['iPhone 13'],serviceWorkers:'block'});
+  try{
+   const p=await resumeContext.newPage();
+   await resumeContext.addInitScript(d=>{
+    if(!sessionStorage.getItem('ioz231:selectedDate'))sessionStorage.setItem('ioz231:selectedDate',d);
+    localStorage.setItem('ioz231:calendarMode','long');
+    localStorage.setItem('ioz231:subjectFilterCoachSeen:v1','1');
+    localStorage.setItem('mgpu-install-opt-out-v1','1');
+   },day);
+   const html=await (await fetch(url)).text();
+   const oldBuild=html.match(/name="app-build" content="([a-f0-9]{16})"/)[1];
+   const newBuild=oldBuild==='0123456789abcdef'?'fedcba9876543210':'0123456789abcdef';
+   const nextHTML=html.replace('name="app-build" content="'+oldBuild+'"','name="app-build" content="'+newBuild+'"');
+   let deployed=false,probes=0,reloads=0;
+   await p.route(u=>u.pathname==='/index.html'&&u.searchParams.has('interface'),async route=>{
+    probes++;
+    await route.fulfill({contentType:'text/html',body:deployed?nextHTML:html});
+   });
+   await p.route(u=>u.pathname==='/'&&u.searchParams.get('v')===newBuild,async route=>{
+    reloads++;
+    await route.fulfill({contentType:'text/html',body:nextHTML});
+   });
+   const initialProbe=p.waitForResponse(r=>r.url().includes('index.html?interface='));
+   await p.goto(url);await p.locator('#monthOverview .day.active').waitFor();
+   await initialProbe;
+   assert.equal(await p.locator('meta[name=app-build]').getAttribute('content'),oldBuild);
+   assert.equal(reloads,0);
+   deployed=true;
+   const resumed=p.waitForURL(u=>u.searchParams.get('v')===newBuild);
+   await p.evaluate(()=>{const now=Date.now.bind(Date);Date.now=()=>now()+31000;document.dispatchEvent(new Event('visibilitychange'));});
+   await resumed;await p.locator('#monthOverview .day.active').waitFor();
+   assert.equal(await p.locator('meta[name=app-build]').getAttribute('content'),newBuild);
+   assert.equal(await p.locator('#monthOverview .day.active').getAttribute('data-date'),day);
+   assert.equal(reloads,1);
+   assert.ok(probes>=2);
+  }finally{await resumeContext.close()}
   const incomingContext=await browser.newContext({serviceWorkers:'block'});
   try{
    await incomingContext.addInitScript(()=>sessionStorage.setItem('ioz231:selectedDate','2026-12-01'));
