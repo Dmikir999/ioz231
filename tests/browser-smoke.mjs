@@ -69,6 +69,19 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    assert.ok(metrics.navGap>=4);
    assert.ok(metrics.gutters.every(g=>g===metrics.gutters[0]),`Inconsistent page gutters at ${width}px`);
    await capture('week-'+width);
+   const button=page.locator('#monthToggle'),label=page.locator('#weekLabel');
+   const weekBox=await button.boundingBox();
+   assert.match(await label.innerText(),/\d.+[–—-].*\d/u);
+   const fontAndFit=()=>label.evaluate(el=>({px:parseFloat(getComputedStyle(el).fontSize),fits:el.scrollWidth<=el.clientWidth+1}));
+   const weekType=await fontAndFit();
+   assert.ok(Math.abs(weekType.px-Math.max(12,Math.min(width*.033,14)))<.02&&weekType.fits,'Week label keeps its original size and fits');
+   await button.tap();
+   assert.match(await label.innerText(),/^\p{L}+ \d{4}$/u);
+   const monthType=await fontAndFit();
+   assert.ok(Math.abs(monthType.px-Math.max(14,Math.min(width*.038,16)))<.02&&monthType.fits,'Month label keeps its original size and fits');
+   assert.deepEqual(await button.boundingBox(),weekBox);
+   await button.tap();
+   assert.deepEqual(await button.boundingBox(),weekBox);
   }
   console.log(name+' responsive geometry passed at 320, 375, 390, 402, 430, 440px');
   await page.setViewportSize(originalViewport);
@@ -167,7 +180,9 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   assert.equal(await page.locator('#weekLabel').evaluate(el=>el.classList.contains('range-label')),true);
   assert.match(await page.locator('#weekLabel').innerText(),/\d.+[–—-].*\d/u);
   assert.match(await page.locator('#monthToggle').getAttribute('aria-label'),/Раскрыть календарь месяца/);
+  const detailedWeekBox=await page.locator('#monthToggle').boundingBox();
   await page.locator('#monthToggle').click();
+  assert.deepEqual(await page.locator('#monthToggle').boundingBox(),detailedWeekBox);
   assert.equal(await page.locator('#weekLabel').evaluate(el=>el.classList.contains('range-label')),false);
   assert.match(await page.locator('#weekLabel').innerText(),/^\p{L}+ \d{4}$/u);
   assert.match(await page.locator('#monthToggle').getAttribute('aria-label'),/Свернуть календарь месяца/);

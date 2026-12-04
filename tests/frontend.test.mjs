@@ -10,12 +10,10 @@ test('calendar week and month boundaries',()=>{
  assert.equal(monthShift('2026-12-01',1),'2027-01-01');
  assert.equal(weekNavigationTarget('2026-12-07',-1,'2026-12-02'),'2026-12-02');
  assert.equal(weekNavigationTarget('2026-12-02',1,'2026-12-02'),'2026-12-07');
- assert.deepEqual(calendarLabel('2027-01-01',false,'2027-01-01'),{text:'Январь 2027',range:false});
- assert.deepEqual(calendarLabel('2026-12-31',false,'2026-12-01'),{text:'Декабрь 2026',range:false});
  assert.deepEqual(calendarLabel('2026-12-31',true,'2027-01-01'),{text:'Январь 2027',range:false});
 });
-test('detailed labels distinguish calendar week from full month',()=>{
- const heading=(selected,expanded=false,month=selected.slice(0,7)+'-01')=>calendarLabel(selected,expanded,month,true);
+test('labels distinguish calendar week from full month',()=>{
+ const heading=(selected,expanded=false,month=selected.slice(0,7)+'-01')=>calendarLabel(selected,expanded,month);
  assert.match(heading('2026-12-04').text,/^30.*нояб.*[–—-].*6.*дек/u);
  assert.match(heading('2026-12-08').text,/^7.*[–—-].*13.*дек/u);
  assert.match(heading('2027-01-01').text,/^28.*дек.*[–—-].*3.*янв/u);
