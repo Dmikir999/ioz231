@@ -355,10 +355,42 @@ def split_restriction(text, stamp):
     prefix=first[:teacher.end()]
     return [first,*[prefix+' '+arm for arm in other]]
 
+# Two named teachers, each immediately attached to its own pair. The shared
+# date and predicate can be repeated; the final room belongs only to its arm.
+NAMED_SLOT = r'на\s+'+PAIR_RX.pattern
+NAMED_LESSON = r'заняти[ея]\s+'+NAMED_TEACHER
+SLOT_PREDICATE = r'(?:состоится|состоятся|пройд[её]т|пройдут)'
+TWO_TEACHER_SLOT_CUT = re.compile(r',?\s+и\s+(?='+NAMED_SLOT+r'\s+)',re.I)
+FIRST_TEACHER_SLOT = re.compile(
+    r'(?P<prefix>.*?)\b(?P<slot>'+NAMED_SLOT+r')\s+(?P<verb>'+SLOT_PREDICATE+r')\s+'
+    +NAMED_LESSON+r'(?:\s*[,]?\s*'+ROOM_LOCATION+ROOM_NUMBER+r')?\s*$',re.I)
+NEXT_TEACHER_SLOT = re.compile(
+    NAMED_SLOT+r'\s+'+NAMED_LESSON+r'(?:\s*[,]?\s*'+ROOM_LOCATION+ROOM_NUMBER+r')?\s*[.!]?$',re.I)
+
+
+def split_named_teacher_slots(part):
+    arms=list(split_outside(TWO_TEACHER_SLOT_CUT,part))
+    if len(arms)!=2 or not NEXT_TEACHER_SLOT.fullmatch(arms[1].strip()):
+        return None
+    match=FIRST_TEACHER_SLOT.fullmatch(arms[0])
+    if not match:
+        return None
+    prefix=match['prefix'].strip()
+    if not (old.DATE_RE.search(prefix) or old.MONTH_RE.search(prefix)):
+        return None
+    if not slot_prefix(prefix.translate(str.maketrans('()','  '))):
+        return None
+    return arms[0],prefix+' '+match['verb']+' '+arms[1].strip()
+
+
 def split_clauses(body,header):
     # Split an explicit room list only when each side has its own named lesson.
     chunks=[]
     for part in split_outside(SENTENCE,body):
+        teacher_slots=split_named_teacher_slots(part)
+        if teacher_slots:
+            chunks.extend(teacher_slots)
+            continue
         if re.search(r'изменени[ея]\s+аудиторий',header,re.I):
             chunks.extend(re.split(r',\s*(?=(?:практ\.\s*)?(?:занятия?|лекци[яи])\s+)',part,flags=re.I))
         else:
@@ -391,6 +423,21 @@ NAMED_GROUP = re.compile(r'\bгрупп(?:а|ы|ой|е|у)\s+#?'+GROUP_ID+r'\b'
 WRITTEN_GROUP = re.compile(r'\b[А-ЯЁA-Z]{2,}[-_]\d{1,3}(?:\.\d+)?[мМзЗ]?\b', re.I)
 GROUP_SLOT = re.compile(PAIR_RX.pattern + r'\s+(?:с\s+группой|для\s+группы)\s+'
                         r'(?P<group>'+GROUP_ID+r')\b', re.I)
+# A bare group may qualify one named lesson under a cohort heading, but a
+# mention in prose or a quoted title cannot override the structural scope.
+INLINE_LESSON_GROUP = re.compile(
+    r'\b(?:заняти[ея]|лекци[яи]|практик[аи])\s+(?P<group>'+GROUP_ID+r')\s+(?='+RANK+r')',re.I)
+COHORT_LABEL = re.compile(r'([А-ЯЁA-Z]{2,})-(\d{2})')
+COHORT_MEMBER = re.compile(r'([А-ЯЁA-Z]{2,})-(\d{3})(?:\.\d+)?')
+
+
+def cohort_contains(heading, group):
+    if heading==group:
+        return True
+    outer=COHORT_LABEL.fullmatch(heading)
+    member=COHORT_MEMBER.fullmatch(group)
+    return bool(outer and member and outer[1]==member[1] and member[2].startswith(outer[2]))
+
 
 
 def assigned_group_slots(op, fragment):
@@ -562,8 +609,25 @@ def parse_post(post):
         for clause,scope_issue in clauses:
             clause=clause.strip()
             if not clause:continue
+            statement=clause
+            clause_groups=groups
+            review_groups=groups
             try:
                 syntax=outside_quotes(clause)
+                labels=list(INLINE_LESSON_GROUP.finditer(syntax))
+                if labels:
+                    explicit=list(dict.fromkeys(group_id(m['group']) for m in labels))
+                    review_groups=list(dict.fromkeys([*groups,*explicit]))
+                    match=labels[0]
+                    if (len(labels)!=1 or not slot_prefix(syntax[:match.start()].translate(str.maketrans('()','  ')))
+                            or not TEACHER.match(syntax,match.end())
+                            or not any(cohort_contains(g,explicit[0]) for g in groups)):
+                        raise ValueError('Группа в строке не согласуется с заголовком или областью занятия')
+                    clause_groups=explicit
+                    # Remove only the resolved label from the language input;
+                    # keep the exact printed statement for evidence.
+                    clause=clause[:match.start('group')]+clause[match.end('group'):]
+                    syntax=outside_quotes(clause)
                 inline_ids={next(v for v in m.groups() if v) for m in SUBGROUP_LABEL.finditer(syntax)}
                 if len(inline_ids)>1:
                     raise ValueError('Не удалось однозначно распределить пары между подгруппами')
@@ -577,7 +641,7 @@ def parse_post(post):
                 if scope_issue:
                     op['flags'].append(scope_issue)
                     op['text_issues'].append(scope_issue)
-                op.update(groups=groups,subgroup=clause_sub,text=clause,evidence=block.evidence(clause))
+                op.update(groups=clause_groups,subgroup=clause_sub,text=statement,evidence=block.evidence(statement))
                 # Keep the pairing between individual dates and slots rather than
                 # collapsing two destinations into a flat date/slot cross product.
                 if op['type']=='transfer':
@@ -626,7 +690,7 @@ def parse_post(post):
                         operations.append(item)
                 else:operations.append(op)
             except ValueError as exc:
-                unparsed.append({'groups':groups,'text':clause,'reason':str(exc),'evidence':block.evidence(clause)})
+                unparsed.append({'groups':review_groups,'text':statement,'reason':str(exc),'evidence':block.evidence(statement)})
     # Preserve attachments as an explicit unresolved source.
     if post.get('attachments'):unparsed.append({'reason':'Вложение требует отдельного распознавания'})
     return dict(post_id=post.get('id'),operations=operations,unparsed=unparsed,
