@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 import unittest
 from datetime import date, datetime, timezone
 from scripts.engine import GROUP, validate_entries, check_import_size, check_times
@@ -29,6 +31,20 @@ class PublicationValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_entries([self.row, {**self.row, 'id': 'test-2'}], self.periods)
         self.assertEqual(len(validate_entries([{**self.row, 'parallel_id': 'p'}, {**self.row, 'id': 'test-2', 'parallel_id': 'p'}], self.periods)), 2)
+
+    def test_shared_import_contract(self):
+        cases = json.loads(Path(__file__).with_name('entry_contract.json').read_text())
+        for sample in cases:
+            with self.subTest(case=sample['case']):
+                first = {**self.row, 'id': 'a', **sample['changes']}
+                rows = [first]
+                if 'second' in sample:
+                    rows.append({**first, **sample['second']})
+                if sample['imported'] is None:
+                    with self.assertRaises(ValueError):
+                        validate_entries(rows, self.periods)
+                else:
+                    self.assertEqual(len(validate_entries(rows, self.periods)), sample['imported'])
 
     def test_sudden_loss(self):
         check_import_size([0] * 100, [0] * 90)

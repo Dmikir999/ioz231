@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { monday, daysFrom, monthShift, weekNavigationTarget, calendarLabel, buildCalendarCounts } from '../docs/assets/domain.mjs';
+import { todayMoscow, monday, daysFrom, monthShift, weekNavigationTarget, calendarLabel, buildCalendarCounts } from '../docs/assets/domain.mjs';
 import { indexSchedule } from '../docs/assets/schedule-index.mjs';
 import { usableSchedule } from '../docs/assets/data.mjs';
 const data=JSON.parse(fs.readFileSync(new URL('../docs/schedule.json',import.meta.url),'utf8'));
@@ -58,4 +58,66 @@ test('day indexes and subject totals follow the current snapshot', () => {
  assert.equal(updated.finalBySubject.get('логика'),first);
  assert.equal(updated.calendarCounts('этика').size,0);
  assert.equal(updated.latestChanges.size,0);
+});
+
+test('browser side of the shared lesson contract', () => {
+ const cases=JSON.parse(fs.readFileSync(new URL('./entry_contract.json',import.meta.url)));
+ for(const sample of cases){
+  const first={id:'a',group:'ИОЗ-231',subject:'История',date:'2026-11-28',time:'15:40',end:'17:00',...sample.changes};
+  const entries=sample.second?[first,{...first,...sample.second}]:[first];
+  const snapshot={status:'ok',group:first.group,semester_start:first.date,semester_end:first.date,periods:[[first.date,first.date]],entries};
+  assert.equal(usableSchedule(snapshot),sample.browser,sample.case);
+ }
+});
+
+test('calendar transitions keep the viewed month independent of the selected day',async()=>{
+ const {selectDay,browseWeek,browseMonth,showSelectedMonth,followToday}=await import('../docs/assets/calendar-state.mjs');
+ assert.equal(todayMoscow(new Date('2026-12-31T20:59:59Z')), '2026-12-31');
+ assert.equal(todayMoscow(new Date('2026-12-31T21:00:00Z')), '2027-01-01');
+ const start={selected:'2026-12-31',viewMonth:'2026-12-01',expanded:true,detailed:true};
+ assert.deepEqual(browseMonth(start,1,'2027-01-03'),{...start,viewMonth:'2027-01-01'});
+ const compact=browseMonth({...start,detailed:false},1,'2027-01-03');
+ assert.equal(compact.selected,'2027-01-03');
+ const week=showSelectedMonth(start,false);
+ assert.equal(browseWeek(week,1,'2027-01-08').selected,'2027-01-08');
+ assert.equal(selectDay(week,'2027-01-02').viewMonth,'2027-01-01');
+ assert.equal(followToday(week,'2026-12-31','2027-01-01').selected,'2027-01-01');
+ assert.equal(followToday(start,'2026-12-31','2027-01-01'),start);
+ assert.equal(followToday(week,'2026-12-30','2026-12-31'),week);
+});
+
+test('overlapping refreshes share the request and a retry clears the previous error',async t=>{
+ const {createScheduleLoader}=await import('../docs/assets/schedule-loader.mjs');
+ let schedule=null, failed=false, deliver;
+ const calls=[];
+ const view={
+  start:()=>calls.push('start'),
+  updated:background=>{calls.push(['render',background]);return ()=>calls.push('finish-render')},
+  failed:()=>calls.push('error'),
+  finish:(ok,hasSchedule)=>calls.push(['finish',ok,hasSchedule])
+ };
+ const loader=createScheduleLoader({
+  view,getSchedule:()=>schedule,setSchedule:value=>{schedule=value},
+  getRefreshError:()=>failed,setRefreshError:value=>{failed=value},
+  request:()=>new Promise(resolve=>{deliver=resolve})
+ });
+ const first=loader.load({background:true});
+ assert.equal(loader.load(),first);
+ deliver(data);
+ assert.equal(await first,true);
+ assert.deepEqual(calls,['start',['render',true],'finish-render',['finish',true,false]]);
+ calls.length=0;
+ t.mock.method(console,'error',()=>{});
+ const invalid=loader.load();
+ deliver({});
+ assert.equal(await invalid,false);
+ assert.equal(schedule,data);
+ assert.equal(failed,true);
+ assert.deepEqual(calls,['start','error',['finish',false,true]]);
+ calls.length=0;
+ const retry=loader.load();
+ deliver(data);
+ assert.equal(await retry,true);
+ assert.equal(failed,false);
+ assert.deepEqual(calls,['start',['render',false],'finish-render',['finish',true,false]]);
 });

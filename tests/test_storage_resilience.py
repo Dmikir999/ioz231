@@ -1,3 +1,5 @@
+import os
+from unittest.mock import patch
 import tempfile
 import unittest
 from pathlib import Path
@@ -47,3 +49,23 @@ class StorageResilienceTests(unittest.TestCase):
             write_snapshots([(a,{'new':1}),(b,{'new':2})])
             self.assertEqual(read_json(a,{}),{'new':1})
             self.assertEqual(read_json(b,{}),{'new':2})
+
+    def test_failed_second_replace_can_be_retried(self):
+        from scripts.storage import write_snapshots
+        with tempfile.TemporaryDirectory() as directory:
+            first, second = (Path(directory) / name for name in ('base.json', 'schedule.json'))
+            snapshots = [(first, {'revision': 2}), (second, {'revision': 2})]
+            write_snapshots([(path, {'revision': 1}) for path, _ in snapshots])
+            replace = os.replace
+
+            def interrupt(source, target):
+                if target == second:
+                    raise OSError('interrupted')
+                replace(source, target)
+
+            with patch('scripts.storage.os.replace', side_effect=interrupt), self.assertRaises(OSError):
+                write_snapshots(snapshots)
+            self.assertEqual([read_json(path, {})['revision'] for path, _ in snapshots], [2, 1])
+            self.assertEqual(set(first.parent.iterdir()), {first, second})
+            write_snapshots(snapshots)
+            self.assertEqual([read_json(path, {})['revision'] for path, _ in snapshots], [2, 2])

@@ -3,7 +3,7 @@ const shortFmt=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',time
 const dnames=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
 const longNames=['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
 const moscowDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'});
-function todayMoscow(){const parts=moscowDateFormat.formatToParts(new Date());const obj=Object.fromEntries(parts.map(x=>[x.type,x.value]));return `${obj.year}-${obj.month}-${obj.day}`}
+function todayMoscow(now=new Date()){const parts=moscowDateFormat.formatToParts(now);const obj=Object.fromEntries(parts.map(x=>[x.type,x.value]));return `${obj.year}-${obj.month}-${obj.day}`}
 function date(s){return new Date(s+'T12:00:00Z')}
 function iso(d){return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`}
 function daysFrom(s,n){const d=date(s);d.setUTCDate(d.getUTCDate()+n);return iso(d)}

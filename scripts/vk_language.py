@@ -7,6 +7,7 @@ separate safe reconciliation stage. No times are assumed for pairs I-IV.
 from __future__ import annotations
 import re
 from datetime import date, datetime, timedelta
+from scripts.vk_contract import ParsedPost
 from scripts import domain as old
 
 from scripts.vk_scope import GROUP_ID, group_id, blocks, split_outside, outside_quotes
@@ -672,7 +673,7 @@ def recurring_cancellation(clause,header,stamp):
     return [notice,*cancellations]
 
 
-def parse_post(post):
+def parse_post(post) -> ParsedPost:
     operations=[];unparsed=[]
     for block in blocks(normalize(post.get('text',''))):
         groups,sub,header,body=list(block.groups),block.subgroup,block.header,block.body

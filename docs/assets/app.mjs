@@ -1,3 +1,5 @@
+import { browseMonth, browseWeek, followToday, selectDay, showSelectedMonth } from './calendar-state.mjs';
+import { createLoadView } from './load-view.mjs';
 import { indexSchedule } from './schedule-index.mjs';
 import { createDayButtons } from './calendar-days.mjs';
 import { nativePicker } from './native-picker.mjs';
@@ -8,7 +10,7 @@ import { createMotion, MOTION, reducedMotion, weekSettleDuration, calendarPageDi
 import { bindCalendarGestures } from './gestures.mjs';
 import { createRefresh } from './refresh.mjs';
 import { renderScheduleView } from './schedule-view.mjs';
-import { todayMoscow, date, iso, daysFrom, monday, weekNavigationTarget, monthFmt, capitalize, calendarLabel, compactCalendarLabel, monthShift } from './domain.mjs';
+import { todayMoscow, date, iso, daysFrom, monday, monthFmt, capitalize, calendarLabel, compactCalendarLabel } from './domain.mjs';
 import { readScheduleCache } from './data.mjs';
 
 const $=id=>document.getElementById(id);
@@ -169,16 +171,18 @@ function render(){
 
 let refreshError=false;
 const scheduleLoader=createScheduleLoader({
- $,getSchedule:()=>schedule,setSchedule,
+ getSchedule:()=>schedule,setSchedule,
  getRefreshError:()=>refreshError,setRefreshError:value=>{refreshError=value},
- render,measureLessonHeight:()=>measureLessonHeight(),animateLessons:height=>animateLessons(height),
+ view:createLoadView({ $, render, measureLessonHeight:()=>measureLessonHeight(), animateLessons:height=>animateLessons(height) }),
 });
 const { load }=scheduleLoader;
 
 function getState(){return {selected,expanded,viewMonth,detailed:detailed()};}
-function monthTarget(month){const today=todayMoscow();return today.slice(0,7)===month.slice(0,7)?today:month}
+function applyCalendarState(next) {
+ ({selected, expanded, viewMonth} = next);
+}
 function renderMonthPreview(root,delta){
- const month=monthShift(viewMonth,delta),target=detailed()?selected:monthTarget(month);
+ const {viewMonth:month, selected:target}=browseMonth(getState(),delta,todayMoscow());
  const panel=detailed()?detailedMonthPanel(month):makeMonthPanel(month,calendarDateSet());
  root.append(panel);
  if(detailed())updateDetailedPanel(panel);
@@ -189,20 +193,23 @@ const { clearSelectionMotion, animateSelection, clearWeekMotion, buildWeekPrevie
 function haptic(){try{if(typeof navigator.vibrate==='function')navigator.vibrate(8)}catch{}}
 function selectDate(dt,restoreFocus=false){
  if(dt===selected)return;
- if(detailed()){const oldHeight=measureLessonHeight();prepareCalendarAnimation();selected=dt;if(!expanded)viewMonth=dt.slice(0,7)+'-01';saveSelectedDate();haptic();const changed=render();animateSelection();if(changed)animateLessons(oldHeight);if(restoreFocus)$('monthOverview').querySelector('[data-date="'+selected+'"]')?.focus({preventScroll:true});return}
- const oldLessonHeight=measureLessonHeight();
+ const oldHeight=measureLessonHeight();
  prepareCalendarAnimation();
- selected=dt;if(!expanded)viewMonth=selected.slice(0,7)+'-01';
- saveSelectedDate();haptic();const contentChanged=render();
- animateSelection();if(contentChanged)animateLessons(oldLessonHeight);
- if(restoreFocus)$(expanded?'monthScroll':'days').querySelector('[data-date="'+selected+'"]')?.focus({preventScroll:true});
+ applyCalendarState(selectDay(getState(),dt));
+ saveSelectedDate();
+ haptic();
+ const changed=render();
+ animateSelection();
+ if(changed)animateLessons(oldHeight);
+ const panel=detailed()?'monthOverview':expanded?'monthScroll':'days';
+ if(restoreFocus)$(panel).querySelector('[data-date="'+selected+'"]')?.focus({preventScroll:true});
 }
 function returnToday(){
  const dt=todayMoscow();
  if(!expanded){selectDate(dt);return}
  cancelMonthMotion();
  const oldHeight=measureLessonHeight();prepareCalendarAnimation();
- selected=dt;viewMonth=dt.slice(0,7)+'-01';saveSelectedDate();const changed=render();
+ applyCalendarState(showSelectedMonth(selectDay(getState(),dt),true));saveSelectedDate();const changed=render();
  $(detailed()?'monthOverview':'monthScroll').scrollTop=0;
  const chosen=$(detailed()?'monthOverview':'monthScroll').querySelector('[data-date="'+dt+'"]');
  if(detailed()&&chosen){const root=$('monthOverview'),bounds=root.getBoundingClientRect(),r=chosen.getBoundingClientRect();if(r.bottom>bounds.bottom)root.scrollTop+=r.top-bounds.top-12}
@@ -214,8 +221,8 @@ function navigateWeek(delta,drag=0,velocity=0){
  const oldLessonHeight=measureLessonHeight();
  prepareCalendarAnimation();
  const outgoing=slide?buildWeekPreview(-delta,true):null;
- selected=weekNavigationTarget(selected,delta);
- viewMonth=selected.slice(0,7)+'-01';saveSelectedDate();haptic();const changed=render();
+ applyCalendarState(browseWeek(getState(),delta,todayMoscow()));
+ saveSelectedDate();haptic();const changed=render();
  if(outgoing){
   const start=drag+delta*width;
   settleWeekPair(start,0,drag,-delta*width,drag?weekSettleDuration(start,width,velocity):MOTION.week,drag?velocity:0);
@@ -228,9 +235,8 @@ function navigateMonth(delta,drag=0,velocity=0){
  const slide=width>0&&!reducedMotion()&&typeof root.animate==='function';
  const oldHeight=measureLessonHeight(),oldCalendarHeight=prepareCalendarAnimation();
  const outgoing=slide?buildWeekPreview(-delta,true):null;
- viewMonth=monthShift(viewMonth,delta);
- // In the detailed month, browsing is separate from selecting a date.
- if(!detailed()){selected=monthTarget(viewMonth);saveSelectedDate()}
+ applyCalendarState(browseMonth(getState(),delta,todayMoscow()));
+ if(!detailed())saveSelectedDate();
  haptic();
  const changed=render();
  if(outgoing){
@@ -251,15 +257,15 @@ $('monthNext').onclick=()=>navigateMonth(1);
 function setMonthExpanded(value){
  if(expanded===value)return;
  cancelMonthMotion();monthTouching=false;
- if(monthMode==='long'){const height=prepareCalendarAnimation();expanded=value;viewMonth=selected.slice(0,7)+'-01';renderCalendar();animateCalendar(0,height);if(!value&&$('monthToggle').getBoundingClientRect().top<0)$('monthToggle').scrollIntoView({block:'start',behavior:'instant'});return}
+ if(monthMode==='long'){const height=prepareCalendarAnimation();applyCalendarState(showSelectedMonth(getState(),value));renderCalendar();animateCalendar(0,height);if(!value&&$('monthToggle').getBoundingClientRect().top<0)$('monthToggle').scrollIntoView({block:'start',behavior:'instant'});return}
  if(!value){
   const height=prepareCalendarAnimation(),fold=captureMonthFold(selected);
-  expanded=false;viewMonth=selected.slice(0,7)+'-01';renderCalendar();
+  applyCalendarState(showSelectedMonth(getState(),false));renderCalendar();
   if(fold)playMonthFold(fold,height,false,0);else animateCalendar(0,height);
   return;
  }
  const height=prepareCalendarAnimation(),fold=captureWeekOpen();
- expanded=value;viewMonth=selected.slice(0,7)+'-01';
+ applyCalendarState(showSelectedMonth(getState(),value));
  renderCalendar();if(fold)playMonthOpen(fold,height);else animateCalendar(0,height);
 }
 function chooseMonthMode(value){
@@ -268,7 +274,7 @@ function chooseMonthMode(value){
  monthTouching=false;
  // A mode change starts in the selected day's week. Only the month control
  // can expand the newly selected mode; neither date nor filter is reset.
- expanded=false;viewMonth=selected.slice(0,7)+'-01';monthMode=value;
+ applyCalendarState(showSelectedMonth(getState(),false));monthMode=value;
  try{localStorage.setItem('ioz231:calendarMode',monthMode)}catch{}
  render();
 }
@@ -277,8 +283,9 @@ bindCalendarGestures({ $, getState, setMonthExpanded, navigateMonth, findMonthPa
 let lastCalendarToday=todayMoscow();
 function updateCalendarToday(){
  const current=todayMoscow();if(current===lastCalendarToday)return;
- const wasToday=selected===lastCalendarToday&&!expanded;lastCalendarToday=current;
- if(wasToday){selected=current;viewMonth=current.slice(0,7)+'-01';saveSelectedDate();render()}
+ const state=getState(), next=followToday(state,lastCalendarToday,current);
+ lastCalendarToday=current;
+ if(next!==state){applyCalendarState(next);saveSelectedDate();render()}
  else renderCalendar();
 }
 function backgroundCheck(minAge=120000){

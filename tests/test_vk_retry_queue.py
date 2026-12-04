@@ -43,6 +43,27 @@ class QueueImporterTests(unittest.TestCase):
             engine.run()
         return json.loads((self.docs/'schedule.json').read_text())
 
+    def test_complete_snapshots_match_reference_importer(self):
+        reference = json.loads(Path(__file__).with_name('import_reference.json').read_text())
+        self.config = reference['semester']
+        self.base['semester'] = self.config
+        self.old.update(source=self.config['source'], periods=self.config['periods'])
+        (self.root/'semester.json').write_text(json.dumps(self.config))
+        (self.data/'base.json').write_text(json.dumps(self.base))
+        (self.docs/'schedule.json').write_text(json.dumps(self.old))
+
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls.fromtimestamp(1796335200, tz)
+
+        with patch.object(engine, 'datetime', Clock):
+            pending = self.bulletin(teacher='Челноковой')
+            self.assertEqual(self.run_import([pending]), reference['snapshots']['pending'])
+            self.assertEqual(self.run_import([], failure='vk'), reference['snapshots']['offline'])
+            edited = self.bulletin(edited=self.stamp + 10)
+            self.assertEqual(self.run_import([edited]), reference['snapshots']['resolved'])
+
     def test_exact_excel_update_retries_waiting_post_and_clears_queue(self):
         post=self.bulletin(teacher='Челноковой')
         pending=self.run_import([post])
