@@ -36,7 +36,7 @@ function updateCalendarControls(){
  if(nativeView)nativeView.value=monthMode;
  $('monthModes').dataset.mode=monthMode;
  for(const b of $('monthModes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.mode===monthMode));
- const label=calendarLabel(selected,expanded,viewMonth,detailed()),labelEl=$('weekLabel');
+ const label=calendarLabel(selected,expanded,viewMonth),labelEl=$('weekLabel');
  labelEl.textContent=label.text;labelEl.classList.toggle('range-label',label.range);
  labelEl.title=label.title||label.text;
  $('today').disabled=false;

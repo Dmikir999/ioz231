@@ -69,6 +69,14 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    assert.ok(metrics.navGap>=4);
    assert.ok(metrics.gutters.every(g=>g===metrics.gutters[0]),`Inconsistent page gutters at ${width}px`);
    await capture('week-'+width);
+   const button=page.locator('#monthToggle'),label=page.locator('#weekLabel');
+   const weekBox=await button.boundingBox();
+   assert.match(await label.innerText(),/\d.+[–—-].*\d/u);
+   await button.tap();
+   assert.match(await label.innerText(),/^\p{L}+ \d{4}$/u);
+   assert.deepEqual(await button.boundingBox(),weekBox);
+   await button.tap();
+   assert.deepEqual(await button.boundingBox(),weekBox);
   }
   console.log(name+' responsive geometry passed at 320, 375, 390, 402, 430, 440px');
   await page.setViewportSize(originalViewport);
@@ -167,7 +175,9 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   assert.equal(await page.locator('#weekLabel').evaluate(el=>el.classList.contains('range-label')),true);
   assert.match(await page.locator('#weekLabel').innerText(),/\d.+[–—-].*\d/u);
   assert.match(await page.locator('#monthToggle').getAttribute('aria-label'),/Раскрыть календарь месяца/);
+  const detailedWeekBox=await page.locator('#monthToggle').boundingBox();
   await page.locator('#monthToggle').click();
+  assert.deepEqual(await page.locator('#monthToggle').boundingBox(),detailedWeekBox);
   assert.equal(await page.locator('#weekLabel').evaluate(el=>el.classList.contains('range-label')),false);
   assert.match(await page.locator('#weekLabel').innerText(),/^\p{L}+ \d{4}$/u);
   assert.match(await page.locator('#monthToggle').getAttribute('aria-label'),/Свернуть календарь месяца/);

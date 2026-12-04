@@ -1496,3 +1496,17 @@ header .view-toggle[aria-expanded=true],header #calendarSubjectToggle[aria-expan
 .calendar-body>.month-swipe-compact{max-height:none;overflow:hidden;padding-block:0;scroll-padding-block:0}
 .calendar-body.is-week-moving #monthScroll{will-change:transform}
 .calendar-body.is-week-moving .month-panel .day:active{transform:none}
+
+/* A week range and a month name share a fixed disclosure footprint. */
+.calendar-section .controls{flex-wrap:nowrap}
+.calendar-section .controls .month-toggle{
+ box-sizing:border-box;inline-size:clamp(8.25rem,36vw,10rem);
+ flex:0 1 auto;justify-content:space-between;
+ transition:background-color var(--motion-press) ease;
+}
+.calendar-section .controls .month-toggle:active{transform:none}
+.calendar-section .controls .month-toggle strong,
+.calendar-section .controls .month-toggle .range-label{
+ min-inline-size:0;max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;
+ white-space:nowrap;letter-spacing:-.02em;font-size:clamp(.75rem,3.3vw,.875rem);
+}
