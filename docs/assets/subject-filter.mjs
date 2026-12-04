@@ -1,4 +1,3 @@
-import { subjectKey } from './domain.mjs';
 import { reducedMotion } from './motion.mjs';
 
 export const subjectShortNames=new Map([
@@ -13,7 +12,7 @@ export const subjectShortNames=new Map([
  ['кв организация проектной деятельности обучающихся при изучении обществознания','КВ Проектная деятельность']
 ]);
 
-export function createSubjectFilter({ $, nativeSubject, getSchedule, getSubject, setSubject, onOpen, onSelectionChange }){
+export function createSubjectFilter({ $, nativeSubject, getIndex, getSubject, setSubject, onOpen, onSelectionChange }){
  function updateSubjectStripEdges(){
   const list=$('calendarSubjectList'),track=$('calendarSubjectTrack');
   track.dataset.left=String(list.scrollLeft>2);
@@ -69,11 +68,9 @@ export function createSubjectFilter({ $, nativeSubject, getSchedule, getSubject,
   if(open){onOpen();dismissSubjectHint();requestAnimationFrame(()=>{revealSelectedSubject(false);updateSubjectStripEdges()})}
  }
  function refreshCalendarSubject(){
-  const list=$('calendarSubjectList'),options=new Map();
-  for(const e of getSchedule()?.entries||[]){const key=subjectKey(e.subject);if(key&&!options.has(key))options.set(key,String(e.subject).trim())}
+  const list=$('calendarSubjectList');
+  const { subjects: options, labels, labelsKey: fingerprint } = getIndex();
   if(getSubject()&&!options.has(getSubject()))setSubject('');
-  const labels=[['','Все предметы'],...[...options].sort((a,b)=>a[1].localeCompare(b[1],'ru'))];
-  const fingerprint=JSON.stringify(labels);
   if(nativeSubject){if(nativeSubject.dataset.options!==fingerprint){nativeSubject.replaceChildren(...labels.map(([key,label])=>new Option(label,key)));nativeSubject.dataset.options=fingerprint;}nativeSubject.value=getSubject();}
   if(list.dataset.options!==fingerprint){
    const scroll=list.scrollLeft,fragment=document.createDocumentFragment();

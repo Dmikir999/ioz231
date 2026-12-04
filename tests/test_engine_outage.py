@@ -41,8 +41,14 @@ class EngineOutageTests(unittest.TestCase):
                 self.assertFalse(offline['source_live'])
                 self.assertFalse(offline['vk_ok'])
                 self.assertEqual(json.loads((data/'base.json').read_text()),base)
-                with patch.object(engine,'fetch_mail_xlsx',return_value=b'fixture'), patch.object(engine,'parse_xlsx',return_value=([row],[])), patch.object(engine,'fetch_vk_posts',return_value=[]):
+                def fetch_validated(source, validate):
+                    validate(b'fixture')
+                    return b'fixture'
+                with patch.object(engine, 'fetch_mail_xlsx', side_effect=fetch_validated), \
+                     patch.object(engine, 'parse_xlsx', return_value=([row], [])) as parser, \
+                     patch.object(engine, 'fetch_vk_posts', return_value=[]):
                     engine.run()
+                parser.assert_called_once()
                 recovered=json.loads((docs/'schedule.json').read_text())
                 self.assertEqual(recovered['entries'],[row])
                 self.assertTrue(recovered['source_live'])

@@ -1,5 +1,6 @@
-import { fmt, shortFmt, date, longNames, capitalize, calendarEntries, calendarKind, buildCalendarCounts, plural, emptyScheduleCopy } from './domain.mjs';
-import { usableSchedule, fullCheckTime } from './data.mjs';
+import { fmt, shortFmt, date, longNames, capitalize, calendarEntries, calendarKind, todayMoscow, subjectKey, plural, emptyScheduleCopy } from './domain.mjs';
+import { fullCheckTime } from './data.mjs';
+const checkTimeFormat=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const $=id=>document.getElementById(id);
 const h=s=>String(s??'').replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
 const uiIcons={"practice":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m15 5 4 4M4 20l4.5-1 12-12a2.8 2.8 0 0 0-4-4l-12 12L4 20Z\"/></svg>","lecture":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 6c-2.5-2-6-2-10-1v14c4-1 7.5-1 10 1 2.5-2 6-2 10-1V5c-4-1-7.5-1-10 1v14\"/></svg>","room":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z\"/><circle cx=\"12\" cy=\"10\" r=\"2.5\"/></svg>","teacher":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"7\" r=\"4\"/><path d=\"M3 21v-2a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6v2Z\"/></svg>","other":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"2\"/><path d=\"M9 8h6m-6 4h6m-6 4h4\"/></svg>"};
@@ -23,11 +24,13 @@ export function lessonChangeLabel(lesson, before) {
  return labels.join(' · ') || (lesson.changed ? 'Изменено' : '');
 }
 
-export function renderScheduleView({schedule,selected,calendarSubject,refreshError},{chooseCalendarSubject,cancelLessonMotion,syncSubjectHint}){
+export function renderScheduleView({schedule,index,selected,calendarSubject,refreshError},{chooseCalendarSubject,cancelLessonMotion,syncSubjectHint}){
  if (/^https:\/\/cloud\.mail\.ru\/public\/[\w-]+\/[\w-]+$/.test(schedule?.source)) {
   document.querySelectorAll('[data-source-link]').forEach(link=>{link.href=schedule.source});
  }
- const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ // Only validated snapshots and the unavailable placeholder reach the view.
+ const available=schedule?.status==='ok';
+ const today=todayMoscow();
  const activeNotices=(schedule?.notices||[]).filter(n=>{
   const dates=[n.date,...(n.lesson_dates||[])].filter(Boolean);
   return !dates.length||dates.some(value=>value>=today);
@@ -36,20 +39,11 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
  $('agendaWeekday').textContent=', '+longNames[d.getUTCDay()];
  $('dateLabel').textContent=fmt.format(d);
  $('dateTitle').setAttribute('aria-label',`${fmt.format(d)}, ${longNames[d.getUTCDay()]}`);
- const lessons=calendarEntries(schedule?.entries||[],calendarSubject).filter(x=>x.date===selected).sort((a,b)=>a.time.localeCompare(b.time));
+ const lessons=calendarEntries(index.byDay.get(selected)||[],calendarSubject);
  const semesterStart=schedule?.semester_start||'';
  const semesterEnd=schedule?.semester_end||'';
- const finalBySubject=new Map();
- for(const entry of schedule?.entries||[]){
-  if(entry.cancelled||!entry.subject||!entry.date)continue;
-  if((semesterStart&&entry.date<semesterStart)||(semesterEnd&&entry.date>semesterEnd))continue;
-  const key=String(entry.subject).trim().replace(/\s+/g,' ').toLocaleLowerCase('ru-RU');
-  const previous=finalBySubject.get(key);
-  if(!previous||entry.date>previous.date||(entry.date===previous.date&&String(entry.time||'')>String(previous.time||'')))finalBySubject.set(key,entry);
- }
+ const { finalBySubject, latestChanges } = index;
  const groups=new Map();
- const latestChanges=new Map((Array.isArray(schedule?.change_history) ? schedule.change_history : [])
-  .filter(event=>event?.lesson_id).map(event=>[event.lesson_id,event]));
  const cards=[];
  for(const e of lessons){
   const key=e.parallel_id && JSON.stringify([e.parallel_id,e.time,e.end]);
@@ -61,10 +55,10 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
    if(key)groups.set(key,variants);
   }
  }
- const activeCount=(buildCalendarCounts(lessons).get(selected)||[]).reduce((total,n)=>total+n,0);
+ const activeCount=(index.calendarCounts(calendarSubject).get(selected)||[]).reduce((total,n)=>total+n,0);
  const countEl=$('count');
- const totalCount=(buildCalendarCounts((schedule?.entries||[]).filter(e=>e.date===selected)).get(selected)||[]).reduce((total,n)=>total+n,0);
- if(calendarSubject&&usableSchedule(schedule)){
+ const totalCount=(index.calendarCounts().get(selected)||[]).reduce((total,n)=>total+n,0);
+ if(calendarSubject&&available){
   let reset=countEl.querySelector('.filter-reset');
   if(!reset){
    reset=document.createElement('button');reset.type='button';reset.className='filter-reset';
@@ -88,11 +82,11 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
  // Parser warnings remain in schedule diagnostics, not in the student-facing banner.
  const checked=fullCheckTime(schedule);
  const age=checked?Math.max(0,Date.now()-Date.parse(checked)):Infinity;
- if(usableSchedule(schedule)&&age>=24*3600000){
+ if(available&&age>=24*3600000){
   banner+='<div class="alert'+(age>=48*3600000?' danger':'')+'"><strong>'+(checked?'Источники давно не проверялись':'Точное время проверки неизвестно')+'</strong>Перед занятиями сверь расписание с официальными источниками.</div>';
  }
  if(activeNotices.some(n=>n.date===selected||n.lesson_dates?.includes(selected)||(!n.date&&!n.lesson_dates?.length)))banner+='<div class="alert"><strong>Есть изменения, требующие проверки</strong>Сверь их с официальным источником в разделе ниже расписания.</div>';
- if(refreshError&&usableSchedule(schedule))banner='<div class="alert"><strong>Не удалось обновить расписание</strong>Показана последняя сохранённая версия. Проверь подключение и попробуй снова.</div>'+banner;
+ if(refreshError&&available)banner='<div class="alert"><strong>Не удалось обновить расписание</strong>Показана последняя сохранённая версия. Проверь подключение и попробуй снова.</div>'+banner;
  $('banner').innerHTML=banner;
  const list=$('lessons'),nextList=document.createElement('div');
  if(!lessons.length){
@@ -104,8 +98,7 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
   const el=document.createElement('article');
   el.className='lesson'+(variants.every(v=>v.cancelled)?' cancelled':'');
   const sections=variants.map(e=>{
-  const subjectKey=String(e.subject||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('ru-RU');
-  const finalBadge=!e.cancelled&&finalBySubject.get(subjectKey)===e?'<div class="final-semester-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4m0 0c5-4 9 4 14 0v11c-5 4-9-4-14 0"/></svg><span class="final-label">Заключительная пара в семестре</span></div>':'';
+  const finalBadge=!e.cancelled&&finalBySubject.get(subjectKey(e.subject))===e?'<div class="final-semester-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4m0 0c5-4 9 4 14 0v11c-5 4-9-4-14 0"/></svg><span class="final-label">Заключительная пара в семестре</span></div>':'';
   const event=latestChanges.get(e.id);
   const flag=lessonChangeLabel(e,event?.url===e.change_url ? event?.before : undefined);
   const changeIcon=e.cancelled?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7a9 9 0 0 0-15-2L2 8m0-5v5h5M4 17a9 9 0 0 0 15 2l3-3m0 5v-5h-5"/></svg>';
@@ -118,7 +111,6 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
  const lessonsChanged=list.innerHTML!==nextList.innerHTML;
  if(lessonsChanged){cancelLessonMotion();list.replaceChildren(...nextList.childNodes)}
  syncSubjectHint($('calendarSubjectList').childElementCount>0);
- const available=!!schedule&&schedule.status!=='unavailable';
  const tableVerified=available&&schedule.source_live===true;
  const vkVerified=available&&schedule.vk_ok===true;
  for(const [id,label,verified] of [['tableSource','Таблица ИГН',tableVerified],['vkSource','Деканат ВКонтакте',vkVerified]]){
@@ -137,7 +129,7 @@ export function renderScheduleView({schedule,selected,calendarSubject,refreshErr
  const review=activeNotices.filter(n=>n.date===selected || n.lesson_dates?.includes(selected)||(!n.date&&!n.lesson_dates?.length));$('reviewSection').hidden=!review.length;$('reviewLabel').textContent=`Требуют проверки (${review.length})`;
  $('reviews').innerHTML=review.slice(0,30).map(x=>`<div class="review"><strong>${h(x.reason||'Изменение требует проверки')}</strong><p>${h(x.text||'')}</p>${x.url&&/^https:\/\/vk\.com\/wall-?\d+_\d+$/.test(x.url)?`<a target="_blank" rel="noopener" href="${x.url}">Посмотреть пост ↗</a>`:''}</div>`).join('');
  const stamp=fullCheckTime(schedule);
- $('updated').textContent=stamp?new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(stamp)):'Точное время неизвестно';
+ $('updated').textContent=stamp?checkTimeFormat.format(new Date(stamp)):'Точное время неизвестно';
  if(stamp&&(!schedule.source_live||!schedule.vk_ok))$('updated').textContent+=' · последняя успешная проверка обоих источников';
  return lessonsChanged;
 }

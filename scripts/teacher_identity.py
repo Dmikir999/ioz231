@@ -1,8 +1,7 @@
 """Shared teacher surname matching."""
-import re
 
 def surname(value):
-    return re.sub(r'ё','е',value.casefold().split()[-1].rsplit('.',1)[-1]) if value else ''
+    return value.casefold().split()[-1].rsplit('.',1)[-1].replace('ё','е') if value else ''
 
 def forms(value):
     s=surname(value);out={s}

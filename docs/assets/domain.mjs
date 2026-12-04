@@ -2,7 +2,8 @@ const fmt=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'
 const shortFmt=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'});
 const dnames=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
 const longNames=['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
-function todayMoscow(){const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const obj=Object.fromEntries(parts.map(x=>[x.type,x.value]));return `${obj.year}-${obj.month}-${obj.day}`}
+const moscowDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'});
+function todayMoscow(){const parts=moscowDateFormat.formatToParts(new Date());const obj=Object.fromEntries(parts.map(x=>[x.type,x.value]));return `${obj.year}-${obj.month}-${obj.day}`}
 function date(s){return new Date(s+'T12:00:00Z')}
 function iso(d){return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`}
 function daysFrom(s,n){const d=date(s);d.setUTCDate(d.getUTCDate()+n);return iso(d)}
@@ -30,11 +31,11 @@ function plural(n){const a=n%10,b=n%100;return b>=11&&b<=14||a===0||a>=5?'зан
 function monthShift(s,delta){const d=date(s);return iso(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+delta,1,12)))}
 function subjectKey(value){return String(value||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('ru-RU')}
 function calendarKind(value){return /лекци/i.test(value||'')?0:/практик|семинар|лаборатор/i.test(value||'')?1:2}
-function calendarEntries(entries,subject=''){return entries.filter(e=>!subject||subjectKey(e.subject)===subject)}
+function calendarEntries(entries,subject=''){return subject?entries.filter(e=>subjectKey(e.subject)===subject):entries.slice()}
 function buildCalendarCounts(entries,subject=''){
  const result=new Map(),slots=new Map();
- for(const e of calendarEntries(entries,subject)){
-  if(e.cancelled||!e.date)continue;
+ for(const e of entries){
+  if(e.cancelled||!e.date||(subject&&subjectKey(e.subject)!==subject))continue;
   const key=e.parallel_id?JSON.stringify([e.date,e.parallel_id,e.time,e.end]):null;
   const k=calendarKind(e.kind);
   if(key){if(!slots.has(key))slots.set(key,{date:e.date,kinds:new Set()});slots.get(key).kinds.add(k)}

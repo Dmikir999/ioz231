@@ -18,11 +18,13 @@ function calendarIndicator(counts){
 }
 
 export function createDayButtons({ getSelected, getSubject, selectDate }){
+ const renderedCounts = new WeakMap();
  function makeDateButton(dt,dateSet,month=null){
   const dd=date(dt),current=dt===getSelected(),now=todayMoscow(),btn=document.createElement('button');
   btn.type='button';btn.className='day'+(current?' active':'')+(dt===now?' today':'')+(month&&dt.slice(0,7)!==month.slice(0,7)?' outside':'')+(getSubject()&&!dateSet.has(dt)?' filtered-empty':'');
   btn.dataset.date=dt;btn.setAttribute('aria-label',fmt.format(dd)+' '+dd.getUTCFullYear()+calendarCountLabel(dateSet.get(dt)));btn.setAttribute('aria-pressed',String(current));if(dt===now)btn.setAttribute('aria-current','date');
   btn.innerHTML=(month?'':'<span>'+dnames[dd.getUTCDay()]+'</span>')+'<strong>'+dd.getUTCDate()+'</strong><i class="pair-indicator" aria-hidden="true">'+calendarIndicator(dateSet.get(dt))+'</i>';
+  renderedCounts.set(btn, dateSet.get(dt));
   btn.onclick=e=>selectDate(dt,e.detail===0);
   return btn;
  }
@@ -30,8 +32,12 @@ export function createDayButtons({ getSelected, getSubject, selectDate }){
   const dt=btn.dataset.date,active=dt===getSelected(),now=dt===todayMoscow();
   btn.classList.toggle('active',active);btn.classList.toggle('today',now);btn.classList.toggle('filtered-empty',!!getSubject()&&!dateSet.has(dt));
   btn.setAttribute('aria-pressed',String(active));if(now)btn.setAttribute('aria-current','date');else btn.removeAttribute('aria-current');
-  btn.setAttribute('aria-label',fmt.format(date(dt))+' '+date(dt).getUTCFullYear()+calendarCountLabel(dateSet.get(dt)));
-  const indicator=btn.querySelector('i'),markup=calendarIndicator(dateSet.get(dt));if(indicator.innerHTML!==markup)indicator.innerHTML=markup;
+  const counts=dateSet.get(dt);
+  if(renderedCounts.has(btn) && renderedCounts.get(btn)===counts)return;
+  const day=date(dt);
+  btn.setAttribute('aria-label',fmt.format(day)+' '+day.getUTCFullYear()+calendarCountLabel(counts));
+  btn.querySelector('i').innerHTML=calendarIndicator(counts);
+  renderedCounts.set(btn,counts);
  }
  return { makeDateButton, updateDateButton };
 }

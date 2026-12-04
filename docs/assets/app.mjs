@@ -1,3 +1,4 @@
+import { indexSchedule } from './schedule-index.mjs';
 import { createDayButtons } from './calendar-days.mjs';
 import { nativePicker } from './native-picker.mjs';
 import { createScheduleLoader } from './schedule-loader.mjs';
@@ -7,7 +8,7 @@ import { createMotion, MOTION, reducedMotion, weekSettleDuration, calendarPageDi
 import { bindCalendarGestures } from './gestures.mjs';
 import { createRefresh } from './refresh.mjs';
 import { renderScheduleView } from './schedule-view.mjs';
-import { todayMoscow, date, iso, daysFrom, monday, weekNavigationTarget, monthFmt, capitalize, calendarLabel, monthShift, buildCalendarCounts } from './domain.mjs';
+import { todayMoscow, date, iso, daysFrom, monday, weekNavigationTarget, monthFmt, capitalize, calendarLabel, monthShift } from './domain.mjs';
 import { readScheduleCache } from './data.mjs';
 
 const $=id=>document.getElementById(id);
@@ -18,6 +19,12 @@ function readSavedDate(){
 }
 function saveSelectedDate(){try{sessionStorage.setItem(selectedStorageKey,selected)}catch{}}
 let selected=readSavedDate(),schedule=null,expanded=false,viewMonth=selected.slice(0,7)+'-01',calendarSubject='';
+let index = indexSchedule(schedule);
+function setSchedule(value) {
+ const nextIndex = indexSchedule(value);
+ schedule = value;
+ index = nextIndex;
+}
 let monthMode='short';
 try{if(localStorage.getItem('ioz231:calendarMode')==='long')monthMode='long'}catch{}
 const detailed=()=>monthMode==='long';
@@ -53,7 +60,7 @@ function updateCalendarControls(){
 }
 
 const subjectFilter=createSubjectFilter({
- $, nativeSubject, getSchedule:()=>schedule, getSubject:()=>calendarSubject,
+ $, nativeSubject, getIndex:()=>index, getSubject:()=>calendarSubject,
  setSubject:value=>{calendarSubject=value}, onOpen:()=>setViewMenu(false),
  onSelectionChange:()=>{
   const oldHeight=measureLessonHeight(),changed=render();
@@ -67,7 +74,7 @@ const { refreshCalendarSubject, syncSubjectHint }=subjectFilter;
 const { makeDateButton, updateDateButton } = createDayButtons({
  getSelected:()=>selected, getSubject:()=>calendarSubject, selectDate,
 });
-function calendarDateSet(){return buildCalendarCounts(schedule?.entries||[],calendarSubject)}
+function calendarDateSet(){return index.calendarCounts(calendarSubject)}
 function makeMonthPanel(month,dateSet){
  const panel=document.createElement('section');panel.className='month-panel';panel.dataset.month=month;
  const shown=date(month),name=capitalize(monthFmt.format(shown))+' '+shown.getUTCFullYear();
@@ -98,7 +105,7 @@ function updateDetailedPanel(panel){renderMonthOverview(panel.lastElementChild,{
 function renderDetailedMonths(){
  const root=$('monthOverview');
  if(root.dataset.multi!=='true'||root.firstElementChild?.dataset.month!==viewMonth){
-  root.dataset.multi='true';root.dataset.fingerprint='';root.replaceChildren(detailedMonthPanel(viewMonth));root.scrollTop=0;
+  root.dataset.multi='true';root.replaceChildren(detailedMonthPanel(viewMonth));root.scrollTop=0;
  }
  updateDetailedPanel(root.firstElementChild);
 }
@@ -117,7 +124,7 @@ function renderCalendar(){
  if(detailed()){
   week.hidden=true;scroller.hidden=true;$('monthViewport').hidden=true;scroller.replaceChildren();
   updateCalendarControls();
-  if(expanded)renderDetailedMonths();else{const root=$('monthOverview');if(root.dataset.multi==='true'){root.dataset.multi='false';root.dataset.fingerprint='';root.replaceChildren()}renderMonthOverview(root,{month:viewMonth,weekStart:monday(selected),selected,schedule,calendarSubject,dateSet,makeDateButton,updateDateButton,subjectShortNames})}
+  if(expanded)renderDetailedMonths();else{const root=$('monthOverview');if(root.dataset.multi==='true'){root.dataset.multi='false';root.replaceChildren()}renderMonthOverview(root,{month:viewMonth,weekStart:monday(selected),selected,schedule,calendarSubject,dateSet,makeDateButton,updateDateButton,subjectShortNames})}
   return;
  }
  // Mode changes and month folding clear the old gesture before rendering.
@@ -145,12 +152,12 @@ function renderCalendar(){
 
 function render(){
  renderCalendar();
- return renderScheduleView({schedule,selected,calendarSubject,refreshError},{chooseCalendarSubject,cancelLessonMotion,syncSubjectHint});
+ return renderScheduleView({schedule,index,selected,calendarSubject,refreshError},{chooseCalendarSubject,cancelLessonMotion,syncSubjectHint});
 }
 
 let refreshError=false;
 const scheduleLoader=createScheduleLoader({
- $,getSchedule:()=>schedule,setSchedule:value=>{schedule=value},
+ $,getSchedule:()=>schedule,setSchedule,
  getRefreshError:()=>refreshError,setRefreshError:value=>{refreshError=value},
  render,measureLessonHeight:()=>measureLessonHeight(),animateLessons:height=>animateLessons(height),
 });
@@ -275,7 +282,7 @@ const initialBuild=document.querySelector('meta[name="app-build"]')?.content;
 const refresh=createRefresh({ $, load, saveSelectedDate, initialBuild });
 $('refresh').onclick=()=>refresh.startRefresh(window.scrollY<=1,true);
 const cachedSchedule=readScheduleCache();
-if(cachedSchedule){schedule=cachedSchedule;render()}
+if(cachedSchedule){setSchedule(cachedSchedule);render()}
 load();
 
 

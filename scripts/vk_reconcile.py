@@ -21,25 +21,28 @@ def slots(op,prefix):
         raise ValueError('Номер пары и время противоречат друг другу')
     return mapped or times
 
+def normalized_teacher_name(value):
+    return ' '.join(value.casefold().replace('ё', 'е').split())
+
+
 def target_rows(entries,op,day,wanted):
     pool=[e for e in entries if e.get('group')=='ИОЗ-231' and not e.get('cancelled') and e['date']==day]
     teacher_names=op['teachers']
     if teacher_names:
-        identities=[]
+        # Disambiguate across the whole group, including cancelled lessons.
+        candidates = {e['teacher'] for e in entries if e.get('group') == old.GROUP and e.get('teacher')}
+        identities = set()
         for raw in teacher_names:
-            def matches_teacher(candidate):
-                if ' ' not in raw:
-                    return surname(raw) in forms(candidate)
-                # A compound surname is one piece of identity evidence, not
-                # permission to choose any teacher sharing its last word.
-                key=lambda value: ' '.join(value.casefold().replace('ё','е').split())
-                return (' '+key(candidate)).endswith(' '+key(raw))
-            names={e['teacher'] for e in entries if e.get('group')=='ИОЗ-231'
-                   and e.get('teacher') and matches_teacher(e['teacher'])}
-            if len(names)!=1:raise ValueError('Преподаватель не найден однозначно в Excel: '+raw)
-            identities.append(next(iter(names)))
+            if ' ' in raw:
+                suffix = ' ' + normalized_teacher_name(raw)
+                names = {name for name in candidates if (' ' + normalized_teacher_name(name)).endswith(suffix)}
+            else:
+                target = surname(raw)
+                names = {name for name in candidates if target in forms(name)}
+            if len(names) != 1:
+                raise ValueError('Преподаватель не найден однозначно в Excel: ' + raw)
+            identities.update(names)
         pool=[e for e in pool if e.get('teacher') in identities]
-        if set(identities)-{e.get('teacher') for e in pool}:return []
     if op.get('kind'):
         needle='лекц' if op['kind']=='lecture' else 'практ'
         pool=[e for e in pool if needle in e.get('kind','').casefold()]
@@ -47,7 +50,7 @@ def target_rows(entries,op,day,wanted):
         subjects={x.casefold().strip() for x in op['subject_evidence']}
         pool=[e for e in pool if e.get('subject','').casefold().strip() in subjects]
     if wanted:pool=[e for e in pool if e['time'] in wanted]
-    if teacher_names and set(identities)-{e.get('teacher') for e in pool}:return []
+    if teacher_names and identities-{e.get('teacher') for e in pool}:return []
     return pool
 
 def lesson_identity(row):
