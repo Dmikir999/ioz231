@@ -87,14 +87,49 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
     el.dispatchEvent(e);
    }
   },{selector,dx,dy});
-  const compactHeight=await page.locator('#monthScroll').evaluate(el=>el.clientHeight);
+  const monthGap=()=>page.evaluate(()=>{
+   const row=document.querySelector('#monthScroll .month-week-row:last-child').getBoundingClientRect();
+   const heading=document.querySelector('.section-top').getBoundingClientRect();
+   return heading.top-row.bottom;
+  });
+  assert.ok(await monthGap()<=40,'No reserved empty week below the month');
   await swipeMonth('#monthScroll',-100,4);
   assert.equal(await page.locator('#monthScroll .month-panel').count(),1);
   assert.notEqual(await page.locator('#monthScroll .month-panel').getAttribute('data-month'),currentMonth);
-  assert.equal(await page.locator('#monthScroll').evaluate(el=>el.clientHeight),compactHeight);
+  assert.ok(await monthGap()<=40,'Month height follows its real number of weeks');
   await swipeMonth('#monthScroll',0,-100);
   await page.locator('#prev').click();
   assert.equal(await page.locator('#monthScroll .month-panel').getAttribute('data-month'),currentMonth);
+  await page.locator('#monthScroll [data-date="'+day+'"]').click();
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const dragMonth=async(selector,dx,dy)=>page.evaluate(async({selector,dx,dy})=>{
+   const el=document.querySelector(selector),fire=(type,x,y)=>{
+    const t={clientX:x,clientY:y,identifier:1,target:el};
+    const e=new Event(type,{bubbles:true,cancelable:true});
+    Object.defineProperties(e,{touches:{value:type==='touchend'?[]:[t]},changedTouches:{value:[t]}});
+    el.dispatchEvent(e);return e.defaultPrevented;
+   };
+   fire('touchstart',180,100);const prevented=fire('touchmove',180+dx,100+dy);
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   const drawn=new DOMMatrix(getComputedStyle(el).transform).m41;
+   const preview=!!document.querySelector('.month-swipe-preview');
+   fire('touchend',180+dx,100+dy);
+   const outgoing=document.querySelector('.month-swipe-preview');
+   const start=outgoing?.getAnimations().find(a=>a.id==='calendar-month-settle')?.effect.getKeyframes()[0].transform;
+   return {prevented,drawn,preview,outgoingStart:start?new DOMMatrix(start).m41:null};
+  },{selector,dx,dy});
+  const releaseMonth=await dragMonth('#monthScroll',-100,4);
+  assert.deepEqual(releaseMonth,{prevented:true,drawn:-100,preview:true,outgoingStart:-100});
+  await page.waitForFunction(()=>!document.querySelector('.month-swipe-preview'));
+  const nextMonth=await page.locator('#monthScroll .month-panel').getAttribute('data-month');
+  assert.notEqual(nextMonth,currentMonth);
+  await dragMonth('#monthScroll',-20,2);
+  await page.waitForFunction(()=>!document.querySelector('.month-swipe-preview'));
+  assert.equal(await page.locator('#monthScroll .month-panel').getAttribute('data-month'),nextMonth);
+  await dragMonth('#monthScroll',100,4);
+  await page.waitForFunction(()=>!document.querySelector('.month-swipe-preview'));
+  assert.equal(await page.locator('#monthScroll .month-panel').getAttribute('data-month'),currentMonth);
+  await page.emulateMedia({reducedMotion:'reduce'});
   await page.locator('#monthScroll [data-date="'+day+'"]').click();
   const expectedWeekday=dt=>', '+['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'][new Date(dt+'T12:00:00Z').getUTCDay()];
   assert.equal(await page.locator('#agendaWeekday').textContent(),expectedWeekday(day));
@@ -156,6 +191,14 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   assert.notEqual(await page.locator('#monthOverview .detailed-month-panel').getAttribute('data-month'),detailedMonth);
   await swipeMonth('#monthOverview',100,4);
   assert.equal(await page.locator('#monthOverview .detailed-month-panel').getAttribute('data-month'),detailedMonth);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const detailedRelease=await dragMonth('#monthOverview',-100,4);
+  assert.deepEqual(detailedRelease,{prevented:true,drawn:-100,preview:true,outgoingStart:-100});
+  await page.waitForFunction(()=>!document.querySelector('.month-swipe-preview'));
+  await dragMonth('#monthOverview',100,4);
+  await page.waitForFunction(()=>!document.querySelector('.month-swipe-preview'));
+  assert.equal(await page.locator('#monthOverview .detailed-month-panel').getAttribute('data-month'),detailedMonth);
+  await page.emulateMedia({reducedMotion:'reduce'});
   await page.locator('#monthOverview .day.active').press('PageDown');
   assert.ok(await page.locator('#monthOverview .day.active').isVisible(),'Navigating month selects a visible date');
   assert.equal(await page.locator('#monthPrev').isVisible(),false);

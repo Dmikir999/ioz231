@@ -8,8 +8,8 @@ export function weekSettleDuration(distance,width,velocity=0){
  return Math.round(Math.max(150,Math.min(290,175+110*Math.min(1,Math.abs(distance)/width)-40*Math.min(2,Math.abs(velocity)))));
 }
 
-export function createMotion({ $, getState, calendarDateSet, makeDateButton, findMonthPanel, monthViewportInset, renderDetailedPreview }){
-const weekRoot=()=>$(getState().detailed?'monthOverview':'days');
+export function createMotion({ $, getState, calendarDateSet, makeDateButton, findMonthPanel, monthViewportInset, renderDetailedPreview, renderMonthPreview }){
+const weekRoot=()=>$(getState().detailed?'monthOverview':getState().expanded?'monthScroll':'days');
 let selectionMotion=null,weekMotion=null,weekPreview=null,weekPreviewMotion=null,lessonHeightMotion=null,calendarFold=null;
 function clearSelectionMotion(){
  const current=selectionMotion;selectionMotion=null;current?.cancel();
@@ -26,16 +26,24 @@ function clearWeekMotion(){
  const days=$('days');if(weekMotion){const a=weekMotion;weekMotion=null;a.cancel()}
  if(weekPreviewMotion){weekPreviewMotion.cancel();weekPreviewMotion=null}
  if(weekPreview){weekPreview.remove();weekPreview=null}
- days.style.transform='';$('monthOverview').style.transform='';$('calendarBody').classList.remove('is-week-moving');
+ days.style.transform='';$('monthOverview').style.transform='';$('monthScroll').style.transform='';$('calendarBody').classList.remove('is-week-moving');
 }
 function weekTranslate(x){return 'translate3d('+x+'px,0,0)'}
 function buildWeekPreview(delta,copyCurrent=false){
  if(weekPreview)weekPreview.remove();
  const days=weekRoot(),row=document.createElement('div');
- row.className=getState().detailed?'overview-week-preview':'days week-swipe-preview';if(getState().detailed)row.dataset.scale='week';row.dataset.direction=String(delta);
+ const {expanded,detailed}=getState();
+ row.className=expanded?(detailed?'overview-week-preview month-swipe-preview':'month-scroll month-swipe-preview month-swipe-compact'):detailed?'overview-week-preview':'days week-swipe-preview';
+ if(detailed)row.dataset.scale=expanded?'month':'week';row.dataset.direction=String(delta);
  row.setAttribute('aria-hidden','true');row.setAttribute('inert','');
- row.style.position='absolute';row.style.left=days.offsetLeft+'px';row.style.top=days.offsetTop+'px';row.style.width=days.clientWidth+'px';row.style.margin='0';
- if(getState().detailed){if(copyCurrent){for(const node of days.children)row.append(node.cloneNode(true))}else renderDetailedPreview(row,weekNavigationTarget(getState().selected,delta));}
+ const parent=$('calendarBody'),anchor=expanded&&!detailed?$('monthViewport'):days;
+ row.style.position='absolute';row.style.left=anchor.offsetLeft+'px';row.style.top=anchor.offsetTop+'px';row.style.width=days.clientWidth+'px';row.style.margin='0';
+ if(expanded){
+  if(copyCurrent){for(const node of days.children)row.append(node.cloneNode(true))}
+  else renderMonthPreview(row,delta);
+  if(detailed)row.style.height=days.clientHeight+'px';
+  row.querySelectorAll('button,[tabindex]').forEach(el=>el.tabIndex=-1);
+ }else if(detailed){if(copyCurrent){for(const node of days.children)row.append(node.cloneNode(true))}else renderDetailedPreview(row,weekNavigationTarget(getState().selected,delta));}
  else if(copyCurrent){
   for(const button of days.querySelectorAll('.day')){const clone=button.cloneNode(true);clone.tabIndex=-1;row.append(clone)}
  }else{
@@ -45,7 +53,7 @@ function buildWeekPreview(delta,copyCurrent=false){
    button.classList.toggle('active',dt===target);button.setAttribute('aria-pressed',String(dt===target));button.tabIndex=-1;row.append(button);
   }
  }
- $('calendarBody').append(row);weekPreview=row;return row;
+ parent.append(row);if(expanded&&detailed&&copyCurrent)row.scrollTop=days.scrollTop;weekPreview=row;return row;
 }
 function trackWeekDrag(offset){
  const days=weekRoot(),width=days.clientWidth,delta=offset<0?1:-1;
@@ -62,7 +70,7 @@ function settleWeekPair(from,to,previewFrom,previewTo,duration,velocity=0){
  const options={duration,easing,fill:'both'};
  const a=days.animate([{transform:weekTranslate(from)},{transform:weekTranslate(to)}],options);
  weekPreviewMotion=preview.animate([{transform:weekTranslate(previewFrom)},{transform:weekTranslate(previewTo)}],options);
- a.id='calendar-week-settle';weekPreviewMotion.id='calendar-week-settle';weekMotion=a;
+ a.id=getState().expanded?'calendar-month-settle':'calendar-week-settle';weekPreviewMotion.id=a.id;weekMotion=a;
  a.onfinish=()=>{if(weekMotion===a)clearWeekMotion()};
 }
 function cancelCalendarAnimations(){

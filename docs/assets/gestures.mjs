@@ -17,31 +17,6 @@ let foldGesture=null,foldSuppressUntil=0;
  });
  for(const ev of ['pointercancel','lostpointercapture'])monthButton.addEventListener(ev,()=>{foldGesture=null});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&getState().expanded&&!document.querySelector('dialog[open]')){setMonthExpanded(false);monthButton.focus()}});
-// A horizontal swipe changes one month; a vertical swipe scrolls the detailed timetable.
-for(const root of [$('monthScroll'),$('monthOverview')]){
- let touch=null,suppress=0;
- root.addEventListener('touchstart',e=>{
-  touch=getState().expanded&&e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,axis:null}:null;
-  suppress=0;
- },{passive:true});
- root.addEventListener('touchmove',e=>{
-  if(!touch)return;
-  if(e.touches.length!==1){touch=null;return}
-  const dx=e.touches[0].clientX-touch.x,dy=e.touches[0].clientY-touch.y;
-  if(!touch.axis){
-   if(Math.abs(dy)>12&&Math.abs(dy)>=Math.abs(dx))touch.axis='vertical';
-   else if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.5)touch.axis='horizontal';
-  }
-  if(touch.axis==='horizontal'&&e.cancelable)e.preventDefault();
- },{passive:false});
- root.addEventListener('touchend',e=>{
-  const p=touch;touch=null;if(!p||!getState().expanded||e.changedTouches.length!==1)return;
-  const t=e.changedTouches[0],dx=t.clientX-p.x,dy=t.clientY-p.y;
-  if(p.axis==='horizontal'){suppress=Date.now()+350;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.5)navigateMonth(dx<0?1:-1)}
- },{passive:true});
- root.addEventListener('touchcancel',()=>{touch=null},{passive:true});
- root.addEventListener('click',e=>{if(e.detail!==0&&Date.now()<suppress){e.preventDefault();e.stopPropagation()}},true);
-}
 function calendarKeydown(e){
  if(getState().expanded&&(e.key==='PageUp'||e.key==='PageDown')){
   e.preventDefault();navigateMonth(e.key==='PageUp'?-1:1);
@@ -61,7 +36,7 @@ function calendarKeydown(e){
 $('days').addEventListener('keydown',calendarKeydown);
 $('monthScroll').addEventListener('keydown',calendarKeydown);
 $('monthOverview').addEventListener('keydown',calendarKeydown);
-const weekRoot=()=>$(getState().detailed?'monthOverview':'days');
+const weekRoot=()=>$(getState().detailed?'monthOverview':getState().expanded?'monthScroll':'days');
 let swipe=null,suppressTapUntil=0,weekDragFrame=0;
 function stopWeekDragFrame(){if(weekDragFrame)cancelAnimationFrame(weekDragFrame);weekDragFrame=0}
 function dragWeek(dx){
@@ -74,21 +49,22 @@ function endWeekDrag(commit=false,dx=0){
  // Continue from the last position drawn on screen, not an unpainted touch event.
  const offset=current.paintedOffset||0;
  suppressTapUntil=Date.now()+350;
- if(commit)navigateWeek(dx<0?1:-1,offset,current.velocity||0);
+ if(current.root!==weekRoot()||current.expanded!==getState().expanded){clearWeekMotion();return}
+ if(commit)(current.expanded?navigateMonth:navigateWeek)(dx<0?1:-1,offset,current.velocity||0);
  else if(offset&&getWeekPreview()){
    const weekPreview=getWeekPreview();
   const shift=Number(weekPreview.dataset.direction)*weekRoot().clientWidth;
   settleWeekPair(offset,0,offset+shift,shift,Math.min(200,weekSettleDuration(offset,weekRoot().clientWidth,current.velocity||0)),current.velocity||0);
  }else clearWeekMotion();
 }
-for(const root of [$('days'),$('monthOverview')]){
+for(const root of [$('days'),$('monthScroll'),$('monthOverview')]){
 root.addEventListener('touchstart',e=>{
- if(getState().expanded)return;
+ if(root!==weekRoot())return;
  if(swipe)endWeekDrag();suppressTapUntil=0;
- swipe=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,axis:null,offset:0,paintedOffset:0,lastX:e.touches[0].clientX,lastTime:performance.now(),velocity:0}:null;
+ swipe=e.touches.length===1?{root,expanded:getState().expanded,x:e.touches[0].clientX,y:e.touches[0].clientY,axis:null,offset:0,paintedOffset:0,lastX:e.touches[0].clientX,lastTime:performance.now(),velocity:0}:null;
 },{passive:true});
 root.addEventListener('touchmove',e=>{
- if(!swipe)return;
+ if(!swipe||swipe.root!==root)return;
  if(e.touches.length!==1){endWeekDrag();swipe=null;return}
  const dx=e.touches[0].clientX-swipe.x,dy=e.touches[0].clientY-swipe.y,now=performance.now();
   const elapsed=now-swipe.lastTime;if(elapsed>0){swipe.velocity=.55*swipe.velocity+.45*(e.touches[0].clientX-swipe.lastX)/elapsed;swipe.lastX=e.touches[0].clientX;swipe.lastTime=now;}
@@ -107,14 +83,14 @@ root.addEventListener('touchmove',e=>{
  }
 },{passive:false});
 root.addEventListener('touchend',e=>{
- if(getState().expanded)return;
+ if(swipe?.root!==root)return;
  if(!swipe||e.changedTouches.length!==1){endWeekDrag();swipe=null;return}
  const t=e.changedTouches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y;
  if(performance.now()-swipe.lastTime>100)swipe.velocity=0;
   const commit=swipe.axis==='horizontal'&&Math.abs(dx)>Math.abs(dy)*1.5&&(Math.abs(dx)>45||(Math.abs(dx)>25&&Math.sign(dx)*swipe.velocity>.45));
  endWeekDrag(commit,dx);swipe=null;
 },{passive:true});
-root.addEventListener('touchcancel',()=>{endWeekDrag();swipe=null},{passive:true});
+root.addEventListener('touchcancel',()=>{if(swipe?.root===root){endWeekDrag();swipe=null}},{passive:true});
 root.addEventListener('click',e=>{if(e.detail!==0&&Date.now()<suppressTapUntil){e.preventDefault();e.stopPropagation()}},true);
 }
 
