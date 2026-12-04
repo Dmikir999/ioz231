@@ -12,6 +12,7 @@ function weekNavigationTarget(s,delta,today=todayMoscow()){
  const targetMonday=daysFrom(monday(s),7*delta);
  return targetMonday===monday(today)?today:targetMonday;
 }
+const shortMonthFormat=new Intl.DateTimeFormat('ru-RU',{month:'short',timeZone:'UTC'});
 const monthFmt=new Intl.DateTimeFormat('ru-RU',{month:'long',timeZone:'UTC'});
 const capitalize=s=>s.charAt(0).toUpperCase()+s.slice(1);
 function calendarLabel(selected,expanded,viewMonth){
@@ -25,6 +26,16 @@ function calendarLabel(selected,expanded,viewMonth){
  const shown=date(viewMonth);
  const monthLabel=capitalize(monthFmt.format(shown))+' '+shown.getUTCFullYear();
  return {text:monthLabel,range:false};
+}
+// A numeric week range keeps both endpoints readable with wider system fonts.
+function compactCalendarLabel(selected, expanded, viewMonth){
+ if(expanded){
+  const shown=date(viewMonth);
+  return capitalize(shortMonthFormat.format(shown).replace(/\.$/u,''))+' '+shown.getUTCFullYear();
+ }
+ const start=monday(selected), end=daysFrom(start,6);
+ const dayMonth=dt=>dt.slice(8,10)+'.'+dt.slice(5,7);
+ return dayMonth(start)+'–'+dayMonth(end);
 }
 function plural(n){const a=n%10,b=n%100;return b>=11&&b<=14||a===0||a>=5?'занятий':a===1?'занятие':'занятия'}
 
@@ -57,4 +68,4 @@ function emptyScheduleCopy(data,day,start,end,subject){
  return {title:'Нет занятий',msg:'На этот день занятий нет.'};
 }
 
-export { fmt, shortFmt, dnames, longNames, todayMoscow, date, iso, daysFrom, monday, weekNavigationTarget, monthFmt, capitalize, calendarLabel, plural, monthShift, subjectKey, calendarKind, calendarEntries, buildCalendarCounts, calendarCountLabel, emptyScheduleCopy };
+export { fmt, shortFmt, dnames, longNames, todayMoscow, date, iso, daysFrom, monday, weekNavigationTarget, monthFmt, capitalize, calendarLabel, compactCalendarLabel, plural, monthShift, subjectKey, calendarKind, calendarEntries, buildCalendarCounts, calendarCountLabel, emptyScheduleCopy };

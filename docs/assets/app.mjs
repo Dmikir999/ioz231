@@ -8,7 +8,7 @@ import { createMotion, MOTION, reducedMotion, weekSettleDuration, calendarPageDi
 import { bindCalendarGestures } from './gestures.mjs';
 import { createRefresh } from './refresh.mjs';
 import { renderScheduleView } from './schedule-view.mjs';
-import { todayMoscow, date, iso, daysFrom, monday, weekNavigationTarget, monthFmt, capitalize, calendarLabel, monthShift } from './domain.mjs';
+import { todayMoscow, date, iso, daysFrom, monday, weekNavigationTarget, monthFmt, capitalize, calendarLabel, compactCalendarLabel, monthShift } from './domain.mjs';
 import { readScheduleCache } from './data.mjs';
 
 const $=id=>document.getElementById(id);
@@ -37,6 +37,15 @@ function setViewMenu(open,focus=false){if(open)setSubjectStripOpen(false);$('mon
 $('viewToggle').onclick=()=>setViewMenu($('monthModes').hidden);
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#viewPicker'))setViewMenu(false)},{passive:true});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('monthModes').hidden){e.preventDefault();e.stopImmediatePropagation();setViewMenu(false,true)}},true);
+let calendarHeading='';
+function fitCalendarHeading(){
+ const el=$('weekLabel');
+ el.textContent=calendarHeading;
+ if(el.scrollWidth>el.clientWidth+1)el.textContent=compactCalendarLabel(selected,expanded,viewMonth);
+}
+if(typeof ResizeObserver==='function'){
+ new ResizeObserver(fitCalendarHeading).observe($('monthToggle'));
+}
 function updateCalendarControls(){
  $('viewToggle').setAttribute('aria-label','Вид календаря: '+(detailed()?'подробный':'компактный'));
  for(const el of $('viewToggle').querySelectorAll('[data-icon]'))el.hidden=el.dataset.icon!==monthMode;
@@ -44,7 +53,10 @@ function updateCalendarControls(){
  $('monthModes').dataset.mode=monthMode;
  for(const b of $('monthModes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.mode===monthMode));
  const label=calendarLabel(selected,expanded,viewMonth),labelEl=$('weekLabel');
- labelEl.textContent=label.text;labelEl.classList.toggle('range-label',label.range);
+ const needsFit=calendarHeading!==label.text;
+ calendarHeading=label.text;
+ labelEl.classList.toggle('range-label',label.range);
+ if(needsFit)fitCalendarHeading();
  labelEl.title=label.title||label.text;
  $('today').disabled=false;
  // Presentation only: distinguish a return action from an already-current calendar.
