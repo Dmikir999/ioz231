@@ -47,7 +47,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          # Delayed cron runs must start from the current published branch.
+          # Manual runs keep the exact SHA checked by the separate check job.
+          ref: ${{ github.event_name == 'schedule' && 'refs/heads/main' || github.sha }}
           fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
@@ -84,6 +86,8 @@ jobs:
           excel=data.get('source_live') is True
           vk=data.get('vk_ok') is True
           text=f"Excel: {'OK' if excel else 'fallback'}; VK: {'OK' if vk else 'fallback'}; last full check: {data.get('sources_checked_at')}"
+          queue=data.get('vk_retry_queue',[])
+          text += f"; pending text changes: {len(queue)}"
           if not (excel and vk): print('::warning::'+text)
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as summary: summary.write(text+'\n')
           PY

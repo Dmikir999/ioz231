@@ -1,4 +1,5 @@
 """Operational tests of pending text changes through the normal importer."""
+from contextlib import nullcontext
 from datetime import datetime
 import json
 from pathlib import Path
@@ -34,10 +35,11 @@ class QueueImporterTests(unittest.TestCase):
                 'text':f'#ИОЗ_231 — занятия доц. {teacher} 27.11 пройдут в ауд. {room}.',
                 'attachments':[]}
 
-    def run_import(self, posts, rows=None, failure=None):
+    def run_import(self, posts=(), rows=None, failure=None,*, real_vk=False):
         opts={'side_effect':OSError('offline')} if failure=='excel' else {'return_value':b'fixture'}
         vk={'side_effect':OSError('offline')} if failure=='vk' else {'return_value':posts}
-        with patch.multiple(engine,ROOT=self.root,DATA=self.data,DOCS=self.docs),              patch.object(engine,'fetch_mail_xlsx',**opts),              patch.object(engine,'parse_xlsx',return_value=(self.original if rows is None else rows,[])),              patch.object(engine,'fetch_vk_posts',**vk), patch.object(engine,'fetch_known_posts',return_value=[]):
+        with patch.multiple(engine,ROOT=self.root,DATA=self.data,DOCS=self.docs),              patch.object(engine,'fetch_mail_xlsx',**opts),              patch.object(engine,'parse_xlsx',return_value=(self.original if rows is None else rows,[])),              (nullcontext() if real_vk else patch.object(engine,'fetch_vk_posts',**vk)), \
+             patch.object(engine,'fetch_known_posts',return_value=[]):
             engine.run()
         return json.loads((self.docs/'schedule.json').read_text())
 
@@ -116,3 +118,48 @@ class QueueImporterTests(unittest.TestCase):
         waiting,=after['vk_retry_queue']
         self.assertEqual(waiting['status'],'waiting_sources')
         self.assertEqual(waiting['last_examined'],before['vk_retry_queue'][0]['last_examined'])
+
+    def test_outage_and_moving_wall_catch_up_beyond_the_first_page(self):
+        target=self.bulletin(ident=200)
+        newer=[dict(id=i,owner_id=-70091881,date=self.stamp+i,text='Новости факультета',
+                    attachments=[]) for i in range(330,200,-1)]
+        rows=[*newer,target]
+        head_reads=0
+
+        def broken_wall(method,params):
+            nonlocal head_reads
+            self.assertEqual(method,'wall.get')
+            offset=params.get('offset',0)
+            if not offset:
+                head_reads+=1
+                return dict(count=len(rows),items=rows[:100])
+            return dict(count=len(rows),items=rows[offset+1:offset+101])
+
+        with patch('scripts.vk_source.request',side_effect=broken_wall), patch('scripts.vk_source.time.sleep'):
+            offline=self.run_import(real_vk=True)
+        self.assertEqual(head_reads,3)
+        self.assertEqual(offline['entries'],self.original)
+        self.assertFalse(offline['vk_ok'])
+        self.assertFalse((self.data/'posts.json').exists())
+
+        moved=False
+        offsets=[]
+        def recovering_wall(method,params):
+            nonlocal moved
+            self.assertEqual(method,'wall.get')
+            offset=params.get('offset',0)
+            offsets.append(offset)
+            if offset and not moved:
+                moved=True
+                rows.insert(0,dict(newer[0],id=331,date=self.stamp+331))
+            return dict(count=len(rows),items=rows[offset:offset+100])
+
+        with patch('scripts.vk_source.request',side_effect=recovering_wall), patch('scripts.vk_source.time.sleep'):
+            recovered=self.run_import(real_vk=True)
+            again=self.run_import(real_vk=True)
+        self.assertEqual(offsets[:5],[0,90,0,90,0])  # restart at head, not at a stale offset
+        self.assertTrue(recovered['vk_ok'])
+        self.assertEqual(recovered['entries'][0]['room'],'3407')
+        self.assertEqual([x['post_id'] for x in recovered['change_history']],[200])
+        self.assertEqual([x['post_id'] for x in again['change_history']],[200])
+        self.assertEqual(again['entries'],recovered['entries'])

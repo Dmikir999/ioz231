@@ -63,3 +63,30 @@ class PaginationTests(unittest.TestCase):
         with patch('scripts.vk_source.request',side_effect=changing_counters):
             result=fetch_vk_posts(since=1000)
         self.assertEqual([p['id'] for p in result],[p['id'] for p in self.rows])
+
+    def test_official_history_restarts_if_overlap_text_is_edited(self):
+        from scripts.vk_source import fetch_vk_history
+        calls=[]
+        edited=False
+        def changing_overlap(method,params):
+            nonlocal edited
+            offset=params.get('offset',0)
+            calls.append(offset)
+            if offset==90 and not edited:
+                self.rows[93]=dict(self.rows[93],text='Исправленный текст',edited=1500)
+                edited=True
+            return self.wall(method,params)
+        with patch('scripts.vk_source.request',side_effect=changing_overlap), patch('scripts.vk_source.time.sleep') as wait:
+            result=fetch_vk_history(since=1000)
+        self.assertEqual(calls[:4],[0,90,0,90])
+        self.assertEqual(result[93]['text'],'Исправленный текст')
+        wait.assert_called_once_with(1)
+
+    def test_official_history_never_retries_unverified_source_identity(self):
+        from scripts.vk_source import fetch_vk_history
+        reply={'count':1,'items':[dict(self.rows[0],owner_id=123)]}
+        with patch('scripts.vk_source.request',return_value=reply) as request, patch('scripts.vk_source.time.sleep') as wait:
+            with self.assertRaises(ValueError):
+                fetch_vk_history(since=1000)
+        request.assert_called_once()
+        wait.assert_not_called()

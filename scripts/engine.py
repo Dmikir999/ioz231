@@ -16,7 +16,10 @@ from scripts.validation import validate_entries, check_import_size, check_times
 from scripts.storage import read_json, write_json, write_snapshots
 from scripts.publication import should_publish
 from scripts.diagnostics import diagnostics
-from scripts.vk_source import fetch_vk_posts, fetch_known_posts, sync_history, active_posts, retained_links, in_semester, guard_rejected_revisions
+from scripts.vk_source import (
+    fetch_vk_history as fetch_vk_posts, fetch_known_posts, sync_history,
+    active_posts, retained_links, in_semester, guard_rejected_revisions,
+)
 from scripts.vk_excel_history import load_excel_history
 from scripts.vk_retry import retry_queue
 
@@ -104,7 +107,7 @@ def run():
         errors.append('VK: '+type(exc).__name__)
         relevant=active_posts(known, periods)
         LOG.warning('VK unavailable: %s; reason=%s', type(exc).__name__,
-                    str(exc) if type(exc) is RuntimeError and str(exc) in (
+                    str(exc) if isinstance(exc, RuntimeError) and str(exc) in (
                         'Не задан VK_TOKEN', 'VK не подтвердил запрос',
                         'История VK изменилась или неполна', 'Разрыв страниц VK',
                         'Стена VK изменилась во время проверки',
