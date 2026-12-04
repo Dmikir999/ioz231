@@ -1481,3 +1481,12 @@ header .view-toggle[aria-expanded=true],header #calendarSubjectToggle[aria-expan
 @media(min-width:851px){
  .section-top #dateTitle{font-size:1.5rem}
 }
+
+/* Single-month pages: no neighboring months in the vertical scroll area. */
+.month-viewport{-webkit-mask-image:none;mask-image:none;--month-fade-top:0px;--month-fade-bottom:0px}
+#monthScroll{max-height:none;overflow:hidden;padding-block:0;scroll-padding-block:0;touch-action:pan-y pinch-zoom}
+#monthScroll .month-panel{padding:0;margin:0}
+#monthScroll .month-view{align-content:start;min-height:calc(6 * (max(var(--month-cell-min),calc(var(--week-date-diameter) + 32px)) + 1px) + 20px)}
+#monthOverview[data-scale=month]{height:min(440px,52vh);height:min(440px,52dvh);overscroll-behavior-x:none}
+@media(min-width:851px){#monthOverview[data-scale=month]{height:min(500px,55vh)}}
+@media(max-width:360px){#monthOverview[data-scale=month]{height:min(360px,48vh);height:min(360px,48dvh)}}

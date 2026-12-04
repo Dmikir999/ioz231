@@ -46,7 +46,9 @@ function updateCalendarControls(){
  $('monthToggle').setAttribute('aria-expanded',String(expanded));
  $('monthToggle').setAttribute('aria-label',label.text+'. '+(expanded?'Свернуть календарь месяца':'Раскрыть календарь месяца'));
 
- $('prev').hidden=expanded;$('next').hidden=expanded;
+ $('prev').hidden=false;$('next').hidden=false;
+ $('prev').setAttribute('aria-label',expanded?'Предыдущий месяц':'Предыдущая неделя');
+ $('next').setAttribute('aria-label',expanded?'Следующий месяц':'Следующая неделя');
  $('monthPrev').hidden=true;$('monthNext').hidden=true;
 }
 
@@ -69,7 +71,7 @@ function calendarDateSet(){return buildCalendarCounts(schedule?.entries||[],cale
 function makeMonthPanel(month,dateSet){
  const panel=document.createElement('section');panel.className='month-panel';panel.dataset.month=month;
  const shown=date(month),name=capitalize(monthFmt.format(shown))+' '+shown.getUTCFullYear();
- const title=document.createElement('h3');title.className='month-panel-title';title.textContent=name;panel.append(title);
+
  const grid=document.createElement('div');grid.className='days month-view';grid.setAttribute('role','group');grid.setAttribute('aria-label',name);
  for(const name of ['Пн','Вт','Ср','Чт','Пт','Сб','Вс']){const el=document.createElement('span');el.className='month-weekday';el.textContent=name;grid.append(el)}
  const start=monday(month),total=Math.ceil(((shown.getUTCDay()+6)%7+new Date(Date.UTC(shown.getUTCFullYear(),shown.getUTCMonth()+1,0)).getUTCDate())/7)*7;
@@ -84,91 +86,41 @@ function makeMonthPanel(month,dateSet){
  }
  panel.append(grid);return panel;
 }
-function monthOffset(panel){return panel.offsetTop}
 function monthViewportInset(){return parseFloat(getComputedStyle($('monthScroll')).scrollPaddingTop)||0}
 function findMonthPanel(month){return $('monthScroll').querySelector('[data-month="'+month+'"]')}
-let monthMotion=0,monthScrollFrame=0,monthSettleTimer=0,monthTouching=false;
-// One viewport mask; let native scrolling settle without a second snap.
-function queueMonthSettle(){
- clearTimeout(monthSettleTimer);
- if(!expanded||monthTouching||monthMotion)return;
- monthSettleTimer=setTimeout(pruneMonths,200);
-}
-function pruneMonths(){
- if(!expanded||monthTouching||monthMotion)return;
- const scroller=$('monthScroll'),panels=Array.from(scroller.children);
- if(panels.length<=11)return;
- const current=panels.findIndex(p=>p.dataset.month===viewMonth);
- if(current<0)return;
- const first=Math.max(0,Math.min(current-5,panels.length-11)),last=first+11;
- if(panels.some((p,i)=>(i<first||i>=last)&&p.contains(document.activeElement)))return;
- const anchor=panels[current],before=anchor.offsetTop,scroll=scroller.scrollTop;
- panels.forEach((p,i)=>{if(i<first||i>=last)p.remove()});
- scroller.scrollTop=scroll+anchor.offsetTop-before;
-}
-function cancelMonthMotion(){
- if(monthMotion)cancelAnimationFrame(monthMotion);monthMotion=0;
- clearTimeout(monthSettleTimer);
-}
-function animateMonthScroll(target,duration){
- cancelMonthMotion();
- const scroller=$('monthScroll'),from=scroller.scrollTop,to=Math.max(0,Math.min(target,scroller.scrollHeight-scroller.clientHeight));
- if(!duration||reducedMotion()||Math.abs(to-from)<2){scroller.scrollTop=to;return}
- const start=performance.now();
- function step(now){
-  const p=Math.min(1,(now-start)/duration),ease=1-Math.pow(1-p,3);
-  scroller.scrollTop=from+(to-from)*ease;
-  if(p<1&&expanded)monthMotion=requestAnimationFrame(step);
-  else{monthMotion=0;syncMonthFromScroll();queueMonthSettle()}
- }
- monthMotion=requestAnimationFrame(step);
-}
-function scrollToMonth(month,animated=false){
- const panel=findMonthPanel(month);if(!panel)return;
- animateMonthScroll(monthOffset(panel)-monthViewportInset(),animated?MOTION.month:0);
-}
+let monthMotion=null,monthTouching=false;
+function cancelMonthMotion(){monthMotion?.cancel();monthMotion=null}
 function detailedMonthPanel(month){
  const panel=document.createElement('section');panel.dataset.month=month;panel.className='detailed-month-panel';
- const title=document.createElement('h3');title.className='month-panel-title';title.textContent=capitalize(monthFmt.format(date(month)))+' '+date(month).getUTCFullYear();
- const content=document.createElement('div');panel.append(title,content);updateDetailedPanel(panel);return panel;
+ const content=document.createElement('div');panel.append(content);return panel;
 }
 function updateDetailedPanel(panel){renderMonthOverview(panel.lastElementChild,{month:panel.dataset.month,selected,schedule,calendarSubject,dateSet:calendarDateSet(),makeDateButton,updateDateButton,subjectShortNames})}
-let detailedScrollFrame=0;
-function detailedScrollTo(month){const root=$('monthOverview'),panel=[...root.children].find(p=>p.dataset.month===month);if(panel)root.scrollTop=panel.offsetTop-(parseFloat(getComputedStyle(root).scrollPaddingTop)||0)}
 function renderDetailedMonths(){
  const root=$('monthOverview');
- if(root.dataset.multi!=='true'||![...root.children].some(p=>p.dataset.month===viewMonth)){
-  root.dataset.multi='true';root.dataset.fingerprint='';root.replaceChildren(...Array.from({length:5},(_,i)=>detailedMonthPanel(monthShift(viewMonth,i-2))));detailedScrollTo(viewMonth);
- }else{
-  const anchor=[...root.children].find(p=>p.dataset.month===viewMonth),before=anchor?.offsetTop||0,top=root.scrollTop;
-  for(const p of root.children)updateDetailedPanel(p);
-  if(anchor)root.scrollTop=top+anchor.offsetTop-before;
+ if(root.dataset.multi!=='true'||root.firstElementChild?.dataset.month!==viewMonth){
+  root.dataset.multi='true';root.dataset.fingerprint='';root.replaceChildren(detailedMonthPanel(viewMonth));root.scrollTop=0;
  }
+ updateDetailedPanel(root.firstElementChild);
 }
-function syncDetailedMonths(){
- if(!expanded||!detailed())return;
- const root=$('monthOverview');if(root.dataset.multi!=='true'||!root.children.length)return;
- if(root.scrollTop<140){const anchor=root.firstElementChild,top=root.scrollTop,before=anchor.offsetTop;root.prepend(...Array.from({length:3},(_,i)=>detailedMonthPanel(monthShift(anchor.dataset.month,i-3))));root.scrollTop=top+anchor.offsetTop-before}
- if(root.scrollHeight-root.scrollTop-root.clientHeight<180){const last=root.lastElementChild.dataset.month;root.append(...Array.from({length:3},(_,i)=>detailedMonthPanel(monthShift(last,i+1))))}
- const top=root.scrollTop+(parseFloat(getComputedStyle(root).scrollPaddingTop)||0)+3;
- let visible=root.firstElementChild;for(const p of root.children){if(p.offsetTop>top)break;visible=p}
- if(visible.dataset.month!==viewMonth){viewMonth=visible.dataset.month;updateCalendarControls()}
+for(const root of [$('monthScroll'),$('monthOverview')]){
+ root.addEventListener('touchstart',()=>{if(expanded){monthTouching=true;cancelMonthMotion()}},{passive:true});
+ for(const event of ['touchend','touchcancel'])root.addEventListener(event,e=>{if(!e.touches.length)monthTouching=false},{passive:true});
 }
-$('monthOverview').addEventListener('scroll',()=>{if(!expanded||!detailed()||detailedScrollFrame)return;detailedScrollFrame=requestAnimationFrame(()=>{detailedScrollFrame=0;syncDetailedMonths()})},{passive:true});
 function renderCalendar(){
  refreshCalendarSubject();
  const week=$('days'),scroller=$('monthScroll'),dateSet=calendarDateSet();
  const wasOpen=!scroller.hidden;
  $('monthOverview').hidden=!detailed();
  $('monthOverview').dataset.scale=expanded?'month':'week';
+ $('monthOverview').setAttribute('aria-label',expanded?'Календарь месяца. Свайп влево или вправо для смены месяца':'Расписание недели');
  document.querySelector('.calendar-section').classList.toggle('overview-active',detailed());
  if(detailed()){
-  cancelMonthMotion();week.hidden=true;scroller.hidden=true;$('monthViewport').hidden=true;
+  week.hidden=true;scroller.hidden=true;$('monthViewport').hidden=true;scroller.replaceChildren();
   updateCalendarControls();
   if(expanded)renderDetailedMonths();else{const root=$('monthOverview');if(root.dataset.multi==='true'){root.dataset.multi='false';root.dataset.fingerprint='';root.replaceChildren()}renderMonthOverview(root,{month:viewMonth,weekStart:monday(selected),selected,schedule,calendarSubject,dateSet,makeDateButton,updateDateButton,subjectShortNames})}
   return;
  }
- if(!expanded){cancelMonthMotion();if(monthScrollFrame)cancelAnimationFrame(monthScrollFrame);monthScrollFrame=0}
+ if(!expanded)cancelMonthMotion();
  week.hidden=expanded;scroller.hidden=!expanded;$('monthViewport').hidden=!expanded;
  if(!expanded)monthTouching=false;
  updateCalendarControls();
@@ -188,40 +140,8 @@ function renderCalendar(){
   scroller.querySelectorAll('.day').forEach(btn=>updateDateButton(btn,dateSet));return;
  }
  cancelMonthMotion();
- const fragment=document.createDocumentFragment();
- for(let i=-2;i<=2;i++)fragment.append(makeMonthPanel(monthShift(viewMonth,i),dateSet));
- scroller.replaceChildren(fragment);
- scrollToMonth(viewMonth);
+ scroller.replaceChildren(makeMonthPanel(viewMonth,dateSet));scroller.scrollTop=0;
 }
-function extendMonths(before){
- const scroller=$('monthScroll'),edge=before?scroller.firstElementChild:scroller.lastElementChild;
- if(!edge)return;
- const dateSet=calendarDateSet(),fragment=document.createDocumentFragment(),edgeMonth=edge.dataset.month;
- for(let i=0;i<4;i++)fragment.append(makeMonthPanel(monthShift(edgeMonth,before?i-4:i+1),dateSet));
- if(before){const top=scroller.scrollTop,oldHeight=scroller.scrollHeight;scroller.prepend(fragment);scroller.scrollTop=top+scroller.scrollHeight-oldHeight}
- else scroller.append(fragment);
-}
-function syncMonthFromScroll(){
- if(!expanded||detailed()||monthMotion)return;
- const scroller=$('monthScroll');if(!scroller.children.length)return;
- if(scroller.scrollTop<140)extendMonths(true);
- if(scroller.scrollHeight-scroller.scrollTop-scroller.clientHeight<180)extendMonths(false);
- const top=scroller.scrollTop+monthViewportInset()+3;
- let visible=scroller.firstElementChild;
- for(const panel of scroller.children){if(monthOffset(panel)>top)break;visible=panel}
- const month=visible.dataset.month;
- if(month!==viewMonth){viewMonth=month;updateCalendarControls()}
-}
-$('monthScroll').addEventListener('scroll',()=>{
- if(monthMotion)return;
- queueMonthSettle();
- if(monthScrollFrame)return;
- monthScrollFrame=requestAnimationFrame(()=>{monthScrollFrame=0;syncMonthFromScroll()});
-},{passive:true});
-$('monthScroll').addEventListener('touchstart',()=>{monthTouching=true;cancelMonthMotion()},{passive:true});
-for(const event of ['touchend','touchcancel'])$('monthScroll').addEventListener(event,e=>{if(!e.touches.length){monthTouching=false;queueMonthSettle()}},{passive:true});
-for(const event of ['wheel','pointerdown'])$('monthScroll').addEventListener(event,()=>{cancelMonthMotion()},{passive:true});
-window.addEventListener('resize',()=>{if(expanded)syncMonthFromScroll()},{passive:true});
 
 function render(){
  renderCalendar();
@@ -252,19 +172,14 @@ function selectDate(dt,restoreFocus=false){
 }
 function returnToday(){
  const dt=todayMoscow();
- if(detailed()){const oldHeight=measureLessonHeight();prepareCalendarAnimation();selected=dt;viewMonth=dt.slice(0,7)+'-01';saveSelectedDate();const changed=render();if(expanded)detailedScrollTo(viewMonth);animateSelection();if(changed)animateLessons(oldHeight);return}
  if(!expanded){selectDate(dt);return}
  cancelMonthMotion();
- const month=dt.slice(0,7)+'-01';
- if(!findMonthPanel(month)){viewMonth=month;renderCalendar()}
- selectDate(dt);
- const scroller=$('monthScroll'),row=findMonthPanel(month)?.querySelector('[data-date="'+dt+'"]')?.closest('.month-week-row');
- if(!row)return;
- const bounds=scroller.getBoundingClientRect(),rect=row.getBoundingClientRect(),top=monthViewportInset();
- const bottom=parseFloat(getComputedStyle(scroller).scrollPaddingBottom)||0;
- if(rect.top<bounds.top+top||rect.bottom>bounds.bottom-bottom){
-  animateMonthScroll(scroller.scrollTop+rect.top-bounds.top-top,MOTION.month);
- }
+ const oldHeight=measureLessonHeight();prepareCalendarAnimation();
+ selected=dt;viewMonth=dt.slice(0,7)+'-01';saveSelectedDate();const changed=render();
+ $(detailed()?'monthOverview':'monthScroll').scrollTop=0;
+ const chosen=$(detailed()?'monthOverview':'monthScroll').querySelector('[data-date="'+dt+'"]');
+ if(detailed()&&chosen){const root=$('monthOverview'),bounds=root.getBoundingClientRect(),r=chosen.getBoundingClientRect();if(r.bottom>bounds.bottom)root.scrollTop+=r.top-bounds.top-12}
+ animateSelection();if(changed)animateLessons(oldHeight);
 }
 function navigateWeek(delta,drag=0,velocity=0){
  if(expanded)return;
@@ -282,18 +197,24 @@ function navigateWeek(delta,drag=0,velocity=0){
 }
 function navigateMonth(delta){
  if(!expanded)return;
- const target=monthShift(viewMonth,delta);
- if(detailed()){viewMonth=target;const today=todayMoscow();selected=today.slice(0,7)===target.slice(0,7)?today:target;saveSelectedDate();render();detailedScrollTo(target);return}
- if(!findMonthPanel(target))extendMonths(delta<0);
- viewMonth=target;scrollToMonth(target,true);updateCalendarControls();
+ cancelMonthMotion();prepareCalendarAnimation();
+ const oldHeight=measureLessonHeight(),target=monthShift(viewMonth,delta),today=todayMoscow();
+ viewMonth=target;selected=today.slice(0,7)===target.slice(0,7)?today:target;saveSelectedDate();haptic();
+ const changed=render(),root=$(detailed()?'monthOverview':'monthScroll'),panel=root.firstElementChild;
+ if(panel&&!reducedMotion()&&typeof panel.animate==='function'){
+  const a=panel.animate([{transform:'translateX('+(delta*100)+'%)',opacity:.8},{transform:'translateX(0)',opacity:1}],{duration:240,easing:MOTION.ease});
+  monthMotion=a;a.onfinish=()=>{if(monthMotion===a)monthMotion=null};
+ }
+ if(changed)animateLessons(oldHeight);
 }
-$('prev').onclick=()=>navigateWeek(-1);
-$('next').onclick=()=>navigateWeek(1);
+$('prev').onclick=()=>expanded?navigateMonth(-1):navigateWeek(-1);
+$('next').onclick=()=>expanded?navigateMonth(1):navigateWeek(1);
 $('today').onclick=returnToday;
 $('monthPrev').onclick=()=>navigateMonth(-1);
 $('monthNext').onclick=()=>navigateMonth(1);
 function setMonthExpanded(value){
  if(expanded===value)return;
+ cancelMonthMotion();monthTouching=false;
  if(monthMode==='long'){const height=prepareCalendarAnimation();expanded=value;viewMonth=selected.slice(0,7)+'-01';renderCalendar();animateCalendar(0,height);if(!value&&$('monthToggle').getBoundingClientRect().top<0)$('monthToggle').scrollIntoView({block:'start',behavior:'instant'});return}
  if(!value){
   const height=prepareCalendarAnimation(),fold=captureMonthFold(selected);

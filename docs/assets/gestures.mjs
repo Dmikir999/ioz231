@@ -17,15 +17,36 @@ let foldGesture=null,foldSuppressUntil=0;
  });
  for(const ev of ['pointercancel','lostpointercapture'])monthButton.addEventListener(ev,()=>{foldGesture=null});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&getState().expanded&&!document.querySelector('dialog[open]')){setMonthExpanded(false);monthButton.focus()}});
-let overviewTouch=null,overviewSuppress=0;
-$('monthOverview').addEventListener('touchstart',e=>{overviewTouch=false&&e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
-$('monthOverview').addEventListener('touchend',e=>{const p=overviewTouch;overviewTouch=null;if(!p||e.changedTouches.length!==1)return;const t=e.changedTouches[0],dx=t.clientX-p.x,dy=t.clientY-p.y;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5){overviewSuppress=Date.now()+350;(getState().expanded?navigateMonth:navigateWeek)(dx<0?1:-1)}},{passive:true});
-$('monthOverview').addEventListener('touchcancel',()=>{overviewTouch=null},{passive:true});
-$('monthOverview').addEventListener('click',e=>{if(e.detail!==0&&Date.now()<overviewSuppress){e.preventDefault();e.stopPropagation()}},true);
+// A horizontal swipe changes one month; a vertical swipe scrolls the detailed timetable.
+for(const root of [$('monthScroll'),$('monthOverview')]){
+ let touch=null,suppress=0;
+ root.addEventListener('touchstart',e=>{
+  touch=getState().expanded&&e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,axis:null}:null;
+  suppress=0;
+ },{passive:true});
+ root.addEventListener('touchmove',e=>{
+  if(!touch)return;
+  if(e.touches.length!==1){touch=null;return}
+  const dx=e.touches[0].clientX-touch.x,dy=e.touches[0].clientY-touch.y;
+  if(!touch.axis){
+   if(Math.abs(dy)>12&&Math.abs(dy)>=Math.abs(dx))touch.axis='vertical';
+   else if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.5)touch.axis='horizontal';
+  }
+  if(touch.axis==='horizontal'&&e.cancelable)e.preventDefault();
+ },{passive:false});
+ root.addEventListener('touchend',e=>{
+  const p=touch;touch=null;if(!p||!getState().expanded||e.changedTouches.length!==1)return;
+  const t=e.changedTouches[0],dx=t.clientX-p.x,dy=t.clientY-p.y;
+  if(p.axis==='horizontal'){suppress=Date.now()+350;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.5)navigateMonth(dx<0?1:-1)}
+ },{passive:true});
+ root.addEventListener('touchcancel',()=>{touch=null},{passive:true});
+ root.addEventListener('click',e=>{if(e.detail!==0&&Date.now()<suppress){e.preventDefault();e.stopPropagation()}},true);
+}
 function calendarKeydown(e){
  if(getState().expanded&&(e.key==='PageUp'||e.key==='PageDown')){
   e.preventDefault();navigateMonth(e.key==='PageUp'?-1:1);
-  (getState().detailed?$('monthOverview'):findMonthPanel(getState().viewMonth))?.querySelector('.day.active,.day:not(.outside)')?.focus({preventScroll:true});return;
+  const region=getState().detailed?$('monthOverview'):findMonthPanel(getState().viewMonth);
+  (region?.querySelector('.day.active')||region?.querySelector('.day:not(.outside)'))?.focus({preventScroll:true});return;
  }
  const current=e.target.closest('[data-date]');
  if(!current)return;
