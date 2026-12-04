@@ -22,11 +22,7 @@ def build():
     shutil.copytree(DOCS, SITE)
     assets = SITE / 'assets'
     versioned = assets / version
-    versioned.mkdir()
-    for item in list(assets.iterdir()):
-        if item != versioned:
-            if item.is_file():shutil.copy2(item, versioned / item.name)
-        else:shutil.copytree(item, versioned / item.name)
+    shutil.copytree(DOCS / 'assets', versioned)
     index = SITE / 'index.html'
     html = index.read_text(encoding='utf-8')
     html = html.replace('name="app-build" content="dev"', f'name="app-build" content="{version}"')

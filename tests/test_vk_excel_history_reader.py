@@ -27,9 +27,25 @@ class HistoryReaderTests(unittest.TestCase):
 
     def read(self, current, history):
         calls = [('h'+str(i)) for i in range(len(history))]
-        replies = ['\n'.join(calls).encode(), *(json.dumps(s).encode() for s in history)]
+        def batch(records):
+            response = bytearray()
+            for record in records:
+                content = json.dumps(record).encode()
+                response.extend(b'object blob %d\n' % len(content) + content + b'\n')
+            return bytes(response)
+        replies = ['\n'.join(calls).encode(), *(batch(history[i:i+8]) for i in range(0,len(history),8))]
         with patch('scripts.vk_excel_history.subprocess.check_output', side_effect=replies):
             return load_excel_history(self.root, current, self.periods)
+
+    def test_batch_boundary_keeps_order_and_stops_at_missing_blob(self):
+        history = [self.snapshot(-i) for i in range(10)]
+        self.assertEqual(len(self.read(history[0], history)), 10)
+        previous = json.dumps(history[1]).encode()
+        response = b'object blob %d\n' % len(previous) + previous + b'\nh2:data/base.json missing\n'
+        with patch('scripts.vk_excel_history.subprocess.check_output', side_effect=[b'h1\nh2', response]):
+            actual = load_excel_history(self.root, history[0], self.periods)
+        self.assertEqual(len(actual), 2)
+        self.assertLess(actual[0][0], actual[1][0])
 
     def test_old_timestamp_collision_preserves_newer_proof(self):
         current = self.snapshot(1)

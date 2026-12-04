@@ -6,6 +6,7 @@ import logging
 import os
 import re
 from datetime import datetime, date, timezone, timedelta
+from functools import lru_cache
 from pathlib import Path
 
 from scripts.xlsx_reader import parse_xlsx
@@ -55,6 +56,8 @@ def run():
     warnings=[];errors=[];source_live=False
     pending_base=None; pending_history=None
     try:
+        # Recovery checks each candidate before returning the accepted workbook.
+        @lru_cache(maxsize=1)
         def validate(blob):
             live,parse_warnings=parse_xlsx(blob, config['sheet'], periods, layout=config.get('layout'))
             live = validate_entries(live, periods)

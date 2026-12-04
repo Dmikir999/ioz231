@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { monday, daysFrom, monthShift, weekNavigationTarget, calendarLabel, buildCalendarCounts } from '../docs/assets/domain.mjs';
+import { indexSchedule } from '../docs/assets/schedule-index.mjs';
 import { usableSchedule } from '../docs/assets/data.mjs';
 const data=JSON.parse(fs.readFileSync(new URL('../docs/schedule.json',import.meta.url),'utf8'));
 test('calendar week and month boundaries',()=>{
@@ -37,3 +38,24 @@ test('published schedule validates and malformed payload is refused',()=>{
 });
 
 import './snapshot-order.test.mjs';
+
+test('day indexes and subject totals follow the current snapshot', () => {
+ const first = {date:'2026-12-01',time:'09:00',end:'10:00',subject:' Логика ',parallel_id:'p'};
+ const alternate = {...first,subject:'Этика'};
+ const last = {...first,date:'2026-12-07',subject:'ЛОГИКА'};
+ const cancelled = {...last,date:'2026-12-08',cancelled:true};
+ const entries = [last,first,alternate,cancelled];
+ const events = [{lesson_id:'a',url:'old'},{lesson_id:'a',url:'new'}];
+ const index = indexSchedule({entries,change_history:events});
+ assert.deepEqual(index.byDay.get(first.date),[first,alternate]);
+ assert.equal(index.calendarCounts().get(first.date)[2],1);
+ assert.equal(index.calendarCounts('этика').get(first.date)[2],1);
+ assert.equal(index.calendarCounts().has(cancelled.date),false);
+ assert.equal(index.finalBySubject.get('логика'),last);
+ assert.equal(index.latestChanges.get('a'),events[1]);
+ assert.equal(index.subjects.get('логика'),'ЛОГИКА');
+ const updated = indexSchedule({entries:[first]});
+ assert.equal(updated.finalBySubject.get('логика'),first);
+ assert.equal(updated.calendarCounts('этика').size,0);
+ assert.equal(updated.latestChanges.size,0);
+});
