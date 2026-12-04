@@ -107,3 +107,12 @@ class ScopedBlockTests(unittest.TestCase):
         result=parse_post(item)
         self.assertFalse(result['operations'])
         self.assertIn('разные подгруппы',result['unparsed'][0]['reason'])
+
+    def test_new_shared_date_does_not_remove_safety_qualifiers(self):
+        for prefix in ('Предварительно', 'Для подгруппы 2'):
+            item=post(prefix+'\nИзменение аудиторий на пятницу, 27 ноября:\n'
+                      '#ИОЗ_231 — занятия доц. Нидерман в ауд. 3407.')
+            base=[lesson('2026-11-27','18:40')]
+            result,report=reconcile(base,item)
+            self.assertEqual(report['status'],'review',prefix)
+            self.assertEqual(result,base)

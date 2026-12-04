@@ -14,6 +14,10 @@ GROUP_LINE = re.compile(r'^'+INTRO+r'(?P<tags>'+GROUP_LIST+r')\s*:?\s*$', re.I)
 ATTENTION = re.compile(r'^\W*внимание\W*?(?P<tags>(?=#)'+GROUP_LIST+r')\s*[!:]?\s*$', re.I)
 SUBGROUP = re.compile(r'^\W*(?P<sub>подгруппа\s+(?:(?:№|No)\s*)?\d+)(?:\s*[—–:]\s*(?P<body>.*))?$', re.I)
 HEADER = re.compile(r'^\W*(?:изменени[ея]\s+аудиторий|изменения\s+в\s+расписании)(?:\s+(?:на|в|во)\b[^:]*\d[^:]*)?\s*:?$', re.I)
+HEADER_QUALIFIERS = (
+    re.compile(r'\b(?:предварительно|ориентировочно|возможно|под\s+вопросом|при\s+условии|в\s+случае|планируется|если)\b',re.I),
+    re.compile(r'\bподгрупп\w*\b',re.I),
+)
 CUT = re.compile(r'[;.!?]\s*(?='+INTRO+GROUP_LIST+r'\s*[—–:-]\s*\S)', re.I)
 QUOTED = re.compile(r'«[^»]*»|“[^”]*”|"[^"]*"')
 SCOPE_UNCLEAR = 'Упоминание группы внутри текста не определяет, к какой группе относится изменение'
@@ -71,7 +75,11 @@ def blocks(normalized):
             if not line:
                 continue
             if HEADER.fullmatch(line):
-                headings=[line]
+                # Replace a previous date, not safety qualifiers in the
+                # shared preamble. Never copy a date from such qualifiers.
+                context=' '.join(headings)
+                headings=[match[0] for pattern in HEADER_QUALIFIERS if (match:=pattern.search(context))]
+                headings.append(line)
                 qualifiers=()
                 group_text=''
                 subheading=None
