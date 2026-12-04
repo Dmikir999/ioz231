@@ -1,0 +1,22 @@
+name: VK independent holdout (read only)
+on:
+  push:
+    branches: [vk-holdout-readonly-dec04]
+    paths: ['.github/workflows/vk-holdout-readonly.yml', 'scripts/vk_holdout_readonly.py']
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify originals and the public schedule without publishing
+        env:
+          VK_TOKEN: ${{ secrets.VK_TOKEN }}
+        run: python -m scripts.vk_holdout_readonly
