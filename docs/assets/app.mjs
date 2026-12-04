@@ -120,7 +120,8 @@ function renderCalendar(){
   if(expanded)renderDetailedMonths();else{const root=$('monthOverview');if(root.dataset.multi==='true'){root.dataset.multi='false';root.dataset.fingerprint='';root.replaceChildren()}renderMonthOverview(root,{month:viewMonth,weekStart:monday(selected),selected,schedule,calendarSubject,dateSet,makeDateButton,updateDateButton,subjectShortNames})}
   return;
  }
- if(!expanded)cancelMonthMotion();
+ // Mode changes and month folding clear the old gesture before rendering.
+ // A week navigation render must keep its freshly captured slide preview.
  week.hidden=expanded;scroller.hidden=!expanded;$('monthViewport').hidden=!expanded;
  if(!expanded)monthTouching=false;
  updateCalendarControls();
