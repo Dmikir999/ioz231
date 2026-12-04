@@ -30,6 +30,13 @@ DAY_NAMES=(
     ('среда','среду','среды'),('четверг','четверга','четверги'),
     ('пятница','пятницу','пятницы'),('суббота','субботу','субботы'),
     ('воскресенье','воскресенья'))
+WEEKDAY_INDEX={word:index for index,words in enumerate(DAY_NAMES) for word in words}
+WEEKDAY_WORD=r'(?:'+'|'.join(WEEKDAY_INDEX)+r')'
+NUMERIC_DATE=r'(?<!\d)\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?(?!\d)'
+WEEKDAY_CLUSTER=re.compile(
+    r'(?P<dates>'+NUMERIC_DATE+r'(?:\s*(?:,|\bи\b)\s*'+NUMERIC_DATE+r')*)'
+    r'\s*\(\s*(?P<weekday>'+WEEKDAY_WORD+r')\s*\)',re.I)
+
 SENTENCE=re.compile(r';|\n+|(?<=\.)(?<!практ\.)(?<!лекц\.)(?<!доц\.)(?<!проф\.)(?<!ст\.пр\.)(?<!ст\. пр\.)(?<!преп\.)(?<!ауд\.)\s+(?=(?:Так\s+же\s+заняти|Практ|Лекц|Заняти|Пара|Все\s+заняти|Вместо|Отмена|Перенос))',re.I)
 
 def normalize(text):
@@ -106,6 +113,42 @@ def date_one(text,stamp,flags):
         if any(re.search(r'\b'+w+r'\b',text,re.I) for w in words) and date.fromisoformat(value).weekday()!=i:
             flags.append('День недели противоречит дате: '+value)
     return value
+
+
+def shared_slot_weekdays(text,stamp,dates):
+    """Match only complete, unambiguous `date, date (weekday), ...` clusters.
+
+    A label applies to the immediately preceding cluster. An incomplete list
+    keeps the ordinary conservative check instead of dropping a weekday.
+    """
+    syntax=outside_quotes(text)
+    matches=list(WEEKDAY_CLUSTER.finditer(syntax))
+    if len(matches)<2 or syntax[:matches[0].start()].strip(' \t:—–-'):
+        return None
+    if not all(re.fullmatch(r'\s*,\s*',syntax[left.end():right.start()])
+               for left,right in zip(matches,matches[1:])):
+        return None
+    tail=syntax[matches[-1].end():]
+    if date_values(tail,stamp) or re.search(r'\b'+WEEKDAY_WORD+r'\b',tail,re.I):
+        return None
+    mapping={}
+    for match in matches:
+        weekday=WEEKDAY_INDEX[match['weekday'].casefold()]
+        for when in date_values(match['dates'],stamp):
+            if when in mapping:
+                return None
+            mapping[when]=weekday
+    return mapping if set(mapping)==set(dates) else None
+
+
+def weekday_conflicts(when,text,assignment):
+    if assignment is not None:
+        checks=[assignment[when]]
+    else:
+        checks=[i for i,words in enumerate(DAY_NAMES)
+                if any(re.search(r'\b'+w+r'\b',text,re.I) for w in words)]
+    actual=date.fromisoformat(when).weekday()
+    return ['День недели противоречит дате: '+when] if any(day!=actual for day in checks) else []
 
 ROOM_SWITCH = re.compile(r'\b(?:смена|замена)\s+аудитории\s*:?\s*(?:с|из)\s+'
                          r'(?:ауд\.\s*)?(\d{3,5}[а-я]?)\s+(?:на|в)\s+'
@@ -720,11 +763,10 @@ def parse_post(post):
 
                 if op['type']=='scheduled' and len(op['destination_dates'])>1 and len(list(PAIR_RX.finditer(clause)))==1:
                     # Common pair range explicitly applies to a list of dates.
+                    assignments=shared_slot_weekdays(clause,post['date'],op['destination_dates'])
                     for when in op['destination_dates']:
                         item=dict(op,destination_date=when,destination_dates=[when],flags=[f for f in op['flags'] if f not in ('Несколько дат без однозначного назначения','Дата не указана')])
-                        for i,words in enumerate(DAY_NAMES):
-                            if any(re.search(r'\b'+w+r'\b',clause,re.I) for w in words) and date.fromisoformat(when).weekday()!=i:
-                                item['flags'].append('День недели противоречит дате: '+when)
+                        item['flags'].extend(weekday_conflicts(when,clause,assignments))
                         item['context_needed']=[f for f in item['flags'] if f in op['context_needed']]
                         item['text_issues']=[f for f in item['flags'] if f not in item['context_needed']]
                         operations.append(item)
