@@ -1,0 +1,40 @@
+name: Контроль свежести опубликованного расписания
+on:
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: io231-schedule-watchdog
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'Dmikir999/ioz231' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Проверить публичный снимок и состояние импорта
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WATCH_EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "$WATCH_EVENT" = schedule ]; then
+            args+=(--allow-dispatch)
+          fi
+          python -m scripts.schedule_watchdog "${args[@]}" | tee "$RUNNER_TEMP/schedule-watchdog.json"
+          printf 'SCHEDULE_WATCHDOG '
+          cat "$RUNNER_TEMP/schedule-watchdog.json"
+          echo "Watchdog: $(cat "$RUNNER_TEMP/schedule-watchdog.json")" >> "$GITHUB_STEP_SUMMARY"

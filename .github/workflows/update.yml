@@ -1,6 +1,12 @@
 name: Обновление и публикация ИОЗ-231
+run-name: ${{ inputs.recovery_id && format('ioz231-recovery:{0}', inputs.recovery_id) || 'Обновление и публикация ИОЗ-231' }}
 on:
   workflow_dispatch:
+    inputs:
+      recovery_id:
+        description: Метка автоматического восстановления (для ручного запуска оставить пустой)
+        required: false
+        type: string
   schedule:
     - cron: '7,22,37,52 * * * *'
   push:
@@ -61,7 +67,7 @@ jobs:
         env:
           VK_TOKEN: ${{ secrets.VK_TOKEN }}
           XLSX_DIRECT_URL: ${{ secrets.XLSX_DIRECT_URL }}
-          FORCE_SNAPSHOT: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+          FORCE_SNAPSHOT: ${{ github.event_name == 'workflow_dispatch' && !inputs.recovery_id && '1' || '0' }}
         run: python -m scripts.engine
       - name: Проверить полученные данные
         run: node --test tests/frontend.test.mjs
