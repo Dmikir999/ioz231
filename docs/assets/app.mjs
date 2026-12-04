@@ -239,7 +239,16 @@ function setMonthExpanded(value){
  expanded=value;viewMonth=selected.slice(0,7)+'-01';
  renderCalendar();if(fold)playMonthOpen(fold,height);else animateCalendar(0,height);
 }
-function chooseMonthMode(value){if(value===monthMode)return;cancelCalendarAnimations();cancelMonthMotion();monthMode=value;try{localStorage.setItem('ioz231:calendarMode',monthMode)}catch{}if(detailed()&&expanded&&selected.slice(0,7)!==viewMonth.slice(0,7)){const today=todayMoscow();selected=today.slice(0,7)===viewMonth.slice(0,7)?today:viewMonth;saveSelectedDate();}render();}
+function chooseMonthMode(value){
+ if(value===monthMode)return;
+ cancelCalendarAnimations();cancelMonthMotion();
+ monthTouching=false;
+ // A mode change starts in the selected day's week. Only the month control
+ // can expand the newly selected mode; neither date nor filter is reset.
+ expanded=false;viewMonth=selected.slice(0,7)+'-01';monthMode=value;
+ try{localStorage.setItem('ioz231:calendarMode',monthMode)}catch{}
+ render();
+}
 $('monthModes').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(!b)return;setViewMenu(false,true);chooseMonthMode(b.dataset.mode);});
 bindCalendarGestures({ $, getState, setMonthExpanded, navigateMonth, findMonthPanel, navigateWeek, clearWeekMotion, clearSelectionMotion, trackWeekDrag, settleWeekPair, getWeekPreview });
 let lastCalendarToday=todayMoscow();
