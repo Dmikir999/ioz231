@@ -366,12 +366,12 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    });
    const initialProbe=p.waitForResponse(r=>r.url().includes('index.html?interface='));
    await p.goto(url);await p.locator('#monthOverview .day.active').waitFor();
-   await initialProbe;
+   await (await initialProbe).finished();
    assert.equal(await p.locator('meta[name=app-build]').getAttribute('content'),oldBuild);
    assert.equal(reloads,0);
    deployed=true;
    const resumed=p.waitForURL(u=>u.searchParams.get('v')===newBuild);
-   await p.evaluate(()=>{const now=Date.now.bind(Date);Date.now=()=>now()+31000;document.dispatchEvent(new Event('visibilitychange'));});
+   await p.evaluate(()=>{Object.defineProperty(navigator,'userActivation',{value:{isActive:false},configurable:true});const now=Date.now.bind(Date);Date.now=()=>now()+31000;document.dispatchEvent(new Event('visibilitychange'));});
    await resumed;await p.locator('#monthOverview .day.active').waitFor();
    assert.equal(await p.locator('meta[name=app-build]').getAttribute('content'),newBuild);
    assert.equal(await p.locator('#monthOverview .day.active').getAttribute('data-date'),day);
