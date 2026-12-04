@@ -2,10 +2,10 @@
   "schema_version": 1,
   "group": "ИОЗ-231",
   "updated_at": "2026-12-04T00:32:13.140360+03:00",
-  "checked_at": "2026-12-04T12:37:40.172860+03:00",
-  "excel_checked_at": "2026-12-04T12:37:40.172860+03:00",
-  "vk_checked_at": "2026-12-04T12:37:40.172860+03:00",
-  "sources_checked_at": "2026-12-04T12:37:40.172860+03:00",
+  "checked_at": "2026-12-04T13:43:13.772686+03:00",
+  "excel_checked_at": "2026-12-04T13:43:13.772686+03:00",
+  "vk_checked_at": "2026-12-04T13:43:13.772686+03:00",
+  "sources_checked_at": "2026-12-04T13:43:13.772686+03:00",
   "source": "https://cloud.mail.ru/public/TKBt/bHWaZqMQA",
   "vk": "https://vk.com/dekanat_ign",
   "semester_start": "2026-09-01",
@@ -3052,6 +3052,36 @@
       "lesson_ids": [],
       "reason": "Вложение или репост без подтверждённой группы",
       "retained": false
+    }
+  ],
+  "vk_retry_queue": [
+    {
+      "post_id": 20383,
+      "url": "https://vk.com/wall-70091881_20383",
+      "edited_at": 0,
+      "post_revision": "c7cb77c55887f23238821b4282635c9bdf53887582e7fef3d0b6c4ca89dd9bfd",
+      "status": "review",
+      "reason": "Совпадающее занятие уже есть в Excel на новой дате; не подтверждено, что это та же пара",
+      "first_seen_at": "2026-12-04T13:43:13.772686+03:00",
+      "last_examined": {
+        "post_revision": "c7cb77c55887f23238821b4282635c9bdf53887582e7fef3d0b6c4ca89dd9bfd",
+        "excel_revision": "ef3cf231e99f8db751efa8990441d15a82061233485ed3d1d851904ba2fff9df",
+        "at": "2026-12-04T13:43:13.772686+03:00"
+      }
+    },
+    {
+      "post_id": 20384,
+      "url": "https://vk.com/wall-70091881_20384",
+      "edited_at": 0,
+      "post_revision": "859790ed1099a29b81b6757c51ff6b295d8098843ea7e036f021a97cd79ac7ed",
+      "status": "review",
+      "reason": "Число или состав исходных пар неоднозначны: найдено 1, указано новых 2; общий диапазон для нескольких групп не определяет пару ИОЗ-231; Число или состав исходных пар неоднозначны: найдено 1, указано новых 2; общий диапазон для нескольких групп не определяет пару ИОЗ-231",
+      "first_seen_at": "2026-12-04T13:43:13.772686+03:00",
+      "last_examined": {
+        "post_revision": "859790ed1099a29b81b6757c51ff6b295d8098843ea7e036f021a97cd79ac7ed",
+        "excel_revision": "ef3cf231e99f8db751efa8990441d15a82061233485ed3d1d851904ba2fff9df",
+        "at": "2026-12-04T13:43:13.772686+03:00"
+      }
     }
   ],
   "warnings": [
