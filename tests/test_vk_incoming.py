@@ -121,3 +121,30 @@ class IncomingBulletins(unittest.TestCase):
                 self.assertEqual(row['room'], room)
                 self.assertEqual(len(snapshot['change_history']), int(room!='3205'))
                 self.assertEqual(row.get('change_url'), post_url(post) if room!='3205' else None)
+
+    def test_unverified_revision_holds_previous_room_but_allows_verified_edit(self):
+        config = json.loads((engine.ROOT/'semester.json').read_text())
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            data,docs=root/'data',root/'docs'
+            data.mkdir();docs.mkdir()
+            (root/'semester.json').write_text(json.dumps(config))
+            (data/'base.json').write_text(json.dumps(dict(group=engine.GROUP,semester=config,entries=BASE)))
+            original=bulletin(GROUP+NEW_ROOM)
+            revision=dict(original,edited=STAMP+60,text='#ИОЗ_231 — изменения на фото',attachments=[{'type':'photo'}])
+            subsequent=dict(original,edited=STAMP+120,text=GROUP+NEW_ROOM.replace('3304','3501'))
+            feeds=[[original],[revision],[original],[subsequent]]
+            snapshots=[]
+            with patch.multiple(engine,ROOT=root,DATA=data,DOCS=docs), \
+                    patch.object(engine,'fetch_mail_xlsx',return_value=b'fixture'), \
+                    patch.object(engine,'parse_xlsx',side_effect=lambda *a,**kw:(copy.deepcopy(BASE),[])), \
+                    patch.object(engine,'fetch_vk_posts',side_effect=feeds):
+                for _ in feeds:
+                    engine.run()
+                    snapshots.append(json.loads((docs/'schedule.json').read_text()))
+            self.assertEqual([next(r['room'] for r in one['entries'] if (r['date'],r['time'])==LECTURE)
+                              for one in snapshots],['3304','3304','3304','3501'])
+            registry=[next(r for r in one['change_registry'] if r['post_id']==original['id']) for one in snapshots]
+            self.assertEqual([r['status'] for r in registry],['applied','review','review','applied'])
+            self.assertEqual([r['edited_at'] for r in registry],[0,STAMP+60,STAMP+60,STAMP+120])
+            self.assertTrue(all(r['retained'] for r in registry[1:3]))

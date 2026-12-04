@@ -29,7 +29,8 @@ class AuditTests(unittest.TestCase):
         other=dict(p,id=1000,text=p['text'].replace('231','232'))
         result=evaluate(base,[q,p,other])
         self.assertEqual(result['total'],1)
-        self.assertEqual(result['automatic_rate'],1)
+        self.assertEqual(result['automatic_rate'],0)
+        self.assertEqual(result['counts'],{'confirmed':1})
 
     def test_applicable_with_wrong_destination_is_not_counted_as_correct(self):
         base = [row('2026-12-11', '20:10', 'source')]

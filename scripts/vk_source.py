@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, date
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from scripts.domain import GROUP, TZ, _target
-from scripts.vk_language import date_values
+from scripts.vk_language import date_values, parse_post
 
 OWNER=-70091881
 
@@ -132,7 +132,8 @@ GENERAL_SCOPE = re.compile(
     r'|(?:для\s+)?всего\s+потока)\b', re.I)
 TIMETABLE_CHANGE = re.compile(
     r'\b(?:отмен\w*|перен[её]с\w*|перенос\w*|вместо|замен\w*'
-    r'|не\s+состо\w*|измен\w*\s+(?:в\s+)?(?:расписани\w*|аудитори\w*))\b', re.I)
+    r'|не\s+состо\w*|(?:измен\w*|смен\w*)\s+(?:в\s+)?(?:расписани\w*|аудитори\w*)'
+    r'|расписани\w*\s+(?:скорректирован\w*|внесен[оы]\s+(?:изменени\w*|корректировк\w*)))\b', re.I)
 TIMETABLE_WORD = re.compile(
     r'\b(?:заняти\w*|пар(?:а|ы|у|е|ой|ам|ах)?|лекци\w*|практ\w*|семинар\w*|аудитори\w*|расписани\w*)\b',
     re.I)
@@ -182,6 +183,7 @@ def sync_history(previous, recent, lookup, periods, *, applied_links=()):
         if len({p['id'] for p in found})!=len(found) or any(p['id'] not in missing for p in found):
             raise ValueError('Неожиданная публикация VK')
         visible.update((p['id'],p) for p in found)
+    stale_warnings=[]
     for ident in set(visible)|set(missing):
         post=visible.get(ident)
         old=known.get(ident)
@@ -191,6 +193,9 @@ def sync_history(previous, recent, lookup, periods, *, applied_links=()):
                               'unavailable_reason':'deleted' if post is not None else 'missing',
                               'retain_applied':old.get('state','active') in ('active','unavailable')
                               and (post_url(old) in applied_links or old.get('retain_applied') is True)}
+            continue
+        if old and (post.get('edited') or 0) < max(old.get('edited') or 0,old.get('pending_edited') or 0):
+            stale_warnings.append(f'Публикация VK №{ident}: старая версия проигнорирована; сохранена последняя известная правка.')
             continue
         if not _target(post['text']):
             review_state = ('attachment_review' if has_external_content(post) and in_semester(post,periods)
@@ -205,14 +210,55 @@ def sync_history(previous, recent, lookup, periods, *, applied_links=()):
                 known[ident]={**snapshot(post),'state':'irrelevant'}
             continue
         known[ident]=snapshot(post)
-    warnings=[]
+    warnings=sorted(stale_warnings)
     for p in known.values():
         if p.get('state') in REVIEW_REASONS and in_semester(p,periods):
             warnings.append(f'Публикация VK №{p["id"]}: {REVIEW_REASONS[p["state"]]}; требуется сверка.')
         if p.get('state')!='unavailable' or not in_semester(p,periods):
             continue
-        cause={'deleted':'удалена','attachment_review':'изменена на вложение без подтверждённой группы','scope_review':'изменена на общее объявление без номера группы'}.get(p.get('unavailable_reason'),'не возвращается API')
+        cause={'deleted':'удалена','attachment_review':'изменена на вложение без подтверждённой группы','scope_review':'изменена на общее объявление без номера группы',
+               'unverified_revision':'новая версия не подтверждена'}.get(p.get('unavailable_reason'),'не возвращается API')
         action=('Сохранено последнее подтверждённое изменение; требуется сверка.'
                 if p.get('retain_applied') else 'Изменение не применяется; требуется сверка.')
         warnings.append(f'Публикация VK №{p["id"]}: {cause}. {action}')
     return sorted(known.values(),key=lambda p:p['id']),warnings
+
+def _explicit_other_group_revision(post):
+    """A complete bulletin retargeted to a different group withdraws our scope."""
+    if post.get('state')!='irrelevant' or has_external_content(post):
+        return False
+    try:
+        parsed=parse_post(post)
+    except (ValueError,TypeError,KeyError,OverflowError,OSError):
+        return False
+    return bool(parsed['operations'] and not parsed['unparsed'] and all(
+        op['type'] in ('room','cancel','transfer','field_replacement')
+        and not op['text_issues'] and op['groups'] and not op['subgroup']
+        and all(re.fullmatch(r'[А-ЯЁA-Z]{2,}-[0-9]{3}',g) and g!=GROUP for g in op['groups'])
+        for op in parsed['operations']))
+
+
+def guard_rejected_revisions(previous, candidate, prior_links, accepted_links, periods):
+    """Retain the last version of an applied post when its revision fails proof.
+
+    This does not treat the new content as authoritative or overwrite its timestamp.
+    The original raw version stays replayable and the newer timestamp is separately
+    recorded for the independent monitor. Ordinary deletions keep their own policy.
+    """
+    trusted={post_url(p):p for p in previous if isinstance(p,dict) and p.get('owner_id')==OWNER
+             and type(p.get('id')) is int and in_semester(p,periods)}
+    lost=set(prior_links)-set(accepted_links)
+    result=[]
+    alerts=[]
+    for p in candidate:
+        url=post_url(p)
+        prior=trusted.get(url)
+        if (url not in lost or not prior or p.get('state','active') not in ('active','irrelevant')
+                or _explicit_other_group_revision(p)
+                or all(prior.get(k)==p.get(k) for k in ('edited','text','attachments','copy_history'))):
+            result.append(p)
+            continue
+        result.append({**prior,'state':'unavailable','unavailable_reason':'unverified_revision',
+                       'retain_applied':True,'pending_edited':p.get('edited') or 0})
+        alerts.append(f'Публикация VK №{p["id"]}: правка требует сверки; сохранено последнее подтверждённое изменение.')
+    return result,alerts

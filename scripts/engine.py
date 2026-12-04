@@ -16,7 +16,7 @@ from scripts.validation import validate_entries, check_import_size, check_times
 from scripts.storage import read_json, write_json, write_snapshots
 from scripts.publication import should_publish
 from scripts.diagnostics import diagnostics
-from scripts.vk_source import fetch_vk_posts, fetch_known_posts, sync_history, active_posts, retained_links, in_semester
+from scripts.vk_source import fetch_vk_posts, fetch_known_posts, sync_history, active_posts, retained_links, in_semester, guard_rejected_revisions
 from scripts.vk_excel_history import load_excel_history
 
 ROOT=Path(__file__).resolve().parent.parent
@@ -111,11 +111,22 @@ def run():
     previous_base=base.get('entries',[]) if not switching and base.get('group')==GROUP else []
     previous_schedule=old.get('entries',[]) if not switching and old.get('group')==GROUP and old.get('periods')==config['periods'] else []
     from scripts.vk_registry import build_registry
-    change_history=[]; outcomes={}
     excel_history = load_excel_history(ROOT, pending_base or base, periods) if relevant and not switching else []
-    processed,notices,applied=apply_verified_changes(entries,relevant,periods,
-        previous_base=previous_base,previous_schedule=previous_schedule,journal=change_history,outcomes=outcomes,
-        excel_history=excel_history)
+
+    def replay(items):
+        changes, outcomes = [], {}
+        result, notices, links = apply_verified_changes(entries,items,periods,
+            previous_base=previous_base,previous_schedule=previous_schedule,journal=changes,outcomes=outcomes,
+            excel_history=excel_history)
+        return result,notices,links,changes,outcomes
+
+    processed,notices,applied,change_history,outcomes=replay(relevant)
+    history,revision_warnings=guard_rejected_revisions(known,history,prior_links,applied,periods)
+    if revision_warnings:
+        warnings.extend(revision_warnings)
+        vk_ok=False
+        pending_history={'group':GROUP,'items':history}
+        processed,notices,applied,change_history,outcomes=replay(active_posts(history,periods))
     # If an unavailable previously applied bulletin cannot be replayed safely,
     # do not silently publish a reverted timetable or advance either source cache.
     lost=retained_links(history,periods)-set(applied)

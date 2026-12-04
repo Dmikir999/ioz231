@@ -1,14 +1,19 @@
 """Shared schedule rules; no I/O or engine dependency."""
 from datetime import date
 import re
+import unicodedata
 from zoneinfo import ZoneInfo
 
 GROUP = 'ИОЗ-231'
 TZ=ZoneInfo('Europe/Moscow')
 MAIL='https://cloud.mail.ru/public/TKBt/bHWaZqMQA'
 VK='https://vk.com/dekanat_ign'
-GROUP_RE=re.compile(r'(?<![А-ЯA-Z0-9])И\s*[ОO0]\s*[З3]\s*[-–—_ ]?\s*231(?!\d)',re.I)
-ANY_GROUP_RE=re.compile(r'(?<![А-ЯA-Z0-9])И\s*[ОO0]\s*[З3]\s*[-–—_ ]?\s*(\d{3})(?!\d)',re.I)
+# Common spelling used by VK imports, including mixed keyboards and VK dashes.
+IOZ_STEM=r'И[^\S\r\n]*[ОO0][^\S\r\n]*[З3]'
+GROUP_SEPARATOR=r'(?:(?:[^\S\r\n])|[_‐‑–—−-])*'
+IOZ231_TOKEN=rf'(?<![А-ЯЁA-Z0-9]){IOZ_STEM}{GROUP_SEPARATOR}231(?![А-ЯЁA-Z0-9])'
+GROUP_RE=re.compile(IOZ231_TOKEN,re.I)
+ANY_GROUP_RE=re.compile(rf'(?<![А-ЯЁA-Z0-9]){IOZ_STEM}{GROUP_SEPARATOR}(\d{{3}})(?![А-ЯЁA-Z0-9])',re.I)
 DATE_RE=re.compile(r'(?<!\d)(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?(?!\d)')
 TIME_RE=re.compile(r'(?<!\d)([012]?\d)[:.]([0-5]\d)(?!\d)')
 MONTHS={'января':1,'февраля':2,'марта':3,'апреля':4,'мая':5,'июня':6,'июля':7,'августа':8,'сентября':9,'октября':10,'ноября':11,'декабря':12}
@@ -33,7 +38,11 @@ NUMBERED_TRANSFER_RE = re.compile(
     re.I,
 )
 def _norm(v):return ' '.join(str(v or '').split())
-def _target(v):return bool(GROUP_RE.search(_norm(v)))
+def clean_vk_text(value):
+    text=unicodedata.normalize('NFKC',str(value or ''))
+    return ''.join(char for char in text if unicodedata.category(char) != 'Cf')
+
+def _target(v):return bool(GROUP_RE.search(clean_vk_text(v)))
 
 
 def parse_dates(text,ref_year=2026):

@@ -4,7 +4,7 @@ import copy
 import re
 from datetime import date
 from scripts import domain as old
-from scripts.vk_language import parse_post, QUALIFIED_TAG, GROUP_LINE, group_id, normalize, ROOMS, TEACHER
+from scripts.vk_language import parse_post, normalize, ROOMS, TEACHER
 from scripts.teacher_identity import forms, surname
 
 SLOTS={i:old.PAIR_TIMES[k][0] for i,k in enumerate(('V','VI','VII','VIII'),5)}
@@ -27,7 +27,15 @@ def target_rows(entries,op,day,wanted):
     if teacher_names:
         identities=[]
         for raw in teacher_names:
-            names={e.get('teacher','') for e in entries if e.get('group')=='ИОЗ-231' and e.get('teacher') and surname(raw) in forms(e['teacher'])}
+            def matches_teacher(candidate):
+                if ' ' not in raw:
+                    return surname(raw) in forms(candidate)
+                # A compound surname is one piece of identity evidence, not
+                # permission to choose any teacher sharing its last word.
+                key=lambda value: ' '.join(value.casefold().replace('ё','е').split())
+                return (' '+key(candidate)).endswith(' '+key(raw))
+            names={e['teacher'] for e in entries if e.get('group')=='ИОЗ-231'
+                   and e.get('teacher') and matches_teacher(e['teacher'])}
             if len(names)!=1:raise ValueError('Преподаватель не найден однозначно в Excel: '+raw)
             identities.append(next(iter(names)))
         pool=[e for e in pool if e.get('teacher') in identities]
@@ -210,6 +218,9 @@ def replace_slot_field(entries, op, times, url, previous_base, previous_schedule
         raise ValueError('На указанное время нет одной однозначной пары')
     row = matches[0]
     field = op['field']
+    if field=='room' and any(op.get(key) for key in ('teachers','subject_evidence','kind')):
+        if row not in target_rows(entries,op,op['source_date'],times):
+            raise ValueError('Указанные преподаватель или дисциплина не совпадают с парой в Excel')
     before, after = op['old_value'], op['new_value']
     if field == 'teacher':
         catalogue = {record.get('teacher', '') for records in (entries, previous_base, previous_schedule)
@@ -280,6 +291,10 @@ def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedul
         if d and periods and not any(a<=date.fromisoformat(d)<=b for a,b in periods):
             raise ValueError('Дата вне учебного периода')
     a=slots(op,'source');b=slots(op,'destination')
+    interval=op.get('source_time_interval')
+    if interval and (typ!='cancel' or a!=[interval[0]] or ENDS.get(a[0])!=interval[1]):
+        raise ValueError('Границы отмены не подтверждены сеткой времени ИОЗ-231')
+
     if typ == 'field_replacement':
         if any(time not in ENDS for time in a):
             raise ValueError('Время не подтверждено сеткой пар')
@@ -301,10 +316,12 @@ def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedul
         matches=target_rows(entries,op,destination,b)
         if not matches or len(matches)!=len(b) or {e['time'] for e in matches}!=set(b) or any(e.get('parallel_id') for e in matches):
             raise ValueError('Заявленное занятие не найдено однозначно в Excel')
-        for e in matches:
-            if room:old._set_room(e,room)
-            e.update(changed=True,change_url=url)
-        return len(matches),'Подтверждено существующим Excel; новые занятия не созданы'
+        changes=[e for e in matches if room and (e.get('room') or '') != room]
+        for e in changes:
+            old._set_room(e,room)
+            e['change_url']=url
+        return (len(changes),'Аудитория уточнена для подтверждённой пары' if changes
+                else 'Объявление совпадает с Excel; фактического изменения нет')
     if not source:raise ValueError('Исходная дата отсутствует')
     matches=target_rows(entries,op,source,a)
     if typ=='transfer':
@@ -412,8 +429,12 @@ def reconcile(entries,post,periods=None,*,previous_base=(),previous_schedule=(),
         status='review' if old._target(post.get('text','')) else 'irrelevant'
         return copy.deepcopy(entries),{'status':status,'reason':'Нет однозначной операции для ИОЗ-231','operations':[]}
     trial=copy.deepcopy(entries);report=[]
-    if any('ИОЗ-231' in x.get('groups',[]) or not x.get('groups') for x in parsed['unparsed']):
-        return copy.deepcopy(entries),{'status':'review','reason':'Не разобрана часть публикации','operations':[]}
+    unresolved=[x['reason'] for x in parsed['unparsed'] if not x.get('groups') or 'ИОЗ-231' in x['groups']]
+    if unresolved:
+        return trial,{'status':'review','reason':'Не разобрана часть публикации: '+'; '.join(dict.fromkeys(unresolved)),'operations':[]}
+    target=[op for op in target if op['type']!='reference']
+    if not target:
+        return trial,{'status':'irrelevant','reason':'Указана ссылка, а не изменение занятия','operations':[]}
     failed=False
     url=f"https://vk.com/wall{post.get('owner_id','')}_{post['id']}"
     announced_at=max(post['date'],post.get('edited') or 0)
@@ -421,7 +442,10 @@ def reconcile(entries,post,periods=None,*,previous_base=(),previous_schedule=(),
         try:
             n,reason=resolve_operation(trial,op,url,periods,previous_base=previous_base,previous_schedule=previous_schedule,
                                        excel_history=excel_history,announced_at=announced_at)
-            report.append({'type':op['type'],'status':'applicable','affected':n,'reason':reason})
+            report.append({'type':op['type'],'status':'applicable' if n else 'confirmed','affected':n,'reason':reason})
         except ValueError as exc:
             failed=True;report.append({'type':op['type'],'status':'review','reason':str(exc)})
-    return (copy.deepcopy(entries) if failed else trial),{'status':'review' if failed else 'applicable','operations':report}
+    if failed:
+        return copy.deepcopy(entries),{'status':'review','operations':report}
+    status='applicable' if any(item['affected'] for item in report) else 'confirmed'
+    return trial,{'status':status,'operations':report}

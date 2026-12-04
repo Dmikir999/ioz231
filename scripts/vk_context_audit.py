@@ -28,11 +28,11 @@ def evaluate(entries, posts, periods=None, *, previous_base=(), previous_schedul
         if key not in latest or post.get('edited', 0) >= latest[key].get('edited', 0):
             latest[key] = post
     eligible = active_posts(latest.values(), periods) if periods else latest.values()
-    journal = []
+    journal, outcomes = [], {}
     history_options = {'excel_history': excel_history} if excel_history is not None else {}
     schedule, notices, applied = apply_verified_changes(
         entries, eligible, periods, previous_base=previous_base,
-        previous_schedule=previous_schedule, journal=journal, **history_options,
+        previous_schedule=previous_schedule, journal=journal, outcomes=outcomes, **history_options,
     )
     if periods:
         validate_entries(schedule, periods)
@@ -57,7 +57,7 @@ def evaluate(entries, posts, periods=None, *, previous_base=(), previous_schedul
         elif post_id not in fixture_ids:
             continue
         url = f"https://vk.com/wall{post.get('owner_id', '')}_{post['id']}"
-        status = 'applicable' if url in applied else 'review' if url in notices_by_url else 'missed'
+        status = 'applicable' if url in applied else 'review' if url in notices_by_url else outcomes.get(url, 'missed')
         actual = effects_by_url[url]
         row = {'id': post['id'], 'status': status, 'parser_review': parse_post(post)['requires_review'],
                'changes': actual}
