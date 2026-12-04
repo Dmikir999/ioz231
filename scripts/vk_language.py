@@ -110,6 +110,14 @@ def date_one(text,stamp,flags):
 ROOM_SWITCH = re.compile(r'\b(?:смена|замена)\s+аудитории\s*:?\s*(?:с|из)\s+'
                          r'(?:ауд\.\s*)?(\d{3,5}[а-я]?)\s+(?:на|в)\s+'
                          r'(?:ауд\.\s*)?(\d{3,5}[а-я]?)\s*[.!]?$', re.I)
+ROOM_LOCATION = r'(?:в|во)\s+(?:ауд\.|аудитори[ию]|каб\.|кабинете)\s*№?\s*'
+ROOM_NUMBER = r'\d{3,5}[А-Яа-я]?'
+ROOM_CONTRAST = (
+    re.compile(ROOM_LOCATION+r'(?P<new>'+ROOM_NUMBER+r')\s*,\s*а\s+не\s+'
+               +ROOM_LOCATION+r'(?P<old>'+ROOM_NUMBER+r')\s*[.!]?$',re.I),
+    re.compile(r'\bне\s+'+ROOM_LOCATION+r'(?P<old>'+ROOM_NUMBER+r')\s*,\s*а\s+'
+               +ROOM_LOCATION+r'(?P<new>'+ROOM_NUMBER+r')\s*[.!]?$',re.I),
+)
 NAMED_TEACHER = RANK + r'\s*(?:[А-ЯЁ]\.\s*){0,2}' + NAME
 TEACHER_SWITCH = re.compile(r'\bвместо\s+('+NAMED_TEACHER+r')\s+занятие\s+'
                             r'провед[её]т\s+('+NAMED_TEACHER+r')\s*[.!]?$', re.I)
@@ -170,6 +178,7 @@ def parse_statement(text,header,stamp):
         result.update(destination_date=date_one(fragment,stamp,flags),destination_dates=date_values(fragment,stamp),destination_pairs=pair_numbers(fragment),destination_times=time_values(fragment))
     switch = ROOM_SWITCH.search(syntax) or TEACHER_SWITCH.search(syntax)
     negative=negative_scope(text,header)
+    room_contrast=next((m for pattern in ROOM_CONTRAST if (m:=pattern.search(syntax))),None)
     if negative:
         intent, evidence, reason=negative
         result.update(type=intent,intent_evidence=evidence)
@@ -177,6 +186,19 @@ def parse_statement(text,header,stamp):
         if not result['source_dates']:
             result['source_date']=date_one(header,stamp,flags)
         flags.append(reason)
+    elif (room_contrast and not MOVE.search(syntax) and not CANCEL.search(syntax)
+          and (SCHEDULED.search(syntax) or re.search(r'изменени[ея]\s+аудиторий',header,re.I))):
+        # The compared objects are rooms, not two points in time. Keep both
+        # values and require the resolver to corroborate the old room.
+        result.update(type='field_replacement',field='room',old_value=room_contrast['old'],
+                      new_value=room_contrast['new'],rooms=[room_contrast['new']])
+        if set(rooms)=={room_contrast['old'],room_contrast['new']} and len(names)<=1:
+            distribution='Распределение преподавателей, пар и аудиторий требует сверки'
+            if distribution in flags:
+                flags.remove(distribution)
+        source(syntax[:room_contrast.start()])
+        if not result['source_dates']:
+            result['source_date']=date_one(header,stamp,flags)
     elif switch and slot_prefix(text[:switch.start()]):
         field = 'room' if switch.re is ROOM_SWITCH else 'teacher'
         result.update(type='field_replacement', field=field, old_value=switch[1], new_value=switch[2])
@@ -245,10 +267,21 @@ def parse_statement(text,header,stamp):
             result['source_pairs']=pair_numbers(bare_pair[0].strip(' ).!')+' пары')
         if not result['source_date'] and result['source_pairs'] and result['destination_date'] and not date_values(after,stamp):
             result['source_date']=result['destination_date'];result['same_day_inferred']=True
-    elif SCHEDULED.search(syntax) and re.search(r',?\s+а\s+не\s+',text,re.I):
-        result['type']='transfer'
-        before,after=re.split(r',?\s+а\s+не\s+',text,maxsplit=1,flags=re.I)
-        source(after);destination(before)
+    elif SCHEDULED.search(syntax) and re.search(r',?\s+а\s+не\s+',syntax,re.I):
+        before,after=re.split(r',?\s+а\s+не\s+',syntax,maxsplit=1,flags=re.I)
+        if not slot_prefix(after.rstrip(' .!?')):
+            # A correction may instead contrast a lecturer, mode, or campus.
+            # Do not project those words onto a time transfer.
+            result['type']='comparison_review'
+            source(before)
+            flags.append('Не определено, меняются время занятия или другие сведения')
+        else:
+            result['type']='transfer'
+            source(after);destination(before)
+            if (not result['source_dates'] and result['destination_date']
+                    and (result['source_pairs'] or result['source_times'])):
+                result['source_date']=result['destination_date']
+                result['same_day_inferred']=True
     elif re.fullmatch(r'(?:с датами (?:сессии|зач[её]тных занятий) можно ознакомиться'
                       r'|даты зач[её]тных занятий)\s+по ссылке в закрепл[её]нном посте[.!]?',text.strip(),re.I):
         result['type']='reference'
@@ -281,7 +314,7 @@ def parse_statement(text,header,stamp):
         if not result['destination_pairs'] and not result['destination_times']:flags.append('Новый номер пары не указан')
     elif result['type'] in ('scheduled','restriction'):
         if not result['destination_date']:flags.append('Дата не указана')
-    elif result['type'] not in ('pending','reference','notice','withdrawal','denial','limited_negation') and not result['source_date']:flags.append('Дата не указана')
+    elif result['type'] not in ('pending','reference','notice','withdrawal','denial','limited_negation','comparison_review') and not result['source_date']:flags.append('Дата не указана')
     if not names and result['type']=='room' and not result['source_pairs'] and not result['source_times']:
         flags.append('Преподаватель или номер пары не указан')
     # Conditional or tentative announcements are not confirmed timetable changes.

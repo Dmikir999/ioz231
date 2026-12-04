@@ -218,6 +218,9 @@ def replace_slot_field(entries, op, times, url, previous_base, previous_schedule
         raise ValueError('На указанное время нет одной однозначной пары')
     row = matches[0]
     field = op['field']
+    if field=='room' and any(op.get(key) for key in ('teachers','subject_evidence','kind')):
+        if row not in target_rows(entries,op,op['source_date'],times):
+            raise ValueError('Указанные преподаватель или дисциплина не совпадают с парой в Excel')
     before, after = op['old_value'], op['new_value']
     if field == 'teacher':
         catalogue = {record.get('teacher', '') for records in (entries, previous_base, previous_schedule)
