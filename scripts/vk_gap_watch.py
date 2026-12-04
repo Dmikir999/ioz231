@@ -9,7 +9,7 @@ from scripts.vk_source import fetch_vk_posts, post_url
 
 PUBLIC_SNAPSHOT = 'https://dmikir999.github.io/ioz231/schedule.json'
 GROUP = re.compile(r'(?<!\w)и\s*[оo0]\s*[з3][\s_‐‑–—−-]*231(?!\w)', re.I)
-CHANGE = re.compile(r'\b(?:перен[её]с\w*|перенос\w*|отмен\w*|вместо|замен\w*|не\s+(?:будет|состоит\w*)|измен\w*|пройд[её]т|пройдут|состои\w*)\b', re.I)
+CHANGE = re.compile(r'\b(?:перен[её]с\w*|перенос\w*|отмен\w*|вместо|замен\w*|не\s+(?:будет|состоит\w*)|измен\w*|пройд[её]т|пройдут|состои\w*|назначен\w*)\b', re.I)
 GRACE = timedelta(minutes=45)
 
 
@@ -36,7 +36,7 @@ def compare(posts, published, now):
             status = 'source_not_verified'
         elif not current:
             status = 'not_seen'
-        elif known['status'] != 'applied':
+        elif known['status'] not in ('applied','confirmed'):
             status = known['status']
         else:
             continue

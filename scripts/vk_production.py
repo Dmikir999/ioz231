@@ -51,8 +51,8 @@ def apply_verified_changes(entries,posts,periods=None,*,previous_base=(),previou
                 if before!=after:raise ValueError('Нарушена идентичность занятий')
                 events.extend(change_events(schedule,candidate,p,url))
                 schedule=candidate;applied.append(url);continue
-            if report['status']=='irrelevant':
-                if outcomes is not None:outcomes[url]='irrelevant'
+            if report['status'] in ('irrelevant','confirmed'):
+                if outcomes is not None:outcomes[url]=report['status']
                 continue
             reason=report.get('reason') or '; '.join(x.get('reason','') for x in report['operations'] if x['status']=='review')
         except (ValueError,TypeError,KeyError,IndexError,OverflowError) as exc:

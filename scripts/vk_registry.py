@@ -15,7 +15,10 @@ def build_registry(history, periods, applied, notices, events, outcomes):
         url=post_url(post)
         state=post.get('state','active')
         outcome=outcomes.get(url,'unclassified')
-        if url in applied:
+        rejected_revision=state=='unavailable' and post.get('unavailable_reason')=='unverified_revision'
+        if rejected_revision:
+            outcome='review'
+        elif url in applied:
             outcome='applied'
         elif url in reviews and outcome!='error':
             outcome='review'
@@ -27,9 +30,11 @@ def build_registry(history, periods, applied, notices, events, outcomes):
             outcome='unavailable'
         rows.append({
             'post_id':post['id'],'url':url,'published_at':post['date'],
-            'edited_at':post.get('edited',0),'source_state':state,
+            'edited_at':max(post.get('edited',0) or 0,post.get('pending_edited',0) or 0),'source_state':state,
             'status':outcome,'lesson_ids':sorted(lessons.get(url,())),
-            'reason':reviews.get(url,{}).get('reason') or post.get('unavailable_reason','') or REVIEW_REASONS.get(state,''),
+            'reason':('Новая версия не подтверждена; сохранено последнее проверенное изменение'
+                      if rejected_revision else reviews.get(url,{}).get('reason')
+                      or post.get('unavailable_reason','') or REVIEW_REASONS.get(state,'')),
             'retained':post.get('retain_applied') is True,
         })
     return rows
