@@ -14,6 +14,14 @@ test('calendar week and month boundaries',()=>{
  assert.deepEqual(calendarLabel('2026-12-31',false,'2026-12-01'),{text:'Декабрь 2026',range:false});
  assert.deepEqual(calendarLabel('2026-12-31',true,'2027-01-01'),{text:'Январь 2027',range:false});
 });
+test('detailed labels distinguish calendar week from full month',()=>{
+ const heading=(selected,expanded=false,month=selected.slice(0,7)+'-01')=>calendarLabel(selected,expanded,month,true);
+ assert.match(heading('2026-12-04').text,/^30.*нояб.*[–—-].*6.*дек/u);
+ assert.match(heading('2026-12-08').text,/^7.*[–—-].*13.*дек/u);
+ assert.match(heading('2027-01-01').text,/^28.*дек.*[–—-].*3.*янв/u);
+ assert.equal(heading('2026-12-04').range,true);
+ assert.deepEqual(heading('2026-12-04',true,'2027-01-01'),{text:'Январь 2027',range:false});
+});
 test('parallel, cancelled and filtered slots',()=>{
  const a={date:'2026-11-28',time:'15:40',end:'17:00',parallel_id:'p',kind:'Лекция',subject:'A'};
  const b={...a,subject:'B'};

@@ -36,7 +36,7 @@ function updateCalendarControls(){
  if(nativeView)nativeView.value=monthMode;
  $('monthModes').dataset.mode=monthMode;
  for(const b of $('monthModes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.mode===monthMode));
- const label=calendarLabel(selected,expanded,viewMonth),labelEl=$('weekLabel');
+ const label=calendarLabel(selected,expanded,viewMonth,detailed()),labelEl=$('weekLabel');
  labelEl.textContent=label.text;labelEl.classList.toggle('range-label',label.range);
  labelEl.title=label.title||label.text;
  $('today').disabled=false;
@@ -159,7 +159,7 @@ const { load }=scheduleLoader;
 function getState(){return {selected,expanded,viewMonth,detailed:detailed()};}
 function monthTarget(month){const today=todayMoscow();return today.slice(0,7)===month.slice(0,7)?today:month}
 function renderMonthPreview(root,delta){
- const month=monthShift(viewMonth,delta),target=monthTarget(month);
+ const month=monthShift(viewMonth,delta),target=detailed()?selected:monthTarget(month);
  const panel=detailed()?detailedMonthPanel(month):makeMonthPanel(month,calendarDateSet());
  root.append(panel);
  if(detailed())updateDetailedPanel(panel);
@@ -209,7 +209,10 @@ function navigateMonth(delta,drag=0,velocity=0){
  const slide=width>0&&!reducedMotion()&&typeof root.animate==='function';
  const oldHeight=measureLessonHeight(),oldCalendarHeight=prepareCalendarAnimation();
  const outgoing=slide?buildWeekPreview(-delta,true):null;
- viewMonth=monthShift(viewMonth,delta);selected=monthTarget(viewMonth);saveSelectedDate();haptic();
+ viewMonth=monthShift(viewMonth,delta);
+ // In the detailed month, browsing is separate from selecting a date.
+ if(!detailed()){selected=monthTarget(viewMonth);saveSelectedDate()}
+ haptic();
  const changed=render();
  if(outgoing){
   const start=drag+delta*width,duration=drag?weekSettleDuration(start,width,velocity):MOTION.week;

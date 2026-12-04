@@ -164,7 +164,13 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   assert.equal(await page.locator('#monthToggle').getAttribute('aria-expanded'),'false');
   assert.equal(await page.locator('#monthOverview .day.active').getAttribute('data-date'),selectedBeforeViewSwitch);
   assert.equal(await page.locator('#monthOverview .detailed-month-panel').count(),0);
+  assert.equal(await page.locator('#weekLabel').evaluate(el=>el.classList.contains('range-label')),true);
+  assert.match(await page.locator('#weekLabel').innerText(),/\d.+[–—-].*\d/u);
+  assert.match(await page.locator('#monthToggle').getAttribute('aria-label'),/Раскрыть календарь месяца/);
   await page.locator('#monthToggle').click();
+  assert.equal(await page.locator('#weekLabel').evaluate(el=>el.classList.contains('range-label')),false);
+  assert.match(await page.locator('#weekLabel').innerText(),/^\p{L}+ \d{4}$/u);
+  assert.match(await page.locator('#monthToggle').getAttribute('aria-label'),/Свернуть календарь месяца/);
   await capture('month-detailed');
   assert.equal(await page.locator('#monthOverview .detailed-month-panel').count(),1);
   assert.equal(await page.locator('#monthOverview .day.active').getAttribute('data-date'),selectedBeforeViewSwitch);
@@ -196,9 +202,19 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
   assert.equal(await page.locator('#monthNext').isVisible(),false);
   const detailedMonth=await page.locator('#monthOverview .detailed-month-panel').getAttribute('data-month');
+  const agendaBeforePaging=await page.locator('#dateTitle').innerText();
+  const assertBrowsedWithoutSelecting=async()=>{
+   assert.equal(await page.locator('#monthOverview .day.active').count(),0);
+   assert.equal(await page.locator('#dateTitle').innerText(),agendaBeforePaging);
+  };
+  await page.locator('#next').tap();
+  await assertBrowsedWithoutSelecting();
+  await page.locator('#prev').tap();
+  assert.equal(await page.locator('#monthOverview .day.active').getAttribute('data-date'),overviewDate);
   await swipeMonth('#monthOverview',-100,4);
   assert.equal(await page.locator('#monthOverview .detailed-month-panel').count(),1);
   assert.notEqual(await page.locator('#monthOverview .detailed-month-panel').getAttribute('data-month'),detailedMonth);
+  await assertBrowsedWithoutSelecting();
   await swipeMonth('#monthOverview',100,4);
   assert.equal(await page.locator('#monthOverview .detailed-month-panel').getAttribute('data-month'),detailedMonth);
   await page.emulateMedia({reducedMotion:'no-preference'});
@@ -210,9 +226,11 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   assert.equal(await page.locator('#monthOverview .detailed-month-panel').getAttribute('data-month'),detailedMonth);
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.locator('#monthOverview .day.active').press('PageDown');
-  assert.ok(await page.locator('#monthOverview .day.active').isVisible(),'Navigating month selects a visible date');
+  await assertBrowsedWithoutSelecting();
+  assert.ok(await page.locator('#monthOverview .day:focus').isVisible(),'Keyboard paging focuses a visible date without selecting it');
   assert.equal(await page.locator('#monthPrev').isVisible(),false);
-  await page.locator('#monthOverview .day.active').press('PageUp');
+  await page.locator('#monthOverview .day:focus').press('PageUp');
+  assert.equal(await page.locator('#monthOverview .day.active').getAttribute('data-date'),overviewDate);
   assert.equal(await page.locator('#monthModes [data-mode="long"]').getAttribute('aria-pressed'),'true');
   await page.locator('#monthToggle').click();
   assert.equal(await page.locator('#monthOverview .overview-week').count(),1);
