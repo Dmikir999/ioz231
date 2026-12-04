@@ -100,7 +100,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   await swipeMonth('#monthScroll',0,-100);
   await page.locator('#prev').click();
   assert.equal(await page.locator('#monthScroll .month-panel').getAttribute('data-month'),currentMonth);
-  await page.locator('#monthScroll [data-date="'+day+'"]').click();
+  await page.locator('#monthScroll [data-date="'+day+'"]').tap();
   await page.emulateMedia({reducedMotion:'no-preference'});
   const dragMonth=async(selector,dx,dy)=>page.evaluate(async({selector,dx,dy})=>{
    const el=document.querySelector(selector),fire=(type,x,y)=>{
@@ -131,7 +131,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   await page.waitForFunction(()=>!document.querySelector('.month-swipe-preview'));
   assert.equal(await page.locator('#monthScroll .month-panel').getAttribute('data-month'),currentMonth);
   await page.emulateMedia({reducedMotion:'reduce'});
-  await page.locator('#monthScroll [data-date="'+day+'"]').click();
+  await page.locator('#monthScroll [data-date="'+day+'"]').tap();
   const expectedWeekday=dt=>', '+['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'][new Date(dt+'T12:00:00Z').getUTCDay()];
   assert.equal(await page.locator('#agendaWeekday').textContent(),expectedWeekday(day));
   const weekdayBox=await page.locator('#agendaWeekday').boundingBox(),dateBox=await page.locator('#dateTitle').boundingBox();
@@ -145,7 +145,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   const nextDay=page.locator('#monthScroll .day.active').locator('xpath=following-sibling::button[1]');
   if(await nextDay.count()){
    const nextDate=await nextDay.getAttribute('data-date');
-   await nextDay.click();
+   await nextDay.tap();
    assert.equal(await page.locator('#agendaWeekday').textContent(),expectedWeekday(nextDate));
   }
   assert.equal(await page.locator('#monthScroll .month-panel').first().evaluate(el=>getComputedStyle(el).borderBottomWidth),'0px');
@@ -172,7 +172,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   assert.ok(Math.max(...widths)-Math.min(...widths)<=1);
   const overviewDay=page.locator('#monthOverview .detailed-month-panel').first().locator('.day').first();
   const overviewDate=await overviewDay.getAttribute('data-date');
-  await overviewDay.click();
+  await overviewDay.tap();
   assert.equal(await page.locator('#monthOverview .day.active').getAttribute('data-date'),overviewDate);
   assert.equal(await page.locator('#monthToggle').getAttribute('aria-expanded'),'true');
   assert.equal(await page.locator('#agendaWeekday').textContent(),expectedWeekday(overviewDate));
