@@ -9,14 +9,8 @@ import re
 from datetime import date, datetime, timedelta
 from scripts import domain as old
 
-GROUP_ID=r'[А-ЯЁA-Z]{2,}[ _‐‑–—−-]?\d{1,3}(?:\.\d+)?[мМзЗ]?(?!\w|\.\d)'
-TAG=re.compile(r'#(?P<id>'+GROUP_ID+r')',re.I)
-GROUP_QUALIFIER=r'подгруппа\s+\d+|КВ'
-GROUP_ITEM=r'#?'+GROUP_ID+r'(?:\s*,?\s*(?:'+GROUP_QUALIFIER+r'))?'
-GROUP_LIST=GROUP_ITEM+r'(?:\s*,\s*'+GROUP_ITEM+r')*'
-GROUP_LINE=re.compile(r'^\s*(?:Групп[ауые]\s+)?(?P<id>'+GROUP_LIST+r')\s*:?\s*$',re.I)
-LEADING=re.compile(r'^[^\w#]*?(?P<tags>'+GROUP_LIST+r')\s*[—–:-]\s*(?P<body>.+)$',re.I)
-QUALIFIED_TAG=re.compile(r'#?(?P<id>'+GROUP_ID+r')(?:\s*,?\s*(?P<sub>'+GROUP_QUALIFIER+r'))?',re.I)
+from scripts.vk_scope import GROUP_ID, group_id, blocks, split_outside
+
 PAIR_NUMBER={k:i for i,k in enumerate(('I','II','III','IV','V','VI','VII','VIII'),1)}
 PAIR=r'(?:VIII|VII|VI|IV|III|II|I|V|[1-8])'
 PAIR_RX=re.compile(r'(?<![\w])('+PAIR+r')(?:\s*[-–—]\s*('+PAIR+r'))?\s*(?:-?(?:я|й|ю|ой|ые|ых)\s+)?пар(?:а|у|е|ы|ах|ой)?\b',re.I)
@@ -34,7 +28,7 @@ DAY_NAMES=(
     ('среда','среду','среды'),('четверг','четверга','четверги'),
     ('пятница','пятницу','пятницы'),('суббота','субботу','субботы'),
     ('воскресенье','воскресенья'))
-SENTENCE=re.compile(r';|\n+|(?<=\.)(?<!практ\.)(?<!лекц\.)(?<!доц\.)(?<!проф\.)(?<!ст\.пр\.)(?<!ст\. пр\.)(?<!преп\.)(?<!ауд\.)\s+(?=(?:Практ|Лекц|Заняти|Пара|Все\s+заняти|Вместо|Отмена|Перенос))',re.I)
+SENTENCE=re.compile(r';|\n+|(?<=\.)(?<!практ\.)(?<!лекц\.)(?<!доц\.)(?<!проф\.)(?<!ст\.пр\.)(?<!ст\. пр\.)(?<!преп\.)(?<!ауд\.)\s+(?=(?:Так\s+же\s+заняти|Практ|Лекц|Заняти|Пара|Все\s+заняти|Вместо|Отмена|Перенос))',re.I)
 
 def normalize(text):
     text=old.clean_vk_text(text)
@@ -45,13 +39,7 @@ def normalize(text):
     text=re.sub(r'(?<!\w)('+PAIR+r')\s*(?:-?(?:я|й|ю|ой)\s*)?п\.(?=\s|[,;)]|$)',r'\1 пара',text,flags=re.I)
     text=re.sub(r'\b(?:переносится|переносятся|перенести)\b','перенесено',text,flags=re.I)
     text=re.sub(r'('+PAIR+r')\s+парад\b',r'\1 пара',text,flags=re.I)
-    text=re.sub(r'(?<=\.)\s*(?=#)', '\n', text)
-    # Repeated predicates and explicit teacher/room clauses are independent.
-    text=re.sub(r'(?<=\.)\s+(?=Так\s+же\s+заняти)', '\n', text,flags=re.I)
     return text
-
-def group_id(value):
-    return re.sub(r'[ _‐‑–—−-]+','-',value.upper())
 
 def pair_numbers(text):
     out=[]
@@ -115,40 +103,6 @@ def date_one(text,stamp,flags):
         if any(re.search(r'\b'+w+r'\b',text,re.I) for w in words) and date.fromisoformat(value).weekday()!=i:
             flags.append('День недели противоречит дате: '+value)
     return value
-
-def sections(text):
-    """Retain original groups including course-wide tags, subgroup IDs and headings."""
-    header=[];groups=[];sub=None;out=[];qualifiers=[]
-    for line in normalize(text).splitlines():
-        line=line.strip()
-        if not line:continue
-        m=LEADING.match(line)
-        if m:
-            # Preserve the association of each subgroup with its own group.
-            tags=list(QUALIFIED_TAG.finditer(m['tags']))
-            groups=[group_id(t['id']) for t in tags]
-            qualifiers=[(group_id(t['id']),t['sub']) for t in tags]
-            sub=tags[0]['sub'] if len(tags)==1 else None
-            if len(tags)>1 and any(x[1] for x in qualifiers):
-                for g,q in qualifiers:out.append(([g],q,' '.join(header),m['body']))
-            else:out.append((groups[:],sub,' '.join(header),m['body']))
-            continue
-        m=GROUP_LINE.match(line)
-        if m:
-            qualifiers=[(group_id(t['id']),t['sub']) for t in QUALIFIED_TAG.finditer(m['id'])]
-            groups=[g for g,_ in qualifiers];sub=None;continue
-        if line.upper().startswith('ВНИМАНИЕ') and TAG.search(line):
-            groups=[group_id(t['id']) for t in TAG.finditer(line)];sub=None;qualifiers=[(group_id(t['id']),t['sub']) for t in QUALIFIED_TAG.finditer(line)];continue
-        if not groups:
-            header.append(line);continue
-        if TAG.search(line):
-            # Do not silently inherit a previous group's scope.
-            groups=[group_id(t['id']) for t in TAG.finditer(line)];sub=None
-            qualifiers=[(group_id(t['id']),t['sub']) for t in QUALIFIED_TAG.finditer(line)]
-        if qualifiers and any(q for _,q in qualifiers):
-            for g,q in qualifiers:out.append(([g],q,' '.join(header),line))
-        else:out.append((groups[:],sub,' '.join(header),line))
-    return out
 
 ROOM_SWITCH = re.compile(r'\b(?:смена|замена)\s+аудитории\s*:?\s*(?:с|из)\s+'
                          r'(?:ауд\.\s*)?(\d{3,5}[а-я]?)\s+(?:на|в)\s+'
@@ -361,7 +315,7 @@ def split_restriction(text, stamp):
 def split_clauses(body,header):
     # Split an explicit room list only when each side has its own named lesson.
     chunks=[]
-    for part in SENTENCE.split(body):
+    for part in split_outside(SENTENCE,body):
         if re.search(r'изменени[ея]\s+аудиторий',header,re.I):
             chunks.extend(re.split(r',\s*(?=(?:практ\.\s*)?(?:занятия?|лекци[яи])\s+)',part,flags=re.I))
         else:
@@ -490,20 +444,35 @@ def split_subject_transfers(body, header, groups, subgroup, stamp):
     return out
 
 
+SUBGROUP_CLAUSE_CUT = re.compile(r',\s*(?:а|и)\s+(?=для\s+'+SUBGROUP_NUM+r')',re.I)
+
 def expand_clause(clause, stamp):
     try:
+        # Distinct dates and predicates are separate assertions. If the second
+        # arm relies on a shared date/teacher, only the existing narrowly
+        # defined restriction grammar may inherit those facts.
+        arms=list(split_outside(SUBGROUP_CLAUSE_CUT,clause))
+        if (len(arms)>1 and all(re.search(r'для\s+'+SUBGROUP_NUM,arm,re.I)
+                               and date_values(arm,stamp)
+                               and (CANCEL.search(arm) or MOVE.search(arm) or SCHEDULED.search(arm))
+                               for arm in arms)):
+            return arms
         return split_restriction(clause,stamp)
     except ValueError:
-        # Keep malformed date evidence for the ordinary per-clause review.
+        # Keep malformed date evidence for ordinary per-clause review.
         return [clause]
 
 
 def parse_post(post):
     operations=[];unparsed=[]
-    for groups,sub,header,body in sections(post.get('text','')):
+    for block in blocks(normalize(post.get('text',''))):
+        groups,sub,header,body=list(block.groups),block.subgroup,block.header,block.body
+        if block.scope_issue:
+            unparsed.append({'groups':groups,'text':body,'reason':block.scope_issue,'evidence':block.evidence(body)})
+            continue
         subject_transfers=split_subject_transfers(body,header,groups,sub,post['date'])
         if subject_transfers:
-            operations.extend(subject_transfers)
+            operations.extend(dict(op,evidence=block.evidence(body)) for op in subject_transfers)
             continue
         clauses=(arm for original in split_clauses(body,header) for arm in expand_clause(original,post['date']))
         for clause in clauses:
@@ -513,11 +482,13 @@ def parse_post(post):
                 op=parse_statement(clause,header,post['date'])
                 inline_sub=re.search(r'\b(?:для\s+)?(\d+)(?:-й|-ой|-я|-ая)?\s+подгрупп[аыоеу]\b',clause,re.I)
                 if not inline_sub:
-                    inline_sub=re.search(r'\bподгрупп[аыоеу]\s*(?:№\s*)?(\d+)\b',clause,re.I)
+                    inline_sub=re.search(r'\bподгрупп[аыоеу]\s*(?:(?:№|No)\s*)?(\d+)\b',clause,re.I)
                 clause_sub=sub or ('подгруппа '+inline_sub[1] if inline_sub else None)
                 if not clause_sub and re.search(r'\bподгрупп\w*\b',clause,re.I):
                     clause_sub='неуточнённая подгруппа'
-                op.update(groups=groups,subgroup=clause_sub,text=clause)
+                if sub and inline_sub and sub.casefold()!='подгруппа '+inline_sub[1]:
+                    raise ValueError('Строка и метка указывают разные подгруппы')
+                op.update(groups=groups,subgroup=clause_sub,text=clause,evidence=block.evidence(clause))
                 # Keep the pairing between individual dates and slots rather than
                 # collapsing two destinations into a flat date/slot cross product.
                 if op['type']=='transfer':
@@ -566,7 +537,7 @@ def parse_post(post):
                         operations.append(item)
                 else:operations.append(op)
             except ValueError as exc:
-                unparsed.append({'groups':groups,'text':clause,'reason':str(exc)})
+                unparsed.append({'groups':groups,'text':clause,'reason':str(exc),'evidence':block.evidence(clause)})
     # Preserve attachments as an explicit unresolved source.
     if post.get('attachments'):unparsed.append({'reason':'Вложение требует отдельного распознавания'})
     return dict(post_id=post.get('id'),operations=operations,unparsed=unparsed,

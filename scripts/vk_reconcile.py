@@ -4,7 +4,7 @@ import copy
 import re
 from datetime import date
 from scripts import domain as old
-from scripts.vk_language import parse_post, QUALIFIED_TAG, GROUP_LINE, group_id, normalize, ROOMS, TEACHER
+from scripts.vk_language import parse_post, normalize, ROOMS, TEACHER
 from scripts.teacher_identity import forms, surname
 
 SLOTS={i:old.PAIR_TIMES[k][0] for i,k in enumerate(('V','VI','VII','VIII'),5)}
