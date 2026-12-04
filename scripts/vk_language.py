@@ -594,6 +594,41 @@ def expand_clause(clause, stamp):
         return [(clause,None)]
 
 
+RECURRING_DAYS = r'(?:понедельникам|вторникам|средам|четвергам|пятницам|субботам|воскресеньям)'
+EXTENSION_WITH_CANCELLATION = re.compile(
+    r'(?P<notice>(?:уточнены занятия по '+RECURRING_DAYS+r' и )?'
+    r'продлены даты занятий (?P<teacher1>'+NAMED_TEACHER+r')\s+и\s+'
+    r'(?P<teacher2>'+NAMED_TEACHER+r')\s+по '+RECURRING_DAYS+r')'
+    r'\s*\(\s*их\s+занятий\s+(?P<when>[^()]+?)\s+не\s+будет\s*\)\s*[.!]?\s*$',re.I)
+
+
+def recurring_cancellation(clause,header,stamp):
+    """Separate an undated notice from a strictly scoped dated cancellation."""
+    match=EXTENSION_WITH_CANCELLATION.fullmatch(outside_quotes(clause))
+    if not match:
+        return None
+    when=match['when']
+    if (len(date_values(when,stamp))!=1 or pair_numbers(when)
+            or time_values(when) or not slot_prefix(when)):
+        raise ValueError('Не подтверждены дата и преподаватели составной отмены')
+    names=(match['teacher1'],match['teacher2'])
+    if names[0].casefold()==names[1].casefold():
+        raise ValueError('Не подтверждены дата и преподаватели составной отмены')
+    cancellations=[parse_statement(f'занятий {name} {when} не будет',header,stamp) for name in names]
+    if not all(op['type']=='cancel' and len(op['teachers'])==1 for op in cancellations):
+        raise ValueError('Не подтверждены дата и преподаватели составной отмены')
+    if cancellations[0]['teachers']==cancellations[1]['teachers']:
+        raise ValueError('Не подтверждены дата и преподаватели составной отмены')
+    for op in cancellations:
+        op['verified_single_slot_required']=True
+    reason='Продление объявлено без новых дат и пар; требуется отдельная сверка'
+    notice=dict(type='notice',intent='undated_extension',teachers=[op['teachers'][0] for op in cancellations],
+                rooms=[],kind=None,source_date=None,source_dates=[],source_pairs=[],source_times=[],
+                destination_date=None,destination_dates=[],destination_pairs=[],destination_times=[],
+                flags=[reason],text_issues=[reason],context_needed=[])
+    return [notice,*cancellations]
+
+
 def parse_post(post):
     operations=[];unparsed=[]
     for block in blocks(normalize(post.get('text',''))):
@@ -634,10 +669,15 @@ def parse_post(post):
                 inline_sub='подгруппа '+next(iter(inline_ids)) if inline_ids else None
                 if sub and inline_sub and sub.casefold()!=inline_sub:
                     raise ValueError('Строка и метка указывают разные подгруппы')
-                op=parse_statement(clause,header,post['date'])
                 clause_sub=sub or inline_sub
                 if not clause_sub and re.search(r'\bподгрупп\w*\b',syntax,re.I):
                     clause_sub='неуточнённая подгруппа'
+                mixed=recurring_cancellation(clause,header,post['date']) if not scope_issue else None
+                if mixed:
+                    operations.extend(dict(op,groups=clause_groups,subgroup=clause_sub,
+                                           text=statement,evidence=block.evidence(statement)) for op in mixed)
+                    continue
+                op=parse_statement(clause,header,post['date'])
                 if scope_issue:
                     op['flags'].append(scope_issue)
                     op['text_issues'].append(scope_issue)

@@ -376,6 +376,9 @@ def resolve_operation(entries,op,url,periods,*,previous_base=(),previous_schedul
             if room:old._set_room(e,room)
         return len(matches),'Исходные пары однозначно найдены по преподавателю, дате и числу занятий'
     if not matches or (a and {e['time'] for e in matches}!=set(a)):raise ValueError('Не найдены все исходные занятия')
+    if typ=='cancel' and op.get('verified_single_slot_required'):
+        if len(matches)!=1 or matches[0]['time'] not in ENDS:
+            raise ValueError('В составной отмене не подтверждена ровно одна пара преподавателя по Excel')
     if typ in ('room','cancel') and not a and not op.get('all_day') and len(matches)>1 and re.search(r'\b(?:занятие|лекция|практическое занятие|пара)\b',op['text'],re.I):
         raise ValueError('Указано одно занятие, найдено несколько')
     if typ=='cancel' and not op['teachers'] and not op.get('all_day'):
@@ -432,7 +435,8 @@ def reconcile(entries,post,periods=None,*,previous_base=(),previous_schedule=(),
     unresolved=[x['reason'] for x in parsed['unparsed'] if not x.get('groups') or 'ИОЗ-231' in x['groups']]
     if unresolved:
         return trial,{'status':'review','reason':'Не разобрана часть публикации: '+'; '.join(dict.fromkeys(unresolved)),'operations':[]}
-    target=[op for op in target if op['type']!='reference']
+    target=[op for op in target if op['type']!='reference'
+            and not (op['type']=='notice' and op.get('intent')=='undated_extension')]
     if not target:
         return trial,{'status':'irrelevant','reason':'Указана ссылка, а не изменение занятия','operations':[]}
     failed=False
