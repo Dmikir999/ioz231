@@ -1,0 +1,337 @@
+{
+  "semester": {
+    "source": "https://cloud.mail.ru/public/TKBt/bHWaZqMQA",
+    "sheet": "4иоз",
+    "periods": [
+      [
+        "2026-09-01",
+        "2026-10-05"
+      ],
+      [
+        "2026-11-03",
+        "2026-12-30"
+      ]
+    ]
+  },
+  "snapshots": {
+    "pending": {
+      "schema_version": 1,
+      "group": "ИОЗ-231",
+      "updated_at": "2026-12-04T01:00:00+03:00",
+      "checked_at": "2026-12-04T01:00:00+03:00",
+      "excel_checked_at": "2026-12-04T01:00:00+03:00",
+      "vk_checked_at": "2026-12-04T01:00:00+03:00",
+      "sources_checked_at": "2026-12-04T01:00:00+03:00",
+      "source": "https://cloud.mail.ru/public/TKBt/bHWaZqMQA",
+      "vk": "https://vk.com/dekanat_ign",
+      "semester_start": "2026-09-01",
+      "semester_end": "2026-12-30",
+      "periods": [
+        [
+          "2026-09-01",
+          "2026-10-05"
+        ],
+        [
+          "2026-11-03",
+          "2026-12-30"
+        ]
+      ],
+      "status": "ok",
+      "source_ok": true,
+      "source_live": true,
+      "vk_ok": true,
+      "entries": [
+        {
+          "group": "ИОЗ-231",
+          "date": "2026-11-27",
+          "time": "18:40",
+          "end": "",
+          "teacher": "Доц. И.А. Нидерман",
+          "subject": "История",
+          "kind": "Лекция",
+          "room": "3406",
+          "id": "lesson",
+          "source": "base"
+        }
+      ],
+      "notices": [
+        {
+          "post_id": 300,
+          "post_owner": -70091881,
+          "text": "#ИОЗ_231 — занятия доц. Челноковой 27.11 пройдут в ауд. 3407.",
+          "timestamp": 1795683600,
+          "edited": 0,
+          "url": "https://vk.com/wall-70091881_300",
+          "status": "review",
+          "reason": "Преподаватель не найден однозначно в Excel: Челноковой",
+          "lesson_dates": [
+            "2026-11-27"
+          ]
+        }
+      ],
+      "applied_change_links": [],
+      "change_history": [],
+      "change_registry": [
+        {
+          "post_id": 300,
+          "url": "https://vk.com/wall-70091881_300",
+          "published_at": 1795683600,
+          "edited_at": 0,
+          "source_state": "active",
+          "status": "review",
+          "lesson_ids": [],
+          "reason": "Преподаватель не найден однозначно в Excel: Челноковой",
+          "retained": false
+        }
+      ],
+      "vk_retry_queue": [
+        {
+          "post_id": 300,
+          "url": "https://vk.com/wall-70091881_300",
+          "edited_at": 0,
+          "post_revision": "d3464c8cdf1baa2c2ebaef720b590e65ce2510849c44a9dff2e2830399d5ea11",
+          "status": "review",
+          "reason": "Преподаватель не найден однозначно в Excel: Челноковой",
+          "first_seen_at": "2026-12-04T01:00:00+03:00",
+          "last_examined": {
+            "post_revision": "d3464c8cdf1baa2c2ebaef720b590e65ce2510849c44a9dff2e2830399d5ea11",
+            "excel_revision": "bfad942216d41dce9912a65c0b2b91a5677844eb432bbf78c964c8b3efa83b4e",
+            "at": "2026-12-04T01:00:00+03:00"
+          }
+        }
+      ],
+      "warnings": [],
+      "errors": [],
+      "diagnostics": {
+        "excel_freshness": "fresh",
+        "vk_freshness": "fresh",
+        "excel_live": true,
+        "vk_verified": true,
+        "review_count": 1,
+        "applied_count": 0,
+        "warning_count": 0,
+        "error_count": 0
+      }
+    },
+    "offline": {
+      "schema_version": 1,
+      "group": "ИОЗ-231",
+      "updated_at": "2026-12-04T01:00:00+03:00",
+      "checked_at": "2026-12-04T01:00:00+03:00",
+      "excel_checked_at": "2026-12-04T01:00:00+03:00",
+      "vk_checked_at": "2026-12-04T01:00:00+03:00",
+      "sources_checked_at": "2026-12-04T01:00:00+03:00",
+      "source": "https://cloud.mail.ru/public/TKBt/bHWaZqMQA",
+      "vk": "https://vk.com/dekanat_ign",
+      "semester_start": "2026-09-01",
+      "semester_end": "2026-12-30",
+      "periods": [
+        [
+          "2026-09-01",
+          "2026-10-05"
+        ],
+        [
+          "2026-11-03",
+          "2026-12-30"
+        ]
+      ],
+      "status": "ok",
+      "source_ok": true,
+      "source_live": true,
+      "vk_ok": false,
+      "entries": [
+        {
+          "group": "ИОЗ-231",
+          "date": "2026-11-27",
+          "time": "18:40",
+          "end": "",
+          "teacher": "Доц. И.А. Нидерман",
+          "subject": "История",
+          "kind": "Лекция",
+          "room": "3406",
+          "id": "lesson",
+          "source": "base"
+        }
+      ],
+      "notices": [
+        {
+          "post_id": 300,
+          "post_owner": -70091881,
+          "text": "#ИОЗ_231 — занятия доц. Челноковой 27.11 пройдут в ауд. 3407.",
+          "timestamp": 1795683600,
+          "edited": 0,
+          "url": "https://vk.com/wall-70091881_300",
+          "status": "review",
+          "reason": "Преподаватель не найден однозначно в Excel: Челноковой",
+          "lesson_dates": [
+            "2026-11-27"
+          ]
+        }
+      ],
+      "applied_change_links": [],
+      "change_history": [],
+      "change_registry": [
+        {
+          "post_id": 300,
+          "url": "https://vk.com/wall-70091881_300",
+          "published_at": 1795683600,
+          "edited_at": 0,
+          "source_state": "active",
+          "status": "review",
+          "lesson_ids": [],
+          "reason": "Преподаватель не найден однозначно в Excel: Челноковой",
+          "retained": false
+        }
+      ],
+      "vk_retry_queue": [
+        {
+          "post_id": 300,
+          "url": "https://vk.com/wall-70091881_300",
+          "edited_at": 0,
+          "post_revision": "d3464c8cdf1baa2c2ebaef720b590e65ce2510849c44a9dff2e2830399d5ea11",
+          "status": "waiting_sources",
+          "reason": "Ожидается одновременная проверка Excel и ВК",
+          "first_seen_at": "2026-12-04T01:00:00+03:00",
+          "last_examined": {
+            "post_revision": "d3464c8cdf1baa2c2ebaef720b590e65ce2510849c44a9dff2e2830399d5ea11",
+            "excel_revision": "bfad942216d41dce9912a65c0b2b91a5677844eb432bbf78c964c8b3efa83b4e",
+            "at": "2026-12-04T01:00:00+03:00"
+          }
+        }
+      ],
+      "warnings": [
+        "Сохранено последнее подтверждённое расписание; новые замены ждут сверки источников."
+      ],
+      "errors": [
+        "VK: OSError"
+      ],
+      "diagnostics": {
+        "excel_freshness": "fresh",
+        "vk_freshness": "fresh",
+        "excel_live": true,
+        "vk_verified": false,
+        "review_count": 1,
+        "applied_count": 0,
+        "warning_count": 1,
+        "error_count": 1
+      }
+    },
+    "resolved": {
+      "schema_version": 1,
+      "group": "ИОЗ-231",
+      "updated_at": "2026-12-04T01:00:00+03:00",
+      "checked_at": "2026-12-04T01:00:00+03:00",
+      "excel_checked_at": "2026-12-04T01:00:00+03:00",
+      "vk_checked_at": "2026-12-04T01:00:00+03:00",
+      "sources_checked_at": "2026-12-04T01:00:00+03:00",
+      "source": "https://cloud.mail.ru/public/TKBt/bHWaZqMQA",
+      "vk": "https://vk.com/dekanat_ign",
+      "semester_start": "2026-09-01",
+      "semester_end": "2026-12-30",
+      "periods": [
+        [
+          "2026-09-01",
+          "2026-10-05"
+        ],
+        [
+          "2026-11-03",
+          "2026-12-30"
+        ]
+      ],
+      "status": "ok",
+      "source_ok": true,
+      "source_live": true,
+      "vk_ok": true,
+      "entries": [
+        {
+          "group": "ИОЗ-231",
+          "date": "2026-11-27",
+          "time": "18:40",
+          "end": "",
+          "teacher": "Доц. И.А. Нидерман",
+          "subject": "История",
+          "kind": "Лекция",
+          "room": "3407",
+          "id": "lesson",
+          "source": "base",
+          "previous_room": "3406",
+          "changed": true,
+          "change_url": "https://vk.com/wall-70091881_300"
+        }
+      ],
+      "notices": [],
+      "applied_change_links": [
+        "https://vk.com/wall-70091881_300"
+      ],
+      "change_history": [
+        {
+          "lesson_id": "lesson",
+          "post_id": 300,
+          "url": "https://vk.com/wall-70091881_300",
+          "published_at": 1795683600,
+          "edited_at": 1795683610,
+          "before": {
+            "date": "2026-11-27",
+            "time": "18:40",
+            "end": "",
+            "room": "3406",
+            "cancelled": null,
+            "subject": "История",
+            "teacher": "Доц. И.А. Нидерман",
+            "kind": "Лекция",
+            "previous_date": null,
+            "previous_time": null,
+            "previous_room": null,
+            "previous_teacher": null,
+            "change_url": null,
+            "changed": null
+          },
+          "after": {
+            "date": "2026-11-27",
+            "time": "18:40",
+            "end": "",
+            "room": "3407",
+            "cancelled": null,
+            "subject": "История",
+            "teacher": "Доц. И.А. Нидерман",
+            "kind": "Лекция",
+            "previous_date": null,
+            "previous_time": null,
+            "previous_room": "3406",
+            "previous_teacher": null,
+            "change_url": "https://vk.com/wall-70091881_300",
+            "changed": true
+          }
+        }
+      ],
+      "change_registry": [
+        {
+          "post_id": 300,
+          "url": "https://vk.com/wall-70091881_300",
+          "published_at": 1795683600,
+          "edited_at": 1795683610,
+          "source_state": "active",
+          "status": "applied",
+          "lesson_ids": [
+            "lesson"
+          ],
+          "reason": "",
+          "retained": false
+        }
+      ],
+      "vk_retry_queue": [],
+      "warnings": [],
+      "errors": [],
+      "diagnostics": {
+        "excel_freshness": "fresh",
+        "vk_freshness": "fresh",
+        "excel_live": true,
+        "vk_verified": true,
+        "review_count": 0,
+        "applied_count": 1,
+        "warning_count": 0,
+        "error_count": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+[
+  {"case":"regular lesson","changes":{},"imported":1,"browser":true},
+  {"case":"unknown end","changes":{"end":""},"imported":1,"browser":true},
+  {"case":"invalid time","changes":{"time":"24:01"},"imported":null,"browser":false},
+  {"case":"legacy null cancellation","changes":{"cancelled":null},"imported":null,"browser":true},
+  {"case":"numeric previous teacher","changes":{"previous_teacher":42},"imported":null,"browser":true},
+  {"case":"identical source rows","changes":{},"second":{},"imported":1,"browser":false},
+  {"case":"conflicting identifiers","changes":{},"second":{"room":"42"},"imported":null,"browser":false},
+  {"case":"unconfirmed overlap","changes":{},"second":{"id":"b"},"imported":null,"browser":false},
+  {"case":"confirmed parallel slot","changes":{"parallel_id":"p"},"second":{"id":"b"},"imported":2,"browser":true}
+]
