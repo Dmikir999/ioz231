@@ -51,3 +51,15 @@ class PaginationTests(unittest.TestCase):
         with patch('scripts.vk_source.request',side_effect=changed):
             with self.assertRaises(RuntimeError):
                 fetch_vk_posts(since=1000)
+
+    def test_head_engagement_counts_do_not_abort_consistent_history(self):
+        calls=0
+        def changing_counters(method,params):
+            nonlocal calls
+            calls+=1
+            reply=self.wall(method,params)
+            reply['items']=[{**p,'views':{'count':calls},'likes':{'count':calls}} for p in reply['items']]
+            return reply
+        with patch('scripts.vk_source.request',side_effect=changing_counters):
+            result=fetch_vk_posts(since=1000)
+        self.assertEqual([p['id'] for p in result],[p['id'] for p in self.rows])

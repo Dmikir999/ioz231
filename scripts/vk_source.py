@@ -55,6 +55,15 @@ def checked_items(value):
     return items
 
 
+
+def wall_head_evidence(items):
+    """Compare only data that can change timetable history, not view counters."""
+    return [
+        (p['id'],bool(p.get('is_deleted')),bool(p.get('is_pinned')),
+         None if p.get('is_deleted') else snapshot(p))
+        for p in items
+    ]
+
 def fetch_vk_posts(*, since=None, max_pages=100):
     """Read overlapping pages up to a time boundary; fail closed on gaps."""
     def page(offset):
@@ -84,7 +93,8 @@ def fetch_vk_posts(*, since=None, max_pages=100):
         rows.update((p['id'],p) for p in items)
         dated=[p['date'] for p in items if not p.get('is_deleted') and not p.get('is_pinned')]
         if offset+len(items)>=total or (dated and max(dated)<since):
-            if page(0)!=(total,first):
+            check_count, check_first = page(0)
+            if check_count != total or wall_head_evidence(check_first) != wall_head_evidence(first):
                 raise RuntimeError('Стена VK изменилась во время проверки')
             return list(rows.values())
         previous=items
