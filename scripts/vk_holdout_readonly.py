@@ -1,54 +1,39 @@
 """Read-only blind sample from the existing official VK connection."""
 from datetime import datetime, timezone, timedelta
-from collections import Counter
 import json
-from pathlib import Path
 import re
-from scripts.vk_source import fetch_vk_posts, fetch_known_posts, OWNER, snapshot
-from scripts.vk_gap_watch import compare, PUBLIC_SNAPSHOT
-from urllib.request import urlopen
+from scripts.vk_source import fetch_vk_posts, snapshot
 
-START=int(datetime(2026,11,29,tzinfo=timezone(timedelta(hours=3))).timestamp())
 LESSON=re.compile(r'\b(?:аудитори\w*|расписани\w*|заняти[еяйю]\w*|пар[уыае]|лекци\w*|практ\w*)\b',re.I)
 GROUP=re.compile(r'#(?:[а-яёa-z]{2,}[\s_‐‑–—-]*)\d{2,3}(?!\d)',re.I)
 CONTACT=re.compile(r'(?:\+7|(?<!\d)8)[\s(-]*\d{3}[\s)-]*\d[\d\s-]{5,}|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b(?:телефон|тел\.|телеграм|написать|контактное лицо|мобильный)\b',re.I)
 LINK=re.compile(r'https?://\S+|(?:www\.)\S+',re.I)
 ACADEMIC_CHANGE=re.compile(r'\b(?:перен[её]с\w*|перенос\w*|изменени\w*|вместо|отмен\w*|назначен\w*|пройд[её]т|пройдут|состои\w*|не будет|расписани\w*)\b',re.I)
 
+KNOWN=[19861, 19869, 19962, 19963, 19965, 20020, 20043, 20081, 20102, 20104, 20105, 20107, 20108, 20109, 20110, 20111, 20119, 20121, 20133, 20135, 20136, 20144, 20145, 20167, 20172, 20177, 20187, 20192, 20204, 20229, 20239, 20248, 20252, 20259, 20300, 20308, 20316, 20318, 20322, 20323, 20326, 20328, 20329, 20330, 20333, 20338, 20340, 20342, 20343, 20346, 20352, 20355, 20358, 20359, 20362, 20363, 20364, 20366, 20367, 20373, 20374, 20375, 20379, 20382, 20383, 20384, 20385, 20386, 20387, 20388, 20389, 20392, 20393, 20394, 20395, 20397, 20398, 20399, 20400, 20402, 20404, 20405, 20406, 20407, 20409, 20410, 20411, 20412, 20414, 20415, 20416, 20417, 20422, 20423, 20424, 20425, 20427, 20428, 20429, 20436, 20437, 20440, 20442, 20443, 20444, 20445, 20448, 20450, 20451, 20452, 20453, 20454, 20455, 20457, 20458, 20459, 20460, 20461, 20462, 20463, 20464, 20465, 20466, 20467, 20468, 20469, 20470, 20471, 20473, 20474, 20475, 20476, 20477, 20480, 20481, 20482, 20483, 20486, 20487, 20488, 20491, 20492, 20493, 20497, 20498, 20499]
+
+SINCE=int(datetime(2026,9,1,tzinfo=timezone(timedelta(hours=3))).timestamp())
+LIMIT=18
+
 def main():
     now=datetime.now(timezone.utc)
-    wall=fetch_vk_posts(since=START,max_pages=12)
-    fresh=[p for p in wall if not p.get('is_deleted') and not p.get('is_pinned') and p['date']>=START]
-    edited=[p['id'] for p in wall if not p.get('is_deleted') and p['date']<START and (p.get('edited') or 0)>=START]
-    ids=[20383,20384,20417,20465]
-    known={p['id']:p for p in fetch_known_posts(ids)}
-    with urlopen(PUBLIC_SNAPSHOT,timeout=20) as reply:
-        public=json.load(reply)
-    baseline=json.loads(Path('data/base.json').read_text(encoding='utf-8'))
-    registry={row['post_id']:row for row in public['change_registry']}
+    wall=fetch_vk_posts(since=SINCE,max_pages=25)
     rows=[]
-    for p in sorted(fresh,key=lambda p:(p['date'],p['id'])):
+    for p in sorted(wall,key=lambda p:(p['date'],p['id']),reverse=True):
+        if p['id'] in KNOWN or p['date']<SINCE or p.get('is_deleted') or p.get('is_pinned'):
+            continue
         row=snapshot(p)
         original=row.pop('text')
         sanitized=LINK.sub('[ссылка]',original)
-        academic=bool(GROUP.search(sanitized) and LESSON.search(sanitized) and ACADEMIC_CHANGE.search(sanitized))
-        row['academic_text_available']=bool(academic and not CONTACT.search(sanitized))
-        if row['academic_text_available']:
-            row['text']=sanitized[:3500]
-            row['text_truncated']=len(sanitized)>3500
-        # Public logs never include posts unrelated to the timetable,
-        # contact details, attachment contents or any API credential.
+        if not (GROUP.search(sanitized) and LESSON.search(sanitized) and ACADEMIC_CHANGE.search(sanitized)):
+            continue
+        if CONTACT.search(sanitized) or len(sanitized)>3500:
+            continue
+        row['text']=sanitized
         rows.append(row)
-    result={'collected':now.isoformat(),'source_window_since':START,'posts':rows,
-            'edited_old_ids_seen':edited,
-            'checked_known_posts':[{'id':i,'presence':'deleted' if known.get(i,{}).get('is_deleted') else 'present' if i in known else 'not_returned',
-                                    'vk_edited':known.get(i,{}).get('edited') or 0,'published_status':registry.get(i,{}).get('status'),
-                                    'published_edited':registry.get(i,{}).get('edited_at')} for i in ids],
-            'attachments':dict(Counter(a['type'] for p in rows for a in p['attachments'])),
-            'live_vk_checked_at':public.get('vk_checked_at'),'live_excel_checked_at':public.get('excel_checked_at'),
-            'live_vk_ok':public.get('vk_ok'),'baseline_imported_at':baseline.get('imported_at'),
-            'live_differences':compare(fresh,public,now)}
-    print('FRESH_VK_HOLDOUT '+json.dumps(result,ensure_ascii=False,separators=(',',':')))
+        if len(rows)>=LIMIT:
+            break
+    print('UNSEEN_VK_HOLDOUT '+json.dumps({'collected':now.isoformat(),'wall_size':len(wall),'excluded_ids':len(KNOWN),'posts':rows},ensure_ascii=False,separators=(',',':')))
 
 if __name__=='__main__':
     main()
