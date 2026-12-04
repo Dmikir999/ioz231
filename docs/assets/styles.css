@@ -1508,5 +1508,5 @@ header .view-toggle[aria-expanded=true],header #calendarSubjectToggle[aria-expan
 .calendar-section .controls .month-toggle strong,
 .calendar-section .controls .month-toggle .range-label{
  min-inline-size:0;max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;
- white-space:nowrap;letter-spacing:-.02em;font-size:clamp(.75rem,3.3vw,.875rem);
+ white-space:nowrap;
 }
