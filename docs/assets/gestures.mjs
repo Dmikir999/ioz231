@@ -1,5 +1,5 @@
 import { daysFrom } from './domain.mjs';
-import { reducedMotion, weekSettleDuration } from './motion.mjs';
+import { reducedMotion, weekSettleDuration, calendarPageDistance } from './motion.mjs';
 export function bindCalendarGestures({ $, getState, setMonthExpanded, navigateMonth, findMonthPanel, navigateWeek, clearWeekMotion, clearSelectionMotion, trackWeekDrag, settleWeekPair, getWeekPreview }){
 const monthButton=$('monthToggle');
 let foldGesture=null,foldSuppressUntil=0;
@@ -40,7 +40,7 @@ const weekRoot=()=>$(getState().detailed?'monthOverview':getState().expanded?'mo
 let swipe=null,suppressTapUntil=0,weekDragFrame=0;
 function stopWeekDragFrame(){if(weekDragFrame)cancelAnimationFrame(weekDragFrame);weekDragFrame=0}
 function dragWeek(dx){
- const width=weekRoot().clientWidth;
+ const width=calendarPageDistance(weekRoot().clientWidth,getState().expanded);
  return Math.sign(dx)*Math.min(Math.abs(dx),width);
 }
 function endWeekDrag(commit=false,dx=0){
@@ -53,8 +53,8 @@ function endWeekDrag(commit=false,dx=0){
  if(commit)(current.expanded?navigateMonth:navigateWeek)(dx<0?1:-1,offset,current.velocity||0);
  else if(offset&&getWeekPreview()){
    const weekPreview=getWeekPreview();
-  const shift=Number(weekPreview.dataset.direction)*weekRoot().clientWidth;
-  settleWeekPair(offset,0,offset+shift,shift,Math.min(200,weekSettleDuration(offset,weekRoot().clientWidth,current.velocity||0)),current.velocity||0);
+  const width=calendarPageDistance(weekRoot().clientWidth,current.expanded),shift=Number(weekPreview.dataset.direction)*width;
+  settleWeekPair(offset,0,offset+shift,shift,Math.min(200,weekSettleDuration(offset,width,current.velocity||0)),current.velocity||0);
  }else clearWeekMotion();
 }
 for(const root of [$('days'),$('monthScroll'),$('monthOverview')]){

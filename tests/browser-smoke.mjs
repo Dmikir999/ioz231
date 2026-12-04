@@ -112,14 +112,15 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    fire('touchstart',180,100);const prevented=fire('touchmove',180+dx,100+dy);
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
    const drawn=new DOMMatrix(getComputedStyle(el).transform).m41;
-   const preview=!!document.querySelector('.month-swipe-preview');
+   const previewEl=document.querySelector('.month-swipe-preview'),preview=!!previewEl;
+   const gap=preview?Math.round(Math.abs(previewEl.getBoundingClientRect().left-el.getBoundingClientRect().left)-el.clientWidth):null;
    fire('touchend',180+dx,100+dy);
    const outgoing=document.querySelector('.month-swipe-preview');
    const start=outgoing?.getAnimations().find(a=>a.id==='calendar-month-settle')?.effect.getKeyframes()[0].transform;
-   return {prevented,drawn,preview,outgoingStart:start?new DOMMatrix(start).m41:null};
+   return {prevented,drawn,preview,gap,outgoingStart:start?new DOMMatrix(start).m41:null};
   },{selector,dx,dy});
   const releaseMonth=await dragMonth('#monthScroll',-100,4);
-  assert.deepEqual(releaseMonth,{prevented:true,drawn:-100,preview:true,outgoingStart:-100});
+  assert.deepEqual(releaseMonth,{prevented:true,drawn:-100,preview:true,gap:28,outgoingStart:-100});
   await page.waitForFunction(()=>!document.querySelector('.month-swipe-preview'));
   const nextMonth=await page.locator('#monthScroll .month-panel').getAttribute('data-month');
   assert.notEqual(nextMonth,currentMonth);
@@ -193,7 +194,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   assert.equal(await page.locator('#monthOverview .detailed-month-panel').getAttribute('data-month'),detailedMonth);
   await page.emulateMedia({reducedMotion:'no-preference'});
   const detailedRelease=await dragMonth('#monthOverview',-100,4);
-  assert.deepEqual(detailedRelease,{prevented:true,drawn:-100,preview:true,outgoingStart:-100});
+  assert.deepEqual(detailedRelease,{prevented:true,drawn:-100,preview:true,gap:28,outgoingStart:-100});
   await page.waitForFunction(()=>!document.querySelector('.month-swipe-preview'));
   await dragMonth('#monthOverview',100,4);
   await page.waitForFunction(()=>!document.querySelector('.month-swipe-preview'));

@@ -3,7 +3,7 @@ import { nativePicker } from './native-picker.mjs';
 import { createScheduleLoader } from './schedule-loader.mjs';
 import { createSubjectFilter, subjectShortNames } from './subject-filter.mjs';
 import { renderMonthOverview } from './month-overview.mjs';
-import { createMotion, MOTION, reducedMotion, weekSettleDuration } from './motion.mjs';
+import { createMotion, MOTION, reducedMotion, weekSettleDuration, calendarPageDistance } from './motion.mjs';
 import { bindCalendarGestures } from './gestures.mjs';
 import { createRefresh } from './refresh.mjs';
 import { renderScheduleView } from './schedule-view.mjs';
@@ -204,7 +204,7 @@ function navigateWeek(delta,drag=0,velocity=0){
 }
 function navigateMonth(delta,drag=0,velocity=0){
  if(!expanded)return;
- const root=$(detailed()?'monthOverview':'monthScroll'),width=root.clientWidth;
+ const root=$(detailed()?'monthOverview':'monthScroll'),width=calendarPageDistance(root.clientWidth,true);
  const slide=width>0&&!reducedMotion()&&typeof root.animate==='function';
  const oldHeight=measureLessonHeight(),oldCalendarHeight=prepareCalendarAnimation();
  const outgoing=slide?buildWeekPreview(-delta,true):null;

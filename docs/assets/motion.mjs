@@ -1,5 +1,7 @@
 import { weekNavigationTarget, monday, daysFrom } from './domain.mjs';
 export const MOTION={press:100,selection:160,week:250,open:270,close:240,month:260,lessons:185,lessonResize:240,ease:'cubic-bezier(.22,.72,.25,1)'};
+// Keep adjacent months visually separate throughout drag and settling.
+export const calendarPageDistance=(width,expanded)=>width+(expanded?28:0);
 const EASE_FROM_DRAG='cubic-bezier(.16,.76,.25,1)';
 export const reducedMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -56,7 +58,7 @@ function buildWeekPreview(delta,copyCurrent=false){
  parent.append(row);if(expanded&&detailed&&copyCurrent)row.scrollTop=days.scrollTop;weekPreview=row;return row;
 }
 function trackWeekDrag(offset){
- const days=weekRoot(),width=days.clientWidth,delta=offset<0?1:-1;
+ const days=weekRoot(),width=calendarPageDistance(days.clientWidth,getState().expanded),delta=offset<0?1:-1;
  $('calendarBody').classList.add('is-week-moving');
  if(!weekPreview||weekPreview.dataset.direction!==String(delta))buildWeekPreview(delta);
  days.style.transform=weekTranslate(offset);
