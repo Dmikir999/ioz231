@@ -15,11 +15,11 @@ ENDS={start:end for start,end in old.PAIR_TIMES.values()}
 CONTEXT_FLAGS={'Исходный номер пары не указан',
                'Не указано, является ли занятие новым или перенесённым',
                'Указано только оставшееся занятие; отменяемые пары нужно сверить'}
-def slots(op,prefix):
+def slots(op,prefix, *, grid=SLOTS):
     nums=op[prefix+'_pairs'];times=op[prefix+'_times']
-    if any(n not in SLOTS for n in nums):
+    if any(n not in grid for n in nums):
         raise ValueError('Номер пары не подтверждён сеткой времени ИОЗ-231')
-    mapped=[SLOTS[n] for n in nums]
+    mapped=[grid[n] for n in nums]
     if mapped and times and set(mapped)!=set(times):
         raise ValueError('Номер пары и время противоречат друг другу')
     return mapped or times
@@ -551,13 +551,23 @@ def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),pr
     for d in (source,destination):
         if d and periods and not any(a<=date.fromisoformat(d)<=b for a,b in periods):
             raise ValueError('Дата вне учебного периода')
-    a=slots(op,'source');b=slots(op,'destination')
+    source_grid = SLOTS
+    source_ends = ENDS
+    if 4 in op['source_pairs'] and typ in ('field_replacement', 'room', 'cancel'):
+        # The 4иоз sheet lists 14:20–15:30 immediately before V on every weekday.
+        # Require that interval on the actual date, since other cohorts start IV at 14:10.
+        early = [r for r in entries if r.get('group') == old.GROUP and r['date'] == source
+                 and not r.get('cancelled') and r.get('time') in ('14:10', '14:20')]
+        if early and all((r['time'], r.get('end')) == ('14:20', '15:30') for r in early):
+            source_grid = {**SLOTS, 4: '14:20'}
+            source_ends = {**ENDS, '14:20': '15:30'}
+    a=slots(op,'source',grid=source_grid);b=slots(op,'destination')
     interval=op.get('source_time_interval')
-    if interval and (typ!='cancel' or a!=[interval[0]] or ENDS.get(a[0])!=interval[1]):
+    if interval and (typ!='cancel' or a!=[interval[0]] or source_ends.get(a[0])!=interval[1]):
         raise ValueError('Границы отмены не подтверждены сеткой времени ИОЗ-231')
 
     if typ == 'field_replacement':
-        if any(time not in ENDS for time in a):
+        if any(time not in source_ends for time in a):
             raise ValueError('Время не подтверждено сеткой пар')
         if op.get('replacement_room'):
             if not a or a != sorted(set(a)):
@@ -583,7 +593,7 @@ def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),pr
     if typ=='cancel' and not op['teachers'] and not op.get('all_day') and not (a and len(op['groups'])==1 and re.match(r'^\s*(?:[IVX]+|\d+)\s*[-–]?\s*(?:я\s+)?пара\b',op['text'],re.I)):raise ValueError('Не указано, чьи занятия отменены')
     if not op['teachers'] and not (a or op.get('all_day') or subject_room):raise ValueError('Не определена исходная запись')
     if len(op['rooms'])>1:raise ValueError('Не определено распределение аудиторий')
-    if any(t not in ENDS for t in a+b):raise ValueError('Время не подтверждено сеткой пар ИОЗ-231')
+    if any(t not in source_ends for t in a) or any(t not in ENDS for t in b):raise ValueError('Время не подтверждено сеткой пар ИОЗ-231')
     room=op['rooms'][0] if op['rooms'] else None
     if typ == 'scheduled':
         return confirm_scheduled_lesson(entries, op, destination, b, room, url)

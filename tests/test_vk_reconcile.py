@@ -31,6 +31,23 @@ class ContextTests(unittest.TestCase):
             self.assertEqual(report['status'], 'review')
             self.assertEqual(result, base)
 
+    def test_fourth_slot_requires_date_and_interval_from_group_sheet(self):
+        notice = post('#ИОЗ_231 — в пятницу 03.04 на IV-V парах пройдут занятия доц. Челноковой '
+                      'вместо занятий проф. Ершовой, ауд. 3213.')
+        notice['date'] = 1774000000
+        early = dict(lesson('2026-04-03', '14:20', 'Проф. Ершова'), end='15:30')
+        fifth = dict(early, time='15:40', end='17:00')
+        evidence = lesson('2026-04-10', '18:40', 'Доц. Челнокова')
+        base = [early, fifth, evidence]
+        rows, result = reconcile(base, notice)
+        self.assertEqual(result['status'], 'applicable')
+        self.assertEqual([r['room'] for r in rows], ['3213', '3213', '3406'])
+        for changes in (dict(time='14:10'), dict(end='15:40'), dict(date='2026-04-04')):
+            base = [dict(early, **changes), fifth, evidence]
+            rows, result = reconcile(base, notice)
+            self.assertEqual(result['status'], 'review')
+            self.assertEqual(rows, base)
+
     def test_room_for_quoted_subject_without_slot(self):
         notice = post('#ИОЗ_231 — завтра занятия по "Английскому языку" пройдут в ауд. 3604.')
         course = dict(lesson('2026-11-27', '17:10'), subject='Английский язык')
