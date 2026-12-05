@@ -37,6 +37,7 @@ class Operation(ScopedOperation, total=False):
     verified_single_slot_required: bool
     subject_evidence: list[str]
     field: str
+    replacement_room: str
     old_value: str
     new_value: str
     allocation_detail: str

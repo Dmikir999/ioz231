@@ -167,6 +167,11 @@ TEACHER_SWITCH = re.compile(r'\bвместо\s+('+NAMED_TEACHER+r')\s+занят
                             r'провед[её]т\s+('+NAMED_TEACHER+r')\s*[.!]?$', re.I)
 
 
+TEACHER_AND_ROOM = re.compile(
+    r'\bпройдут\s+занятия\s+(?P<new>'+NAMED_TEACHER+r')\s+вместо\s+занятий\s+'
+    r'(?P<old>'+NAMED_TEACHER+r'),\s*ауд\.\s*(?P<room>'+ROOM_NUMBER+r')\s*[.!]?$', re.I)
+
+
 def slot_prefix(text):
     for pattern in (old.MONTH_RE, old.DATE_RE, CLOCK, PAIR_RX):
         text = pattern.sub(' ', text)
@@ -221,6 +226,7 @@ def parse_statement(text,header,stamp):
     def destination(fragment):
         result.update(destination_date=date_one(fragment,stamp,flags),destination_dates=date_values(fragment,stamp),destination_pairs=pair_numbers(fragment),destination_times=time_values(fragment))
     switch = ROOM_SWITCH.search(syntax) or TEACHER_SWITCH.search(syntax)
+    teacher_room = TEACHER_AND_ROOM.search(text)
     negative=negative_scope(text,header)
     room_contrast=next((m for pattern in ROOM_CONTRAST if (m:=pattern.search(syntax))),None)
     if negative:
@@ -243,6 +249,11 @@ def parse_statement(text,header,stamp):
         source(syntax[:room_contrast.start()])
         if not result['source_dates']:
             result['source_date']=date_one(header,stamp,flags)
+    elif teacher_room and slot_prefix(text[:teacher_room.start()]):
+        result.update(type='field_replacement', field='teacher', old_value=teacher_room['old'],
+                      new_value=teacher_room['new'], replacement_room=teacher_room['room'])
+        flags.clear()
+        source(text[:teacher_room.start()])
     elif switch and slot_prefix(text[:switch.start()]):
         field = 'room' if switch.re is ROOM_SWITCH else 'teacher'
         result.update(type='field_replacement', field=field, old_value=switch[1], new_value=switch[2])

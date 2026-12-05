@@ -11,6 +11,26 @@ def lesson(day,time,teacher='Доц. И.А. Нидерман'):
     return dict(group='ИОЗ-231',date=day,time=time,end='',teacher=teacher,subject='История',kind='Лекция',room='3406')
 
 class ContextTests(unittest.TestCase):
+    def test_teacher_and_room_change_is_atomic_across_slots(self):
+        notice = post('#ИОЗ_231 — в среду 08.04 на V-VI парах пройдут занятия доц. Челноковой '
+                      'вместо занятий проф. Исакова, ауд. 3213.')
+        notice['date'] = 1774000000
+        source = lesson('2026-04-08', '15:40', 'Проф. Исаков')
+        second = dict(source, time='17:10')
+        evidence = lesson('2026-04-10', '18:40', 'Доц. Челнокова')
+        result, report = reconcile([source, second, evidence], notice)
+        self.assertEqual(report['status'], 'applicable')
+        for row in result[:2]:
+            self.assertEqual((row['teacher'], row['room']), ('Доц. Челнокова', '3213'))
+            self.assertEqual((row['previous_teacher'], row['previous_room']), ('Проф. Исаков', '3406'))
+        self.assertEqual(result[2], evidence)
+        for base in ([source, evidence], [source, dict(second, teacher='Доц. Иванов'), evidence],
+                     [source, second, dict(evidence, subject='Философия')],
+                     [source, second, evidence, dict(second, parallel_id='p')]):
+            result, report = reconcile(base, notice)
+            self.assertEqual(report['status'], 'review')
+            self.assertEqual(result, base)
+
     def test_room_for_quoted_subject_without_slot(self):
         notice = post('#ИОЗ_231 — завтра занятия по "Английскому языку" пройдут в ауд. 3604.')
         course = dict(lesson('2026-11-27', '17:10'), subject='Английский язык')

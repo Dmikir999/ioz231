@@ -262,6 +262,15 @@ def replace_slot_field(entries, op, times, url, previous_base, previous_schedule
                 raise ValueError('Преподаватель не подтверждён однозначно в расписании')
             return people.pop()
         before, after = identity(before), identity(after)
+    if op.get('replacement_room'):
+        courses = {(r['subject'], r['kind']) for r in entries
+                   if r.get('group') == old.GROUP and r.get('teacher') == after and not r.get('cancelled')
+                   and not r.get('changed')}
+        if not row.get('subject') or not row.get('kind') or courses != {(row['subject'], row['kind'])}:
+            raise ValueError('Дисциплина и вид занятия нового преподавателя не подтверждены однозначно')
+        # A reflected teacher change alone is insufficient to attribute the new room.
+        if row.get(field) != before:
+            raise ValueError('Исходный преподаватель совместной замены не подтверждён')
     if before == after:
         raise ValueError('Исходное и новое значения совпадают')
     previous_key = 'previous_' + field
@@ -280,6 +289,8 @@ def replace_slot_field(entries, op, times, url, previous_base, previous_schedule
             return prior.get(field) == before
         if row.get(field) != after or not (corroborates(previous_base, False) or corroborates(previous_schedule, True)):
             raise ValueError('Исходное значение замены не совпадает с расписанием')
+    if op.get('replacement_room') and row.get('room') != op['replacement_room']:
+        row.update(previous_room=row.get('room'), room=op['replacement_room'])
     row.update({field: after, previous_key: before, 'changed': True, 'change_url': url})
     return 1, 'Замена подтверждена для указанной пары'
 
@@ -548,6 +559,12 @@ def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),pr
     if typ == 'field_replacement':
         if any(time not in ENDS for time in a):
             raise ValueError('Время не подтверждено сеткой пар')
+        if op.get('replacement_room'):
+            if not a or a != sorted(set(a)):
+                raise ValueError('Не определены пары совместной замены')
+            for time in a:
+                replace_slot_field(entries, op, [time], url, previous_base, previous_schedule)
+            return len(a), 'Для каждой указанной пары подтверждены преподаватель и аудитория'
         return replace_slot_field(entries, op, a, url, previous_base, previous_schedule)
     if typ=='transfer' and (a!=sorted(set(a)) or b!=sorted(set(b))):
         raise ValueError('Порядок исходных или новых пар неоднозначен')
