@@ -25,8 +25,10 @@ class FirstCheckTests(unittest.TestCase):
         manifest = dict(start='2026-12-04T00:00:00+00:00', through='2026-12-04T23:59:00+00:00',
                         source_verified=True, source='independent wall export', posts=labels)
         tick = first_tick(self.stamp)
-        record = dict(trigger='schedule', started_epoch=tick, code_tree='frozen', originals=labels,
+        record = dict(trigger='schedule', run_id=100, started_epoch=tick, code_tree='frozen', originals=labels,
                       wall_checked=True, excel_live=True, schedule=self.schedule)
+        stamp = lambda t: datetime.fromtimestamp(t, timezone.utc).isoformat()
+        manifest['scheduled_runs'] = [dict(id=100, run_started_at=stamp(tick))]
         registry = self.schedule['change_registry']
         registry[:] = [dict(post_id=i, status='confirmed') for i in range(1, 47)]
         result = evaluate(manifest, [record])
@@ -36,7 +38,8 @@ class FirstCheckTests(unittest.TestCase):
         registry.append(dict(post_id=46, status='confirmed'))
         registry.append(dict(post_id=0, status='applied'))
         self.assertFalse(evaluate(manifest, [record])['passed'])
-        late = evaluate(manifest, [dict(record, started_epoch=tick+900)])
+        late_manifest = dict(manifest, scheduled_runs=[dict(id=100, run_started_at=stamp(tick+900))])
+        late = evaluate(late_manifest, [dict(record, started_epoch=tick+900)])
         self.assertEqual(late['correct'], 0)
         self.assertEqual(late['rows'][1]['first_observed_outcome'], 'correct_automatic')
         self.assertFalse(late['rows'][1]['on_time'])
@@ -44,6 +47,10 @@ class FirstCheckTests(unittest.TestCase):
         self.assertEqual(evaluate(manifest, [dict(record, trigger='workflow_dispatch')])['correct'], 0)
         self.assertFalse(evaluate(dict(manifest, source_verified=False), [record])['passed'])
         registry.pop()
+        missing_first = dict(manifest, scheduled_runs=[dict(id=99, run_started_at=stamp(tick)),
+                                                       dict(id=100, run_started_at=stamp(tick+30))])
+        self.assertEqual(evaluate(missing_first, [record])['correct'], 0)
+        self.assertFalse(evaluate({k:v for k,v in manifest.items() if k != 'scheduled_runs'}, [record])['passed'])
         self.assertFalse(evaluate(manifest, [dict(record, originals=labels+[dict(id=800, date=self.stamp)])])['passed'])
 
     def test_exact_effect_includes_before_after_and_collateral_changes(self):

@@ -6,6 +6,7 @@ from datetime import datetime
 import gzip
 from functools import lru_cache
 import json
+import re
 from pathlib import Path
 import sys
 
@@ -86,9 +87,34 @@ def evaluate(manifest, observations, *, run_replay=False):
     ids = {p['id'] for p in labels}
     if len(ids) != len(labels) or any(not start <= p['date'] <= through for p in labels):
         raise ValueError('Повторы ID или публикация вне периода')
-    observations = sorted((r for r in observations if r['trigger'] == 'schedule' and r.get('attempt', 1) == 1), key=lambda r: r['started_epoch'])
-    seen = {p['id']: p['date'] for r in observations for p in r['originals']
+    observed = [r for r in observations if r['trigger'] == 'schedule' and r.get('attempt', 1) == 1]
+    seen = {p['id']: p['date'] for r in observed for p in r['originals']
             if p.get('date') and start <= p['date'] <= through}
+    inventory = manifest.get('scheduled_runs')
+    if inventory is not None:
+        # GitHub records failed jobs even when the importer never emitted an archive.
+        # A later successful artifact must never take their place.
+        by_run = {r['run_id']: r for r in observed if r.get('run_id')}
+        if len(by_run) != len(observed):
+            raise ValueError('Каждому архиву требуется уникальный ID запуска GitHub')
+        observations = []
+        inventory_ids = set()
+        for run in inventory:
+            if run.get('event', 'schedule') != 'schedule':
+                continue
+            ident = run['id']
+            if ident in inventory_ids:
+                raise ValueError('Повтор запуска в перечне GitHub')
+            inventory_ids.add(ident)
+            # On a rerun GitHub can replace run_started_at. Use original creation
+            # time when first-attempt start is no longer available.
+            timestamp = run['run_started_at'] if run.get('run_attempt', 1) == 1 else run['created_at']
+            observations.append(dict(by_run.get(ident, {}), started_epoch=instant(timestamp)))
+        if by_run.keys() - inventory_ids:
+            raise ValueError('В перечне GitHub отсутствует запуск, для которого есть архив')
+    else:
+        observations = observed
+    observations = sorted(observations, key=lambda r: r['started_epoch'])
     starts = [r['started_epoch'] for r in observations]
     outcomes = []
     positives = 0
@@ -141,7 +167,7 @@ def evaluate(manifest, observations, *, run_replay=False):
     unclassified = sorted(i for i, t in seen.items() if t <= cutoff and i not in ids)
     counts = Counter(r['outcome'] for r in outcomes)
     reasons = Counter(r['reason'] for r in outcomes if r.get('reason') and r['outcome'] in ('missed', 'review'))
-    blocked = (unclassified or manifest.get('source_verified') is not True or not manifest.get('source')
+    blocked = (inventory is None or unclassified or manifest.get('source_verified') is not True or not manifest.get('source')
                or counts['unknown_scope'] or counts['unobserved_control']
                or (not run_replay and (len(code_versions) != 1 or '' in code_versions)))
     observed_errors = any(r.get('first_observed_outcome') in
@@ -151,7 +177,7 @@ def evaluate(manifest, observations, *, run_replay=False):
     return dict(total=positives, correct=counts['correct_automatic'],
                 rate=counts['correct_automatic']/positives if positives else None,
                 passed=bool(passed), counts=dict(counts), missing_labels=unclassified,
-                observed_code_trees=sorted(code_versions),
+                observed_code_trees=sorted(code_versions), run_inventory_supplied=inventory is not None,
                 review_reasons=dict(reasons), rows=outcomes)
 
 
@@ -160,6 +186,7 @@ def main():
     parser.add_argument('manifest', type=Path)
     parser.add_argument('directory', type=Path)
     parser.add_argument('--replay-with', type=Path, help='Checkout containing the frozen importer')
+    parser.add_argument('--runs', type=Path, help='JSON array of GitHub scheduled update.yml runs for the period')
     parser.add_argument('--require-pass', action='store_true')
     args = parser.parse_args()
     if args.replay_with:
@@ -175,12 +202,21 @@ def main():
             raise ValueError(f'Неизвестная версия записи {path.name}')
         record['started_epoch'] = instant(record['started'])
         # Keep the whole semester index small. Load full evidence only for scored runs.
-        records.append(dict(path=path, trigger=record['trigger'], attempt=record.get('attempt', 1),
+        run_id = record.get('run_id')
+        if not run_id:
+            for part in path.parts:
+                if artifact := re.fullmatch(r'vk-observation-(\d+)-(\d+)', part):
+                    run_id = int(artifact[1])
+                    break
+        records.append(dict(path=path, run_id=run_id, trigger=record['trigger'], attempt=record.get('attempt', 1),
                             started_epoch=record['started_epoch'],
                             originals=[{k: p[k] for k in ('id', 'date', 'edited') if k in p} for p in record['originals']],
                             wall_checked=record['wall_checked'], excel_live=record['excel_live'],
                             code_tree=record.get('code_tree', ''), schedule=bool(record.get('schedule'))))
-    result = evaluate(json.loads(args.manifest.read_text()), records, run_replay=bool(args.replay_with))
+    manifest = json.loads(args.manifest.read_text())
+    if args.runs:
+        manifest['scheduled_runs'] = json.loads(args.runs.read_text())
+    result = evaluate(manifest, records, run_replay=bool(args.replay_with))
     print(json.dumps(result, ensure_ascii=False, indent=2))
     if args.require_pass and not result['passed']:
         raise SystemExit(1)
