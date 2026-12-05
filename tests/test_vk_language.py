@@ -51,6 +51,16 @@ def snapshot(op):
             op['destination_date'][5:] if op['destination_date'] else None,op['destination_pairs'],op['rooms'])
 
 class RealBulletinTests(unittest.TestCase):
+    def test_respective_rooms_are_attributed_without_applying_unknown_slots(self):
+        post = dict(id=19856, date=1774000000, owner_id=-70091881,
+                    text='#ИОЗ_231, #ИОЗ_242 — занятия ст.пр. Водолазова и проф. Вяземского '
+                         'перенесены с субботы 04.04 на субботу 11.04, ауд. 2310 и 3509 соответственно.')
+        result = parse_post(post)
+        self.assertEqual([(o['teachers'], o['rooms'], o['destination_dates']) for o in result['operations']],
+                         [(['Водолазова'], ['2310'], ['2026-04-11']), (['Вяземского'], ['3509'], ['2026-04-11'])])
+        self.assertTrue(result['requires_review'])
+        self.assertEqual(pair_numbers('на IV-е пары'), [4])
+
     def test_destination_matrix_separates_common_and_group_lessons(self):
         post = dict(id=20006, date=1779000000, owner_id=-70091881,
                     text='#ИОЗ_231, #ИОЗ_222 — перенесены занятия с понедельника 01.06 на четверг 21.05: '

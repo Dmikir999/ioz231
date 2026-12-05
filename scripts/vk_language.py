@@ -15,7 +15,7 @@ from scripts.vk_intent import negative_scope
 
 PAIR_NUMBER={k:i for i,k in enumerate(('I','II','III','IV','V','VI','VII','VIII'),1)}
 PAIR=r'(?:VIII|VII|VI|IV|III|II|I|V|[1-8])'
-PAIR_RX=re.compile(r'(?<![\w])('+PAIR+r')(?:\s*[-–—]\s*('+PAIR+r'))?\s*(?:-?(?:я|й|ю|ой|ые|ых)\s+)?пар(?:а|у|е|ы|ах|ой)?\b',re.I)
+PAIR_RX=re.compile(r'(?<![\w])('+PAIR+r')(?:\s*[-–—]\s*('+PAIR+r'))?\s*(?:-?(?:я|й|ю|ой|е|ые|ых)\s+)?пар(?:а|у|е|ы|ах|ой)?\b',re.I)
 CLOCK=re.compile(r'(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?!\d)')
 RANK=r'(?:доц\.|проф\.|ст\.\s*(?:преп\.|пр\.)|асс\.|преподавател[ья])'
 NAME=r'[А-ЯЁ][а-яё]+(?:-[А-ЯЁ][а-яё]+)*'
@@ -168,7 +168,7 @@ TEACHER_SWITCH = re.compile(r'\bвместо\s+('+NAMED_TEACHER+r')\s+занят
 
 
 TEACHER_AND_ROOM = re.compile(
-    r'\bпройдут\s+занятия\s+(?P<new>'+NAMED_TEACHER+r')\s+вместо\s+занятий\s+'
+    r'\b(?:пройдут|пройд[её]т)\s+заняти[ея]\s+(?P<new>'+NAMED_TEACHER+r')\s+вместо\s+заняти[яй]\s+'
     r'(?P<old>'+NAMED_TEACHER+r'),\s*ауд\.\s*(?P<room>'+ROOM_NUMBER+r')\s*[.!]?$', re.I)
 
 
@@ -759,6 +759,29 @@ def recurring_cancellation(clause,header,stamp):
     return [notice,*cancellations]
 
 
+RESPECTIVE_ROOMS = re.compile(
+    r'заняти[ея]\s+(?P<first>'+NAMED_TEACHER+r')\s+и\s+(?P<second>'+NAMED_TEACHER+r')\s+'
+    r'(?P<move>перен[её]с\w*\s+со?\s+[^,]+?)\s*,\s*ауд\.\s*'
+    r'(?P<room1>'+ROOM_NUMBER+r')\s+и\s+(?P<room2>'+ROOM_NUMBER+r')\s+соответственно[.!]?$',re.I)
+
+
+def split_respective_rooms(clause, header, stamp):
+    match = RESPECTIVE_ROOMS.fullmatch(outside_quotes(clause))
+    if not match:
+        return None
+    result = []
+    for teacher, room in ((match['first'], match['room1']), (match['second'], match['room2'])):
+        op = parse_statement(f"занятия {teacher} {match['move']}, ауд. {room}", header, stamp)
+        if (op['type'] != 'transfer' or len(op['teachers']) != 1
+                or len(op['source_dates']) != 1 or len(op['destination_dates']) != 1):
+            return None
+        flag = 'Требуется сверить исходные и новые пары каждого преподавателя'
+        op['flags'].append(flag)
+        op['text_issues'].append(flag)
+        result.append(op)
+    return result if result[0]['teachers'] != result[1]['teachers'] else None
+
+
 def parse_post(post) -> ParsedPost:
     operations=[];unparsed=[]
     for block in blocks(normalize(post.get('text',''))):
@@ -806,7 +829,8 @@ def parse_post(post) -> ParsedPost:
                 clause_sub=sub or inline_sub
                 if not clause_sub and re.search(r'\bподгрупп\w*\b',syntax,re.I):
                     clause_sub='неуточнённая подгруппа'
-                mixed=recurring_cancellation(clause,header,post['date']) if not scope_issue else None
+                mixed = (recurring_cancellation(clause, header, post['date'])
+                         or split_respective_rooms(clause, header, post['date'])) if not scope_issue else None
                 if mixed:
                     operations.extend(dict(op,groups=clause_groups,subgroup=clause_sub,
                                            text=statement,evidence=block.evidence(statement)) for op in mixed)
