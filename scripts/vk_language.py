@@ -23,7 +23,7 @@ TEACHER=re.compile(RANK+r'\s*(?:[А-ЯЁ]\.\s*){0,2}(?!не\b)('+NAME+r')',re.I)
 BARE_TEACHER=re.compile(r'\b(?:занятия?|лекция|практика)\s+(?!по\b)('+NAME+r')\s+(?:пройдут|пройд[её]т|в\s+ауд|перен[её]с|отмен)',re.I)
 ROOMS=re.compile(r'\b(?:ауд(?:итори[яиюе]|\.|ории)?|каб(?:инет[еа]|\.)?)\s*№?\s*(\d{3,5}[А-Яа-я]?(?:\s*(?:,|и|/)\s*\d{3,5}[А-Яа-я]?)*)(?!\d)',re.I)
 MOVE=re.compile(r'\bперен[её]с\w*|\bперенос\b',re.I)
-SCHEDULED=re.compile(r'назначен[оыа]|состо[ия]\w*|пройд[её]т|пройдут|будет|будут',re.I)
+SCHEDULED=re.compile(r'назначен[оыа]|\bпоставлен[оыа]\b|состо[ия]\w*|пройд[её]т|пройдут|будет|будут',re.I)
 CANCEL=re.compile(r'\b(?:отмен\w*|не\s+состо[ия]\w*|не\s+будет'
                   r'|не\s+(?:пройд[её]т|пройдут)|не\s+будут\s+(?:проводиться|проходить))\b',re.I)
 DAY_NAMES=(
@@ -211,7 +211,9 @@ def parse_statement(text,header,stamp):
     result['source_dates']=[];result['destination_dates']=[]
     result['teacher_evidence']=[m[0] for m in TEACHER.finditer(syntax)] or (
         [bare_cancel[0]] if bare_cancel else names[:])
-    result['subject_evidence']=re.findall(r'(?:дисциплин[аеуы]|предмет[ау]?|(?:заняти[еяй]|лекци[ияй]|практик[аи])\s+по)\s*[«"]([^»"]+)[»"]',text,re.I)
+    subject_prefix = (r'(?:дисциплин[аеуы]|предмет[ау]?|(?:заняти[еяй]|лекци[ияй]|практик[аи])'
+                      r'(?:\s+' + NAMED_TEACHER + r')?\s+по)')
+    result['subject_evidence']=re.findall(subject_prefix+r'\s*[«"]([^»"]+)[»"]',text,re.I)
     def source(fragment):
         result.update(source_date=date_one(fragment,stamp,flags),source_dates=date_values(fragment,stamp),source_pairs=pair_numbers(fragment),source_times=time_values(fragment))
         # Multiple source dates with their own explicit pair numbers.
@@ -347,13 +349,16 @@ def parse_statement(text,header,stamp):
     elif SCHEDULED.search(syntax) and re.search(r'\bтолько\b',text,re.I):
         result['type']='restriction';destination(text)
         flags.append('Указано только оставшееся занятие; отменяемые пары нужно сверить')
+    elif rooms and (re.search(r'\bвпредь\b',syntax,re.I)
+                   or (re.search(r'\bпо\s+'+RECURRING_DAYS+r'\b',syntax,re.I)
+                       and re.search(r'\bбудут\s+проходить\b',syntax,re.I)
+                       and not date_values(syntax,stamp))):
+        result['type']='room_from';result['source_date']=datetime.fromtimestamp(stamp,old.TZ).date().isoformat()
+        flags.append('Постоянная смена аудитории: проверить учебный период и все будущие занятия')
     elif re.search(r'изменени[ея]\s+аудиторий',header,re.I) or (rooms and not pair_numbers(text) and not re.search(r'\bвпредь\b',text,re.I) and re.search(r'в\s+ауд|аудитор',text,re.I)):
         result['type']='room';source(text)
         if not result['source_date']:result['source_date']=date_one(header,stamp,flags)
         if not rooms:flags.append('Не указана аудитория')
-    elif re.search(r'\bвпредь\b',text,re.I) and rooms:
-        result['type']='room_from';result['source_date']=datetime.fromtimestamp(stamp,old.TZ).date().isoformat()
-        flags.append('Постоянная смена аудитории: проверить учебный период и все будущие занятия')
     elif SCHEDULED.search(syntax) and (pair_numbers(text) or time_values(text) or (names and date_values(text,stamp))):
         result['type']='scheduled';destination(text)
         flags.append('Не указано, является ли занятие новым или перенесённым')
@@ -438,11 +443,37 @@ def split_named_teacher_slots(part):
     return arms[0],prefix+' '+match['verb']+' '+arms[1].strip()
 
 
+DATED_SCHEDULE_ARM = re.compile(
+    r'(?P<prefix>.*?)\b'+NAMED_LESSON+r'\s+'+SLOT_PREDICATE+r'\s+'
+    +NAMED_SLOT+r'\s+'+ROOM_LOCATION+ROOM_NUMBER+r'\s*$', re.I)
+ELLIPTICAL_SCHEDULE_ARM = re.compile(
+    NAMED_LESSON+r'\s+(?P<slot>'+NAMED_SLOT+r')\s+'+ROOM_LOCATION+ROOM_NUMBER+r'\s*[.!]?$', re.I)
+ELLIPTICAL_TRANSFER_ARM = re.compile(
+    r'(?P<lesson>'+NAMED_LESSON+r')\s+(?P<details>со?\s+.+?\s+на\s+.+?)\s*$', re.I)
+
+
+def split_contrasting_lessons(part):
+    arms = list(split_outside(re.compile(r',\s*а\s+(?='+NAMED_LESSON+r')', re.I),part))
+    if len(arms) != 2:
+        return None
+    first, second = arms
+    scheduled = DATED_SCHEDULE_ARM.fullmatch(first)
+    if scheduled and ELLIPTICAL_SCHEDULE_ARM.fullmatch(second):
+        prefix = scheduled['prefix'].strip()
+        if (len(list(old.DATE_RE.finditer(prefix))) + len(list(old.MONTH_RE.finditer(prefix))) == 1
+                and slot_prefix(prefix.translate(str.maketrans('()','  ')))):
+            return first, prefix+' пройдут '+second
+    transfer = ELLIPTICAL_TRANSFER_ARM.fullmatch(second)
+    if transfer and re.search(r'\bперенесен[оыа]\b',first,re.I) and TEACHER.search(first):
+        return first, transfer['lesson']+' перенесено '+transfer['details']
+    return None
+
+
 def split_clauses(body,header):
     # Split an explicit room list only when each side has its own named lesson.
     chunks=[]
     for part in split_outside(SENTENCE,body):
-        teacher_slots=split_named_teacher_slots(part)
+        teacher_slots=split_named_teacher_slots(part) or split_contrasting_lessons(part)
         if teacher_slots:
             chunks.extend(teacher_slots)
             continue

@@ -51,6 +51,29 @@ def snapshot(op):
             op['destination_date'][5:] if op['destination_date'] else None,op['destination_pairs'],op['rooms'])
 
 class RealBulletinTests(unittest.TestCase):
+    def test_two_named_appointments_preserve_slot_and_room_per_teacher(self):
+        post = dict(id=19803, date=1774000000, owner_id=-70091881,
+                    text='#ИОЗ_231 — в среду 25.03 занятия доц. Рагимовой пройдут на IV-V парах '
+                         'в ауд. 3403, а занятия ст.пр. Пыхтиной на VI-VII парах в ауд. 3604.')
+        result = parse_post(post)
+        self.assertFalse(result['unparsed'])
+        self.assertEqual([(o['teachers'], o['destination_dates'], o['destination_pairs'], o['rooms'])
+                          for o in result['operations']],
+                         [(['Рагимовой'], ['2026-03-25'], [4, 5], ['3403']),
+                          (['Пыхтиной'], ['2026-03-25'], [6, 7], ['3604'])])
+
+    def test_two_transfers_inherit_only_the_predicate(self):
+        post = dict(id=19951, date=1777000000, owner_id=-70091881,
+                    text='#ИОЗ_231 — занятие проф. Жукоцкой перенесено с четверга 07.05 на четверг '
+                         '21.05, IV пара, а занятие доц. Сахаровой с четверга 07.05 на четверг '
+                         '28.05, I пара.')
+        result = parse_post(post)
+        self.assertFalse(result['unparsed'])
+        self.assertEqual([(o['teachers'], o['source_dates'], o['destination_dates'], o['destination_pairs'])
+                          for o in result['operations']],
+                         [(['Жукоцкой'], ['2026-05-07'], ['2026-05-21'], [4]),
+                          (['Сахаровой'], ['2026-05-07'], ['2026-05-28'], [1])])
+
     def test_cancellation_mentions_illness_without_second_teacher(self):
         post = dict(id=19757, date=1771876800, owner_id=-70091881,
                     text='#ИОЗ_231 — 24.02 занятий доц. Баженовой в связи с болезнью преподавателя не будет.')
