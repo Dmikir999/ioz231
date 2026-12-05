@@ -38,7 +38,7 @@ WEEKDAY_CLUSTER=re.compile(
     r'(?P<dates>'+NUMERIC_DATE+r'(?:\s*(?:,|\bи\b)\s*'+NUMERIC_DATE+r')*)'
     r'\s*\(\s*(?P<weekday>'+WEEKDAY_WORD+r')\s*\)',re.I)
 
-SENTENCE=re.compile(r';|\n+|(?<=\.)(?<!практ\.)(?<!лекц\.)(?<!доц\.)(?<!проф\.)(?<!ст\.пр\.)(?<!ст\. пр\.)(?<!преп\.)(?<!ауд\.)\s+(?=(?:Так\s+же\s+заняти|Практ|Лекц|Заняти|Пара|Все\s+заняти|Вместо|Отмена|Перенос))',re.I)
+SENTENCE=re.compile(r';|\n+|(?<=\.)(?<!практ\.)(?<!лекц\.)(?<!доц\.)(?<!проф\.)(?<!ст\.пр\.)(?<!ст\. пр\.)(?<!преп\.)(?<!ауд\.)\s+(?=(?:Так\s+же\s+заняти|Практ|Лекц|Заняти|Пара|Все\s+заняти|Вместо|Отмена|Перенос|Зач[её]т\s+у\s+группы))',re.I)
 
 def normalize(text):
     text=old.clean_vk_text(text)
@@ -251,6 +251,12 @@ def parse_statement(text,header,stamp):
         source(syntax[:room_contrast.start()])
         if not result['source_dates']:
             result['source_date']=date_one(header,stamp,flags)
+    elif re.search(r'\bпоменялись\s+местами[.!]?$', syntax, re.I) and len(names) == 2:
+        result['type'] = 'swap'
+        source(text)
+        result.update(destination_date=result['source_date'], destination_dates=result['source_dates'][:],
+                      destination_pairs=result['source_pairs'][:], destination_times=result['source_times'][:])
+        flags.append('Обмен занятиями требует подтверждения их порядка в Excel')
     elif teacher_room and slot_prefix(text[:teacher_room.start()]):
         result.update(type='field_replacement', field='teacher', old_value=teacher_room['old'],
                       new_value=teacher_room['new'], replacement_room=teacher_room['room'])
@@ -572,6 +578,44 @@ SUBJECT_ROW=re.compile(r'(?P<pair>'+PAIR+r')\s+пара\s+(?P<arms>.+)',re.I)
 SUBJECT_MATCH=re.compile(r'\bперен[её]с\w*\s+со?\s+',re.I)
 ROOM_BY_TEACHER=re.compile(r'(?:проф|доц)\.?\s+('+NAME+r')\s+в\s+ауд\.\s*(\d{3,5}[А-Яа-я]?)',re.I)
 
+TRANSFER_MATRIX = re.compile(r'перен[её]с\w*\s+занятия\s+со?\s+(?P<from>[^:]+?)\s+на\s+(?P<to>[^:]+):\s*(?P<arms>.+)', re.I | re.S)
+MATRIX_ARM = re.compile(
+    r'(?:(?P<pair>'+PAIR+r')\s+пара\s*[-–—]\s*)?'
+    r'(?P<kind>лекция|семинар|практика)(?:\s+с\s+(?P<group>'+GROUP_ID+r'))?\s+'
+    r'(?P<teacher>'+NAMED_TEACHER+r')(?:\s+для\s+(?P<all>всех групп))?'
+    r'(?:,\s*ауд\.\s*(?P<room>'+ROOM_NUMBER+r'))?[.!]?', re.I)
+
+
+def split_transfer_matrix(body, header, groups, stamp):
+    """Read an explicit numbered destination list without merging its group arms."""
+    match = TRANSFER_MATRIX.fullmatch(body.strip())
+    if not match or len(groups) < 2:
+        return None
+    if not all(slot_prefix(match[key]) and len(date_values(match[key], stamp)) == 1
+               for key in ('from', 'to')):
+        return None
+    out = []
+    pair = None
+    for arm in match['arms'].split(';'):
+        item = MATRIX_ARM.fullmatch(arm.strip())
+        if not item or bool(item['group']) == bool(item['all']) or (not pair and not item['pair']):
+            return None
+        pair = item['pair'] or pair
+        scope = [group_id(item['group'])] if item['group'] else groups
+        if not set(scope).issubset(groups):
+            return None
+        kind = 'лекция' if item['kind'].casefold() == 'лекция' else 'практика'
+        room = ', ауд. '+item['room'] if item['room'] else ''
+        statement = (f"{kind} {item['teacher']} перенесена с {match['from']} "
+                     f"на {match['to']}, {pair} пара{room}")
+        op = parse_statement(statement, header, stamp)
+        # A destination list alone cannot establish one source slot per arm.
+        for key in ('flags', 'text_issues'):
+            op[key].append('Требуется сверить исходные пары составного переноса')
+        out.append(dict(op,groups=scope,subgroup=None,text=arm.strip()))
+    return out
+
+
 def split_subject_transfers(body, header, groups, subgroup, stamp):
     """Recognize a group/subject matrix without assigning teachers by guess."""
     if not SUBJECT_MATCH.search(body) or not SUBJECT_ARM.search(body) or ':' not in body:
@@ -721,6 +765,10 @@ def parse_post(post) -> ParsedPost:
         groups,sub,header,body=list(block.groups),block.subgroup,block.header,block.body
         if block.scope_issue:
             unparsed.append({'groups':groups,'text':body,'reason':block.scope_issue,'evidence':block.evidence(body)})
+            continue
+        matrix = split_transfer_matrix(body, header, groups, post['date']) if not sub else None
+        if matrix:
+            operations.extend(dict(op,evidence=block.evidence(op['text'])) for op in matrix)
             continue
         subject_transfers=split_subject_transfers(body,header,groups,sub,post['date'])
         if subject_transfers:

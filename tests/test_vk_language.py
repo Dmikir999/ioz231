@@ -51,6 +51,33 @@ def snapshot(op):
             op['destination_date'][5:] if op['destination_date'] else None,op['destination_pairs'],op['rooms'])
 
 class RealBulletinTests(unittest.TestCase):
+    def test_destination_matrix_separates_common_and_group_lessons(self):
+        post = dict(id=20006, date=1779000000, owner_id=-70091881,
+                    text='#ИОЗ_231, #ИОЗ_222 — перенесены занятия с понедельника 01.06 на четверг 21.05: '
+                         'V пара — семинар с ИОЗ-222 доц. Калабуховой, ауд. 3207; '
+                         'VI пара — лекция доц. Калабуховой для всех групп, ауд. 3207; '
+                         'VII пара — семинар с ИОЗ-231 доц. Закирова, ауд. 3215.')
+        result = parse_post(post)
+        self.assertFalse(result['unparsed'])
+        self.assertEqual([(o['groups'], o['destination_pairs'], o['rooms']) for o in result['operations']],
+                         [(['ИОЗ-222'], [5], ['3207']), (['ИОЗ-231', 'ИОЗ-222'], [6], ['3207']),
+                          (['ИОЗ-231'], [7], ['3215'])])
+        self.assertTrue(result['requires_review'])
+        self.assertTrue(all('Требуется сверить исходные пары составного переноса' in o['flags']
+                            for o in result['operations']))
+        unknown = dict(post, text=post['text'].replace('семинар с ИОЗ-222', 'семинар с ИОЗ-241'))
+        self.assertTrue(parse_post(unknown)['unparsed'])
+
+    def test_exam_sentence_does_not_change_source_date(self):
+        post = dict(id=20018, date=1779000000, owner_id=-70091881,
+                    text='#ИОЗ_231 — 02.06 (вторник) назначены занятия доц. Шевченко '
+                         '(вместо 09.06). Зачет у группы 11.06!')
+        result = parse_post(post)
+        op, = result['operations']
+        self.assertEqual(op['source_dates'], ['2026-06-09'])
+        self.assertEqual(op['destination_dates'], ['2026-06-02'])
+        self.assertTrue(result['requires_review'])
+
     def test_two_named_appointments_preserve_slot_and_room_per_teacher(self):
         post = dict(id=19803, date=1774000000, owner_id=-70091881,
                     text='#ИОЗ_231 — в среду 25.03 занятия доц. Рагимовой пройдут на IV-V парах '
