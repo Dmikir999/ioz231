@@ -51,6 +51,13 @@ def snapshot(op):
             op['destination_date'][5:] if op['destination_date'] else None,op['destination_pairs'],op['rooms'])
 
 class RealBulletinTests(unittest.TestCase):
+    def test_cancellation_mentions_illness_without_second_teacher(self):
+        post = dict(id=19757, date=1771876800, owner_id=-70091881,
+                    text='#ИОЗ_231 — 24.02 занятий доц. Баженовой в связи с болезнью преподавателя не будет.')
+        op, = parse_post(post)['operations']
+        self.assertEqual(op['teachers'], ['Баженовой'])
+        self.assertEqual(op['type'], 'cancel')
+
     def test_quoted_course_after_preposition(self):
         post = dict(id=19865, date=1777000000, owner_id=-70091881,
                     text='❗ #ИОЗ_231 — во вторник 28.04 занятия по "Практическому курсу..." пройдут только на II паре.')
