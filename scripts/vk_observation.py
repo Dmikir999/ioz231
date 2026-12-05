@@ -56,7 +56,7 @@ def replay(record):
                                      applied_links=previous.applied_links(semester.switching))
     ok = not any(p.get('state') == 'unavailable' and in_semester(p, periods) for p in history)
     wall = WallCheck(history, active_posts(history, periods), ok, True, None, warnings, [])
-    excel = ExcelCheck(**{f.name: inputs['excel'][f.name] for f in fields(ExcelCheck)})
+    excel = ExcelCheck(**{f.name: inputs['excel'][f.name] for f in fields(ExcelCheck) if f.name in inputs['excel']})
     files = verified_plan(previous, semester, excel,
                           wall, inputs['timeline'], lambda: datetime.fromisoformat(record['started']), True)
     return dict(files)['schedule']

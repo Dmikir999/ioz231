@@ -52,6 +52,7 @@ class ExcelCheck:
     warnings: list
     errors: list
     neighbor: tuple | list = ()
+    workbook_sha256: str | None = None
 
 
 @dataclass(frozen=True)

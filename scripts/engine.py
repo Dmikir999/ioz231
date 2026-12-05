@@ -56,6 +56,7 @@ def read_excel(base, config, source, periods, switching, now):
     if base.get('group')!=GROUP:entries=[]
     warnings=[];errors=[];source_live=False
     pending_base=None
+    checksum=None
     neighbor=[]
     try:
         # Recovery checks each candidate before returning the accepted workbook.
@@ -87,7 +88,7 @@ def read_excel(base, config, source, periods, switching, now):
         if not entries:LOG.error('No verified baseline and Mail unavailable: %s',exc)
         else:LOG.warning('Using saved verified baseline: %s',exc)
         warnings.extend(base.get('warnings',[]))
-    return ExcelCheck(entries, source_live, pending_base, warnings, errors, neighbor if source_live else [])
+    return ExcelCheck(entries, source_live, pending_base, warnings, errors, neighbor if source_live else [], checksum if source_live else None)
 
 
 def read_vk(known, periods, prior_links):
