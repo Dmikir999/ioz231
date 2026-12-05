@@ -86,7 +86,7 @@ def evaluate(manifest, observations, *, run_replay=False):
     ids = {p['id'] for p in labels}
     if len(ids) != len(labels) or any(not start <= p['date'] <= through for p in labels):
         raise ValueError('Повторы ID или публикация вне периода')
-    observations = sorted((r for r in observations if r['trigger'] == 'schedule'), key=lambda r: r['started_epoch'])
+    observations = sorted((r for r in observations if r['trigger'] == 'schedule' and r.get('attempt', 1) == 1), key=lambda r: r['started_epoch'])
     seen = {p['id']: p['date'] for r in observations for p in r['originals']
             if p.get('date') and start <= p['date'] <= through}
     starts = [r['started_epoch'] for r in observations]
@@ -156,7 +156,8 @@ def main():
             raise ValueError(f'Неизвестная версия записи {path.name}')
         record['started_epoch'] = instant(record['started'])
         # Keep the whole semester index small. Load full evidence only for scored runs.
-        records.append(dict(path=path, trigger=record['trigger'], started_epoch=record['started_epoch'],
+        records.append(dict(path=path, trigger=record['trigger'], attempt=record.get('attempt', 1),
+                            started_epoch=record['started_epoch'],
                             originals=[{k: p[k] for k in ('id', 'date') if k in p} for p in record['originals']],
                             wall_checked=record['wall_checked'], excel_live=record['excel_live'],
                             code_tree=record.get('code_tree', ''), schedule=bool(record.get('schedule'))))

@@ -214,6 +214,7 @@ def verified_plan(previous, semester, excel, wall, excel_history, clock, force):
             verified=excel.live and wall.checked,
             registry=old.get('change_registry', []),
             prior_posts=known,
+            neighbor=excel.neighbor,
         ),
         'warnings': warnings,
         'errors': errors,

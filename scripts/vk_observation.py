@@ -30,7 +30,7 @@ def write_observation(path, *, started, revision, previous, semester, excel, wal
     recent = any(max(p.get('date', 0), p.get('edited', 0) or 0) >= started.timestamp() - 3600 for p in raw)
     record = dict(schema=1, started=started.isoformat(), revision=revision, originals=raw,
                   wall_checked=wall.checked, excel_live=excel.live, code_tree=os.getenv('VK_CODE_TREE', ''),
-                  trigger=os.getenv('GITHUB_EVENT_NAME', 'local'))
+                  trigger=os.getenv('GITHUB_EVENT_NAME', 'local'), attempt=int(os.getenv('GITHUB_RUN_ATTEMPT', '1')))
     if recent and wall.checked and excel.live:
         record['inputs'] = dict(previous=asdict(previous), config=semester.config, switching=semester.switching,
                                 excel=asdict(excel), wall=[public_original(p) for p in wall.originals],
