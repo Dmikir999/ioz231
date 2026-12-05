@@ -2,7 +2,7 @@
 from hashlib import sha256
 import json
 
-from scripts.domain import _target
+from scripts.domain import ANY_GROUP_RE, _target, clean_vk_text
 from scripts.vk_source import OWNER, has_external_content, post_url
 
 
@@ -15,7 +15,7 @@ def post_revision(post):
     return fingerprint([post['id'],post.get('edited',0),post.get('text','')])
 
 
-def retry_queue(previous, active, notices, entries, now, *, verified, registry=(), prior_posts=()):
+def retry_queue(previous, active, notices, entries, now, *, verified, registry=(), prior_posts=(), neighbor=()):
     """Track evidence revisions; repeated identical checks do not churn the snapshot.
 
     Healthy replays retry the entire active text history in original order.
@@ -42,18 +42,24 @@ def retry_queue(previous, active, notices, entries, now, *, verified, registry=(
                  or known.get(pid)!=post_revision(p)}
     # Stable unless lesson evidence, text revision, or the queue outcome changes.
     excel=fingerprint(entries) if verified and waiting else None
+    shared_excel = None
     stamp=now.isoformat()
     result=[]
     for pid,reason in sorted(waiting.items()):
         p=jobs[pid]
         before=prior.get(pid,{})
         revision=post_revision(p)
+        evidence_revision = excel
+        if verified and neighbor and '232' in ANY_GROUP_RE.findall(clean_vk_text(p.get('text', ''))):
+            if shared_excel is None:
+                shared_excel = fingerprint([excel, neighbor])
+            evidence_revision = shared_excel
         examined=before.get('last_examined')
         if not isinstance(examined,dict):
             examined={}
-        if verified and (examined.get('post_revision')!=revision or examined.get('excel_revision')!=excel
+        if verified and (examined.get('post_revision')!=revision or examined.get('excel_revision')!=evidence_revision
                          or before.get('status')=='waiting_sources'):
-            examined={'post_revision':revision,'excel_revision':excel,'at':stamp}
+            examined={'post_revision':revision,'excel_revision':evidence_revision,'at':stamp}
         result.append({'post_id':pid,'url':post_url(p),'edited_at':p.get('edited',0),
                        'post_revision':revision,'status':'review' if verified else 'waiting_sources',
                        'reason':reason,'first_seen_at':before.get('first_seen_at') or stamp,
