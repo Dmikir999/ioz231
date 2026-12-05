@@ -51,6 +51,7 @@ class ExcelCheck:
     pending: dict | None
     warnings: list
     errors: list
+    neighbor: tuple | list = ()
 
 
 @dataclass(frozen=True)
@@ -62,6 +63,8 @@ class WallCheck:
     pending: dict | None
     warnings: list
     errors: list
+    originals: tuple | list = ()
+    looked_up: tuple | list = ()
 
 
 def compatible_schedule(semester, old):
@@ -147,6 +150,7 @@ def verified_plan(previous, semester, excel, wall, excel_history, clock, force):
             journal=changes,
             outcomes=outcomes,
             excel_history=excel_history,
+            neighbor=excel.neighbor,
         )
         return result, notices, links, changes, outcomes
 

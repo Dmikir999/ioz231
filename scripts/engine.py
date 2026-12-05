@@ -56,19 +56,22 @@ def read_excel(base, config, source, periods, switching, now):
     if base.get('group')!=GROUP:entries=[]
     warnings=[];errors=[];source_live=False
     pending_base=None
+    neighbor=[]
     try:
         # Recovery checks each candidate before returning the accepted workbook.
         @lru_cache(maxsize=1)
         def validate(blob):
-            live,parse_warnings=parse_xlsx(blob, config['sheet'], periods, layout=config.get('layout'))
+            neighbor = []
+            live,parse_warnings=parse_xlsx(blob, config['sheet'], periods, layout=config.get('layout'),
+                                           neighbor_entries=neighbor)
             live = validate_entries(live, periods)
             if not switching:
                 check_import_size(entries, live)
             if switching and parse_warnings:
                 raise ValueError('Проверьте новую таблицу: ' + '; '.join(parse_warnings[:3]))
-            return live,parse_warnings
+            return live,parse_warnings,neighbor
         blob=fetch_mail_xlsx(source,validate=validate)
-        live,parse_warnings=validate(blob)
+        live,parse_warnings,neighbor=validate(blob)
         entries=live;warnings.extend(parse_warnings);source_live=True
         checksum=hashlib.sha256(blob).hexdigest()
         # Save a GROUP-ONLY cached version, never the entire XLSX of other students.
@@ -84,7 +87,7 @@ def read_excel(base, config, source, periods, switching, now):
         if not entries:LOG.error('No verified baseline and Mail unavailable: %s',exc)
         else:LOG.warning('Using saved verified baseline: %s',exc)
         warnings.extend(base.get('warnings',[]))
-    return ExcelCheck(entries, source_live, pending_base, warnings, errors)
+    return ExcelCheck(entries, source_live, pending_base, warnings, errors, neighbor if source_live else [])
 
 
 def read_vk(known, periods, prior_links):
@@ -93,9 +96,16 @@ def read_vk(known, periods, prior_links):
     history=known
     vk_ok=False
     wall_checked=False
+    originals=[]
+    looked_up=[]
+    def lookup(ids):
+        found = fetch_known_posts(ids)
+        looked_up.extend(found)
+        return found
     try:
         since=int(datetime.combine(periods[0][0]-timedelta(days=30), datetime.min.time(), tzinfo=TZ).timestamp())
-        history, history_warnings=sync_history(known, fetch_vk_posts(since=since), fetch_known_posts, periods, applied_links=prior_links)
+        originals=fetch_vk_posts(since=since)
+        history, history_warnings=sync_history(known, originals, lookup, periods, applied_links=prior_links)
         relevant=active_posts(history, periods)
         warnings.extend(history_warnings)
         pending_history={'group':GROUP,'items':history}
@@ -111,7 +121,7 @@ def read_vk(known, periods, prior_links):
                         'История VK изменилась или неполна', 'Разрыв страниц VK',
                         'Стена VK изменилась во время проверки',
                         'Превышен предел восстановления истории VK') else 'transport_or_validation_failure')
-    return WallCheck(history, relevant, vk_ok, wall_checked, pending_history, warnings, errors)
+    return WallCheck(history, relevant, vk_ok, wall_checked, pending_history, warnings, errors, originals, looked_up)
 
 
 def run():
@@ -136,6 +146,7 @@ def run():
     wall = read_vk(previous.known_posts, periods, previous.applied_links(switching))
     semester = Semester(config, source, periods, switching)
     force = os.getenv('FORCE_SNAPSHOT') == '1'
+    timeline = []
     if requires_fallback(semester, old, excel, wall):
         files = outage_plan(previous, semester, excel, wall, now, force)
     else:
@@ -144,6 +155,14 @@ def run():
 
     paths = {'base': DATA/'base.json', 'posts': DATA/'posts.json', 'schedule': DOCS/'schedule.json'}
     write_snapshots([(paths[name], value) for name, value in files])
+    if path := os.getenv('VK_OBSERVATION_PATH'):
+        from scripts.vk_observation import write_observation
+        try:
+            write_observation(path, started=now, revision=os.environ.get('VK_IMPORT_REVISION', ''),
+                              previous=previous, semester=semester, excel=excel, wall=wall,
+                              timeline=timeline, result=dict(files).get('schedule', old))
+        except (ValueError, TypeError, OSError) as exc:
+            LOG.warning('Не удалось сохранить материалы независимой проверки: %s', type(exc).__name__)
 
 
 if __name__ == '__main__':

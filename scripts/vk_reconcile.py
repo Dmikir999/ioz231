@@ -1,6 +1,7 @@
 """Read-only resolution of language operations against a verified group timetable."""
 from __future__ import annotations
 from dataclasses import dataclass
+from itertools import product
 import copy
 import re
 from datetime import date
@@ -27,12 +28,12 @@ def normalized_teacher_name(value):
     return ' '.join(value.casefold().replace('ё', 'е').split())
 
 
-def target_rows(entries,op,day,wanted):
-    pool=[e for e in entries if e.get('group')=='ИОЗ-231' and not e.get('cancelled') and e['date']==day]
+def target_rows(entries,op,day,wanted, *, group=old.GROUP):
+    pool=[e for e in entries if e.get('group')==group and not e.get('cancelled') and e['date']==day]
     teacher_names=op['teachers']
     if teacher_names:
         # Disambiguate across the whole group, including cancelled lessons.
-        candidates = {e['teacher'] for e in entries if e.get('group') == old.GROUP and e.get('teacher')}
+        candidates = {e['teacher'] for e in entries if e.get('group') == group and e.get('teacher')}
         identities = set()
         for raw in teacher_names:
             if ' ' in raw:
@@ -304,6 +305,40 @@ class TransferEvidence:
     announced_at: int | float | None
 
 
+def inferred_source_times(op, rows, expected_count):
+    historic = target_rows(rows, op, op['source_date'], [])
+    times = sorted({row['time'] for row in historic})
+    if (len(times) == len(historic) == expected_count and all(t in ENDS for t in times)
+            and len({lesson_identity(row) for row in historic}) == 1
+            and not any(row.get('parallel_id') for row in historic)):
+        return times
+    return []
+
+
+def prior_transfer_times(op, destination_times, evidence, url):
+    if evidence.previous_base:
+        times = inferred_source_times(op, evidence.previous_base, len(destination_times))
+        if times:
+            return times
+    # The source can already be gone from the last import. Search back only
+    # to the first observed source and verify the full transition below.
+    for stamp, rows in reversed(evidence.timeline):
+        if evidence.announced_at is None or stamp < evidence.announced_at - 86400:
+            break
+        if target_rows(rows, op, op['source_date'], []):
+            return inferred_source_times(op, rows, len(destination_times))
+    prior = sorted((r for r in evidence.previous_schedule
+                    if r.get('change_url') == url and r.get('changed') and not r.get('cancelled')
+                    and r.get('group') == old.GROUP and r.get('previous_date') == op['source_date']
+                    and r.get('date') == op['destination_date'] and r.get('time') in destination_times),
+                   key=lambda r: r['time'])
+    if [r['time'] for r in prior] == destination_times:
+        times = [r.get('previous_time') for r in prior]
+        if all(t in ENDS for t in times) and times == sorted(set(times)):
+            return times
+    return []
+
+
 def apply_transfer(entries, op, matches, source_times, destination_times, room, url, evidence):
     source, destination = op['source_date'], op['destination_date']
     if not destination_times or not destination:
@@ -316,18 +351,8 @@ def apply_transfer(entries, op, matches, source_times, destination_times, room, 
         # Already reflected, only if the previous slots were explicitly named.
         # Infer omitted original slots only from a verified historical Excel
         # snapshot, never from the destination alone.
-        if not source_times and evidence.previous_base and op['teachers']:
-            historical = target_rows(evidence.previous_base, op, source, [])
-            if (
-                len(historical) == len(destination_times)
-                and historical
-                and len({lesson_identity(e) for e in historical}) == 1
-                and len({e['time'] for e in historical}) == len(destination_times)
-                and not any(e.get('parallel_id') for e in historical)
-            ):
-                inferred = sorted(e['time'] for e in historical)
-                if all(t in ENDS for t in inferred):
-                    source_times = inferred
+        if not source_times and op['teachers']:
+            source_times = prior_transfer_times(op, destination_times, evidence, url)
         if not source_times or len(source_times) != len(destination_times) or not op['teachers']:
             raise ValueError('Исходное занятие не найдено')
         done = target_rows(entries, op, destination, destination_times)
@@ -536,6 +561,88 @@ def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),pr
     return apply_room_or_cancellation(matches, op, a, room, url)
 
 
+def shared_slot_choices(entries, neighbor, op):
+    """Enumerate both allocations of two explicitly announced practice slots."""
+    peer_group = 'ИОЗ-232'
+    pairs = op['destination_pairs']
+    if (op['type'] != 'transfer' or op.get('kind') != 'practice' or op.get('subgroup')
+            or set(op['groups']) != {old.GROUP, peer_group}
+            or len(op['teachers']) != 1 or len(op['rooms']) != 1
+            or len(op['source_dates']) != 1 or len(op['destination_dates']) != 1
+            or op['source_date'] == op['destination_date'] or op['destination_times']
+            or len(pairs) != 2 or pairs != sorted(set(pairs)) or any(p not in SLOTS for p in pairs)):
+        return None
+    cohorts = ((old.GROUP, entries), (peer_group, neighbor))
+    sources = [target_rows(rows, op, op['source_date'], slots(op, 'source'), group=group)
+               for group, rows in cohorts]
+    if all(not source for source in sources):
+        # Both originals disappeared. The two official, complementary destination
+        # records establish allocation only. apply_transfer still verifies provenance.
+        landed = [target_rows(rows, op, op['destination_date'], [SLOTS[p] for p in pairs], group=group)
+                  for group, rows in cohorts]
+        if any(len(found) != 1 for found in landed):
+            return None
+        ours, theirs = (found[0] for found in landed)
+        if (lesson_identity(ours)[1:] != lesson_identity(theirs)[1:] or ours['time'] == theirs['time']
+                or any(r.get('room') != op['rooms'][0] or r.get('parallel_id') or r.get('changed')
+                       for r in (ours, theirs))):
+            return None
+        return [(p, q) for p in pairs for q in pairs if SLOTS[p] == ours['time'] and SLOTS[q] == theirs['time']]
+    if any(len(source) != 1 for source in sources):
+        return None
+    origins = [source[0] for source in sources]
+    if (origins[0]['time'] == origins[1]['time']
+            or lesson_identity(origins[0])[1:] != lesson_identity(origins[1])[1:]
+            or any(r.get('parallel_id') or r.get('changed') for r in origins)):
+        return None
+    permitted = []
+    for (group, rows), original in zip(cohorts, origins):
+        allowed = set()
+        for pair in pairs:
+            occupants = [r for r in rows if r.get('group') == group and r['date'] == op['destination_date']
+                         and r['time'] == SLOTS[pair] and not r.get('cancelled')]
+            if not occupants or (len(occupants) == 1 and same_lesson(occupants[0], original)
+                                 and occupants[0].get('room') == op['rooms'][0]
+                                 and not occupants[0].get('parallel_id') and not occupants[0].get('changed')):
+                allowed.add(pair)
+        permitted.append(allowed)
+    return [(ours, theirs) for ours, theirs in (pairs, reversed(pairs))
+            if ours in permitted[0] and theirs in permitted[1]]
+
+
+def assign_shared_transfers(entries, neighbor, operations):
+    # Two groups and two slots allow at most two separate practicals per group.
+    # Work against one snapshot before any clause changes the candidate calendar.
+    if len(operations) not in (1, 2):
+        return operations
+    if len({op.get('destination_date') for op in operations}) != 1:
+        return operations
+    try:
+        choices = [shared_slot_choices(entries, neighbor, op) for op in operations]
+    except ValueError:
+        return operations
+    if not all(choices):
+        return operations
+    solutions = [assignment for assignment in product(*choices)
+                 if len({ours for ours, _ in assignment}) == len(operations)
+                 and len({theirs for _, theirs in assignment}) == len(operations)]
+    if not solutions:
+        return operations
+    result = []
+    for i, op in enumerate(operations):
+        projected = {assignment[i][0] for assignment in solutions}
+        if len(projected) != 1:
+            return operations
+        pair, = projected
+        # A matching class elsewhere in the range could be the actual destination.
+        alternatives = target_rows(entries, op, op['destination_date'],
+                                   [SLOTS[p] for p in op['destination_pairs'] if p != pair])
+        if alternatives:
+            return operations
+        result.append(dict(op, destination_pairs=[pair]))
+    return result
+
+
 def expand_explicit_cancellation(op):
     """Only split cancellations with explicit date/slot assignments."""
     assignments=op.get('source_assignments',[])
@@ -556,7 +663,7 @@ def expand_explicit_cancellation(op):
 
 
 def reconcile(entries, post, periods=None, *, previous_base=(), previous_schedule=(),
-              excel_history=()) -> tuple[list, PostReport]:
+              excel_history=(), neighbor=()) -> tuple[list, PostReport]:
     """Atomic per-post, never applies data to disk; no hypothetical group remapping."""
     # The cache only contains relevant public bulletins. Refuse attachments,
     # missing identity, unparsed group scope and partial publications.
@@ -567,7 +674,10 @@ def reconcile(entries, post, periods=None, *, previous_base=(), previous_schedul
         return copy.deepcopy(entries),{'status':'review' if mentions_target else 'irrelevant','reason':'Вложение требует проверки','operations':[]}
     if post.get('owner_id')!=-70091881 or not isinstance(post.get('id'),int) or not post.get('date'):
         return copy.deepcopy(entries),{'status':'review','reason':'Некорректный источник публикации','operations':[]}
-    parsed=parse_post(post);target=[op for op in parsed['operations'] if 'ИОЗ-231' in op['groups']]
+    parsed=parse_post(post)
+    def includes_group(groups):
+        return any(g == old.GROUP or g.startswith(old.GROUP + '.') for g in groups)
+    target=[op for op in parsed['operations'] if includes_group(op['groups'])]
     # Never promote course-wide labels, partial subgroup IDs, or a target
     # mentioned only in unparsed prose to the exact group.
     if not target:
@@ -575,13 +685,15 @@ def reconcile(entries, post, periods=None, *, previous_base=(), previous_schedul
         return copy.deepcopy(entries),{'status':status,'reason':'Нет однозначной операции для ИОЗ-231','operations':[]}
     trial = copy.deepcopy(entries)
     report: list[OperationReport] = []
-    unresolved=[x['reason'] for x in parsed['unparsed'] if not x.get('groups') or 'ИОЗ-231' in x['groups']]
+    unresolved=[x['reason'] for x in parsed['unparsed'] if not x.get('groups') or includes_group(x['groups'])]
     if unresolved:
         return trial,{'status':'review','reason':'Не разобрана часть публикации: '+'; '.join(dict.fromkeys(unresolved)),'operations':[]}
     target=[op for op in target if op['type']!='reference'
             and not (op['type']=='notice' and op.get('intent')=='undated_extension')]
     if not target:
         return trial,{'status':'irrelevant','reason':'Указана ссылка, а не изменение занятия','operations':[]}
+    if neighbor:
+        target = assign_shared_transfers(entries, neighbor, target)
     failed=False
     url=f"https://vk.com/wall{post.get('owner_id','')}_{post['id']}"
     announced_at=max(post['date'],post.get('edited') or 0)

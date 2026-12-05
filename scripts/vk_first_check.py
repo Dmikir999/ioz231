@@ -1,0 +1,170 @@
+"""Score independently labeled wall originals at the first scheduled import."""
+import argparse
+from bisect import bisect_left
+from collections import Counter
+from datetime import datetime
+import gzip
+from functools import lru_cache
+import json
+from pathlib import Path
+import sys
+
+from scripts.vk_observation import replay
+
+FIELDS = ('group', 'date', 'time', 'end', 'subject', 'teacher', 'kind', 'room', 'cancelled')
+USED = {20383, 20384, 20417, 20465}
+MINUTE = 60
+
+
+def state(row):
+    return tuple(row.get(key) if key != 'cancelled' else bool(row.get(key)) for key in FIELDS)
+
+
+def classify(label, schedule):
+    ident = label['id']
+    entry = next((r for r in schedule['change_registry'] if r['post_id'] == ident), {})
+    changes = [e for e in schedule['change_history'] if e['post_id'] == ident]
+    status = entry.get('status', 'missed')
+    if not label['in_scope']:
+        return 'false_positive' if changes or status in ('applied', 'confirmed') else 'control'
+    if status not in ('applied', 'confirmed'):
+        return 'review' if status == 'review' else 'missed'
+    if entry.get('retained') or entry.get('edited_at', 0) != label.get('edited', 0):
+        return 'unverified_automatic'
+    days = label.get('days')
+    if not days:
+        return 'unverified_automatic'
+    expected = []
+    for day, rows in days.items():
+        for row in rows:
+            if row.get('date') != day or not set(FIELDS).issubset(row):
+                raise ValueError(f'Неполная разметка расписания для поста {ident}')
+            expected.append(state(row))
+    actual = [state(r) for r in schedule['entries'] if r['date'] in days]
+    # Require exact source and destination days even when another post affected
+    # the same calendar. Extra operations or a wrong attribution also fail.
+    if any(e[side]['date'] not in days for e in changes for side in ('before', 'after')):
+        return 'incorrect_automatic'
+    expected_effects = label.get('effects')
+    if not isinstance(expected_effects, list):
+        return 'unverified_automatic'
+    def effect(e):
+        return (e['lesson_id'], state(dict(e['before'], group='ИОЗ-231')), state(dict(e['after'], group='ИОЗ-231')),
+                e['after'].get('previous_date'), e['after'].get('previous_time'))
+    for e in expected_effects:
+        if any(not (set(FIELDS) - {'group'}).issubset(e[side]) for side in ('before', 'after')):
+            raise ValueError(f'Неполная разметка изменения для поста {ident}')
+    if Counter(map(effect, changes)) != Counter(map(effect, expected_effects)) or Counter(actual) != Counter(expected):
+        return 'incorrect_automatic'
+    return 'correct_automatic'
+
+
+def instant(value):
+    dt = datetime.fromisoformat(value)
+    if dt.utcoffset() is None:
+        raise ValueError('Укажите часовой пояс')
+    return dt.timestamp()
+
+
+def first_tick(stamp):
+    # update.yml is scheduled at minutes 07, 22, 37 and 52.
+    return ((stamp - 7 * MINUTE) // (15 * MINUTE) + 1) * (15 * MINUTE) + 7 * MINUTE
+
+
+def load_record(record):
+    if 'path' in record:
+        with gzip.open(record['path'], 'rt', encoding='utf-8') as stream:
+            return json.load(stream)
+    return record
+
+
+def evaluate(manifest, observations, *, run_replay=False):
+    start, through = instant(manifest['start']), instant(manifest['through'])
+    if through <= start:
+        raise ValueError('Пустой интервал проверки')
+    labels = sorted(manifest['posts'], key=lambda p: (p['date'], p['id']))
+    ids = {p['id'] for p in labels}
+    if len(ids) != len(labels) or any(not start <= p['date'] <= through for p in labels):
+        raise ValueError('Повторы ID или публикация вне периода')
+    observations = sorted((r for r in observations if r['trigger'] == 'schedule'), key=lambda r: r['started_epoch'])
+    seen = {p['id']: p['date'] for r in observations for p in r['originals']
+            if p.get('date') and start <= p['date'] <= through}
+    starts = [r['started_epoch'] for r in observations]
+    outcomes = []
+    positives = 0
+    cutoff = through
+    code_versions = set()
+    @lru_cache(maxsize=1)
+    def first_schedule(index):
+        record = load_record(observations[index])
+        return replay(record) if run_replay else record['schedule']
+    for p in labels:
+        if p['id'] in USED:
+            raise ValueError('Обучающий пример попал в независимую выборку')
+        if type(p['in_scope']) is not bool:
+            outcomes.append({'id': p['id'], 'outcome': 'unknown_scope'})
+            continue
+        tick = first_tick(p['date'])
+        at = bisect_left(starts, tick)
+        check = observations[at] if at < len(starts) and starts[at] < tick + 15 * MINUTE else {}
+        outcome = 'missed' if p['in_scope'] else 'unobserved_control'
+        reason = 'Нет проверенного снимка первого обновления'
+        if check.get('schedule') and check.get('wall_checked') and check.get('excel_live'):
+            code_versions.add(check.get('code_tree', ''))
+            schedule = first_schedule(at)
+            if schedule.get('source_live') and schedule.get('vk_ok'):
+                outcome = classify(p, schedule)
+                row = next((r for r in schedule['change_registry'] if r['post_id'] == p['id']), {})
+                reason = row.get('reason') or ('Пост отсутствует в реестре' if outcome == 'missed' else '')
+        outcomes.append({'id': p['id'], 'outcome': outcome, 'reason': reason, 'first_tick': tick})
+        positives += int(p['in_scope'])
+        if positives == 50:
+            cutoff = p['date']
+            break
+    unclassified = sorted(i for i, t in seen.items() if t <= cutoff and i not in ids)
+    counts = Counter(r['outcome'] for r in outcomes)
+    reasons = Counter(r['reason'] for r in outcomes if r.get('reason') and r['outcome'] in ('missed', 'review'))
+    blocked = (unclassified or manifest.get('source_verified') is not True or not manifest.get('source')
+               or counts['unknown_scope'] or counts['unobserved_control']
+               or (not run_replay and (len(code_versions) != 1 or '' in code_versions)))
+    passed = (not blocked and positives == 50 and counts['correct_automatic'] >= 46
+              and not any(counts[k] for k in ('incorrect_automatic', 'unverified_automatic', 'false_positive')))
+    return dict(total=positives, correct=counts['correct_automatic'],
+                rate=counts['correct_automatic']/positives if positives else None,
+                passed=bool(passed), counts=dict(counts), missing_labels=unclassified,
+                observed_code_trees=sorted(code_versions),
+                review_reasons=dict(reasons), rows=outcomes)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('manifest', type=Path)
+    parser.add_argument('directory', type=Path)
+    parser.add_argument('--replay-with', type=Path, help='Checkout containing the frozen importer')
+    parser.add_argument('--require-pass', action='store_true')
+    args = parser.parse_args()
+    if args.replay_with:
+        sys.path.insert(0, str(args.replay_with.resolve()))
+        # scripts is an implicit namespace package; its path follows sys.path.
+        if not (args.replay_with / 'scripts/import_plan.py').is_file():
+            raise SystemExit('Отсутствует проверяемый обработчик')
+    records = []
+    for path in args.directory.rglob('*.json.gz'):
+        with gzip.open(path, 'rt', encoding='utf-8') as stream:
+            record = json.load(stream)
+        if record.get('schema') != 1:
+            raise ValueError(f'Неизвестная версия записи {path.name}')
+        record['started_epoch'] = instant(record['started'])
+        # Keep the whole semester index small. Load full evidence only for scored runs.
+        records.append(dict(path=path, trigger=record['trigger'], started_epoch=record['started_epoch'],
+                            originals=[{k: p[k] for k in ('id', 'date') if k in p} for p in record['originals']],
+                            wall_checked=record['wall_checked'], excel_live=record['excel_live'],
+                            code_tree=record.get('code_tree', ''), schedule=bool(record.get('schedule'))))
+    result = evaluate(json.loads(args.manifest.read_text()), records, run_replay=bool(args.replay_with))
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    if args.require_pass and not result['passed']:
+        raise SystemExit(1)
+
+
+if __name__ == '__main__':
+    main()
