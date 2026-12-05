@@ -29,6 +29,8 @@ def classify(label, schedule):
     if not label['in_scope']:
         return 'false_positive' if changes or status in ('applied', 'confirmed') else 'control'
     if status not in ('applied', 'confirmed'):
+        if changes:
+            return 'unverified_automatic'
         return 'review' if status == 'review' else 'missed'
     if entry.get('retained') or entry.get('edited_at', 0) != label.get('edited', 0):
         return 'unverified_automatic'
@@ -127,13 +129,22 @@ def evaluate(manifest, observations, *, run_replay=False):
     for p in labels:
         if p['id'] in USED:
             raise ValueError('Обучающий пример попал в независимую выборку')
-        if type(p['in_scope']) is not bool:
-            outcomes.append({'id': p['id'], 'outcome': 'unknown_scope'})
-            continue
         tick = first_tick(p['date'])
         at = bisect_left(starts, tick)
         check = observations[at] if at < len(starts) else {}
         on_time = bool(check) and starts[at] < tick + 15 * MINUTE
+        original = next((r for r in check.get('originals', []) if r['id'] == p['id']
+                         and r.get('date') == p['date']), None)
+        if original and (original.get('edited') or 0) != p.get('edited', 0):
+            version = (original.get('edited') or 0)
+            matches = [r for r in p.get('revisions', []) if r['edited'] == version]
+            if len(matches) != 1:
+                outcomes.append({'id': p['id'], 'outcome': 'unknown_revision', 'edited': version})
+                continue
+            p = dict(matches[0], id=p['id'], date=p['date'])
+        if type(p.get('in_scope')) is not bool:
+            outcomes.append({'id': p['id'], 'outcome': 'unknown_scope'})
+            continue
         default = 'missed' if p['in_scope'] else 'unobserved_control'
         observed = default
         reason = 'Нет проверенного снимка первого обновления'
@@ -142,9 +153,7 @@ def evaluate(manifest, observations, *, run_replay=False):
             if schedule.get('source_live') and schedule.get('vk_ok'):
                 # Check that the actual original was available in this run.
                 # A missing original cannot prove a successful negative control.
-                original = next((r for r in check['originals'] if r['id'] == p['id']
-                                 and r.get('date') == p['date']), None)
-                if original and (original.get('edited') or 0) == p.get('edited', 0):
+                if original:
                     code_versions.add(check.get('code_tree', ''))
                     observed = classify(p, schedule)
                     row = next((r for r in schedule['change_registry'] if r['post_id'] == p['id']), {})
@@ -168,13 +177,15 @@ def evaluate(manifest, observations, *, run_replay=False):
     counts = Counter(r['outcome'] for r in outcomes)
     reasons = Counter(r['reason'] for r in outcomes if r.get('reason') and r['outcome'] in ('missed', 'review'))
     blocked = (inventory is None or unclassified or manifest.get('source_verified') is not True or not manifest.get('source')
-               or counts['unknown_scope'] or counts['unobserved_control']
+               or counts['unknown_scope'] or counts['unknown_revision'] or counts['unobserved_control']
                or (not run_replay and (len(code_versions) != 1 or '' in code_versions)))
     observed_errors = any(r.get('first_observed_outcome') in
                           ('incorrect_automatic', 'unverified_automatic', 'false_positive') for r in outcomes)
     passed = (not blocked and not observed_errors and positives == 50 and counts['correct_automatic'] >= 46
               and not any(counts[k] for k in ('incorrect_automatic', 'unverified_automatic', 'false_positive')))
-    return dict(total=positives, correct=counts['correct_automatic'],
+    first_correct = sum(r.get('first_observed_outcome') == 'correct_automatic' for r in outcomes)
+    return dict(first_observed_correct=first_correct,
+                first_observed_rate=first_correct/positives if positives else None, total=positives, correct=counts['correct_automatic'],
                 rate=counts['correct_automatic']/positives if positives else None,
                 passed=bool(passed), counts=dict(counts), missing_labels=unclassified,
                 observed_code_trees=sorted(code_versions), run_inventory_supplied=inventory is not None,
