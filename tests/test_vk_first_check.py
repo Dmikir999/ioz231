@@ -1,0 +1,81 @@
+from datetime import datetime, timezone
+import gzip
+import json
+import unittest
+from unittest.mock import patch
+
+from scripts import engine
+from scripts.vk_first_check import classify, evaluate, first_tick
+from scripts.vk_observation import public_original, replay
+from tests import test_vk_retry_queue
+
+
+class FirstCheckTests(unittest.TestCase):
+    def setUp(self):
+        self.stamp = int(datetime(2026, 12, 4, 9, 0, tzinfo=timezone.utc).timestamp())
+        self.entry = dict(group='ИОЗ-231', date='2026-12-04', time='18:40', end='20:00',
+                          subject='История', teacher='Иванова', kind='Практика', room='3200', cancelled=False)
+        self.label = dict(id=1, date=self.stamp, in_scope=True, days={'2026-12-04': [self.entry]}, effects=[])
+        self.schedule = dict(vk_ok=True, source_live=True, entries=[self.entry],
+                             change_registry=[dict(post_id=1, status='confirmed')], change_history=[])
+
+    def test_strict_rate_counts_misses_and_false_positives(self):
+        labels = [dict(self.label, id=i) for i in range(1, 51)]
+        labels.insert(0, dict(id=0, date=self.stamp, in_scope=False))
+        manifest = dict(start='2026-12-04T00:00:00+00:00', through='2026-12-04T23:59:00+00:00',
+                        source_verified=True, source='independent wall export', posts=labels)
+        tick = first_tick(self.stamp)
+        record = dict(trigger='schedule', started_epoch=tick, code_tree='frozen', originals=labels,
+                      wall_checked=True, excel_live=True, schedule=self.schedule)
+        registry = self.schedule['change_registry']
+        registry[:] = [dict(post_id=i, status='confirmed') for i in range(1, 47)]
+        result = evaluate(manifest, [record])
+        self.assertEqual((result['correct'], result['total'], result['passed']), (46, 50, True))
+        registry.pop()
+        self.assertFalse(evaluate(manifest, [record])['passed'])
+        registry.append(dict(post_id=46, status='confirmed'))
+        registry.append(dict(post_id=0, status='applied'))
+        self.assertFalse(evaluate(manifest, [record])['passed'])
+        self.assertEqual(evaluate(manifest, [dict(record, started_epoch=tick+900)])['correct'], 0)
+        self.assertEqual(evaluate(manifest, [dict(record, trigger='workflow_dispatch')])['correct'], 0)
+        self.assertFalse(evaluate(dict(manifest, source_verified=False), [record])['passed'])
+        registry.pop()
+        self.assertFalse(evaluate(manifest, [dict(record, originals=labels+[dict(id=800, date=self.stamp)])])['passed'])
+
+    def test_exact_effect_includes_before_after_and_collateral_changes(self):
+        before = dict(self.entry, room='3199')
+        after = self.entry
+        event = dict(lesson_id='one', post_id=1, before=before, after=after)
+        self.schedule['change_history'] = [event]
+        label = dict(self.label, effects=[event])
+        self.assertEqual(classify(label, self.schedule), 'correct_automatic')
+        wrong_before = dict(event, before=dict(before, room='9999'))
+        self.assertEqual(classify(dict(label, effects=[wrong_before]), self.schedule), 'incorrect_automatic')
+        self.assertEqual(classify(dict(label, days={'2026-12-04': []}), self.schedule), 'incorrect_automatic')
+        self.assertEqual(classify(dict(label, edited=10), self.schedule), 'unverified_automatic')
+
+    def test_production_receipt_replays_unfiltered_originals(self):
+        fixture = test_vk_retry_queue.QueueImporterTests('test_post_edit_is_retried_without_extra_changes')
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        item = fixture.bulletin()
+        path = fixture.root / 'vk.json.gz'
+        other = dict(item, id=item['id']+1, text='Для другой группы')
+        with patch.dict('os.environ', VK_OBSERVATION_PATH=str(path)), patch.object(engine, 'datetime') as clock:
+            clock.now.return_value = datetime.fromtimestamp(item['date'] + 10, timezone.utc)
+            clock.combine = datetime.combine
+            clock.min = datetime.min
+            result = fixture.run_import([item, other])
+        with gzip.open(path, 'rt') as stream:
+            receipt = json.load(stream)
+        self.assertEqual({p['id'] for p in receipt['originals']}, {item['id'], other['id']})
+        self.assertEqual(receipt['schedule'], result)
+        rebuilt = replay(receipt)
+        for key in ('entries', 'change_registry', 'change_history', 'notices', 'applied_change_links'):
+            self.assertEqual(rebuilt[key], result[key])
+
+    def test_media_references_preserve_text_without_access_keys(self):
+        item = public_original(dict(id=1, copy_history=[dict(text='Перенос')], attachments=[
+            {'type':'doc','doc':dict(id=2, owner_id=-10, title='Расписание', access_key='private', url='private')}]))
+        self.assertEqual(item['copy_history'][0]['text'], 'Перенос')
+        self.assertEqual(item['attachments'], [dict(type='doc', id=2, owner_id=-10, title='Расписание')])
