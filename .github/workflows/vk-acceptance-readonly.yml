@@ -49,3 +49,45 @@ jobs:
           name: vk-originals
           path: ${{ runner.temp }}/vk-originals.json
           retention-days: 90
+
+  shadow:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: stable
+          ref: ${{ github.event.pull_request.base.sha || 'refs/heads/main' }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Выполнить штатный импорт основной ветки в рабочей копии
+        working-directory: stable
+        env:
+          VK_TOKEN: ${{ secrets.VK_TOKEN }}
+          XLSX_DIRECT_URL: ${{ secrets.XLSX_DIRECT_URL }}
+        run: |
+          export VK_IMPORT_REVISION="$(git rev-parse HEAD)"
+          export VK_CODE_TREE="$(git rev-parse HEAD:scripts)"
+          export VK_OBSERVATION_PATH="$RUNNER_TEMP/vk-observation.json.gz"
+          python -m scripts.engine
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - name: Сравнить результаты на тех же входных данных
+        run: |
+          python candidate/scripts/vk_shadow_compare.py "$RUNNER_TEMP/vk-observation.json.gz" stable --require-identical > "$RUNNER_TEMP/stable.json"
+          python candidate/scripts/vk_shadow_compare.py "$RUNNER_TEMP/vk-observation.json.gz" candidate > "$RUNNER_TEMP/candidate.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vk-shadow-replay
+          path: |
+            ${{ runner.temp }}/vk-observation.json.gz
+            ${{ runner.temp }}/stable.json
+            ${{ runner.temp }}/candidate.json
+          retention-days: 90
