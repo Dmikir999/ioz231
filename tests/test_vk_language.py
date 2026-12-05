@@ -51,6 +51,14 @@ def snapshot(op):
             op['destination_date'][5:] if op['destination_date'] else None,op['destination_pairs'],op['rooms'])
 
 class RealBulletinTests(unittest.TestCase):
+    def test_quoted_course_after_preposition(self):
+        post = dict(id=19865, date=1777000000, owner_id=-70091881,
+                    text='❗ #ИОЗ_231 — во вторник 28.04 занятия по "Практическому курсу..." пройдут только на II паре.')
+        op, = parse_post(post)['operations']
+        self.assertEqual(op['teachers'], [])
+        self.assertEqual(op['subject_evidence'], ['Практическому курсу...'])
+        self.assertEqual((op['type'], op['destination_pairs']), ('restriction', [2]))
+
     def test_all_real_fields(self):
         self.assertEqual(set(EXPECTED),{x['id'] for x in FIXTURE['posts']})
         for p in FIXTURE['posts']:

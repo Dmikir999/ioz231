@@ -20,7 +20,7 @@ CLOCK=re.compile(r'(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?!\d)')
 RANK=r'(?:доц\.|проф\.|ст\.\s*(?:преп\.|пр\.)|асс\.|преподавател[ья])'
 NAME=r'[А-ЯЁ][а-яё]+(?:-[А-ЯЁ][а-яё]+)*'
 TEACHER=re.compile(RANK+r'\s*(?:[А-ЯЁ]\.\s*){0,2}('+NAME+r')',re.I)
-BARE_TEACHER=re.compile(r'\b(?:занятия?|лекция|практика)\s+('+NAME+r')\s+(?:пройдут|пройд[её]т|в\s+ауд|перен[её]с|отмен)',re.I)
+BARE_TEACHER=re.compile(r'\b(?:занятия?|лекция|практика)\s+(?!по\b)('+NAME+r')\s+(?:пройдут|пройд[её]т|в\s+ауд|перен[её]с|отмен)',re.I)
 ROOMS=re.compile(r'\b(?:ауд(?:итори[яиюе]|\.|ории)?|каб(?:инет[еа]|\.)?)\s*№?\s*(\d{3,5}[А-Яа-я]?(?:\s*(?:,|и|/)\s*\d{3,5}[А-Яа-я]?)*)(?!\d)',re.I)
 MOVE=re.compile(r'\bперен[её]с\w*|\bперенос\b',re.I)
 SCHEDULED=re.compile(r'назначен[оыа]|состо[ия]\w*|пройд[её]т|пройдут|будет|будут',re.I)
@@ -206,7 +206,7 @@ def parse_statement(text,header,stamp):
     result['source_dates']=[];result['destination_dates']=[]
     result['teacher_evidence']=[m[0] for m in TEACHER.finditer(syntax)] or (
         [bare_cancel[0]] if bare_cancel else names[:])
-    result['subject_evidence']=re.findall(r'(?:дисциплин[аеуы]|предмет[ау]?)\s*[«"]([^»"]+)[»"]',text,re.I)
+    result['subject_evidence']=re.findall(r'(?:дисциплин[аеуы]|предмет[ау]?|(?:заняти[еяй]|лекци[ияй]|практик[аи])\s+по)\s*[«"]([^»"]+)[»"]',text,re.I)
     def source(fragment):
         result.update(source_date=date_one(fragment,stamp,flags),source_dates=date_values(fragment,stamp),source_pairs=pair_numbers(fragment),source_times=time_values(fragment))
         # Multiple source dates with their own explicit pair numbers.

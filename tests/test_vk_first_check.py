@@ -33,6 +33,12 @@ class FirstCheckTests(unittest.TestCase):
         registry[:] = [dict(post_id=i, status='confirmed') for i in range(1, 47)]
         result = evaluate(manifest, [record])
         self.assertEqual((result['correct'], result['total'], result['passed']), (46, 50, True))
+        registry.append(dict(post_id=47, status='confirmed'))
+        missing_original = dict(record, originals=[p for p in labels if p['id'] != 47])
+        unverified = evaluate(manifest, [missing_original])
+        self.assertFalse(unverified['passed'])
+        self.assertEqual(unverified['counts']['unverified_automatic'], 1)
+        registry.pop()
         # A partial application must fail even when 46 other posts were correct.
         self.schedule['change_history'].append(dict(post_id=47))
         self.assertFalse(evaluate(manifest, [record])['passed'])

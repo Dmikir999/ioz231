@@ -161,7 +161,9 @@ def evaluate(manifest, observations, *, run_replay=False):
                 else:
                     reason = 'Исходная версия публикации отсутствует в архиве этого запуска'
                     # Detect an incorrect mutation even when original evidence is missing.
-                    if any(e['post_id'] == p['id'] for e in schedule['change_history']):
+                    automatic = any(r['post_id'] == p['id'] and r['status'] in ('applied', 'confirmed')
+                                    for r in schedule['change_registry'])
+                    if automatic or any(e['post_id'] == p['id'] for e in schedule['change_history']):
                         observed = 'unverified_automatic' if p['in_scope'] else 'false_positive'
         outcome = observed if on_time or not p['in_scope'] else 'missed'
         if p['in_scope'] and not on_time:
