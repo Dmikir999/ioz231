@@ -639,7 +639,11 @@ def assign_shared_transfers(entries, neighbor, operations):
                                    [SLOTS[p] for p in op['destination_pairs'] if p != pair])
         if alternatives:
             return operations
-        result.append(dict(op, destination_pairs=[pair]))
+        # Keep the allocation visible even if the transfer itself still needs an older snapshot.
+        when = date.fromisoformat(op['destination_date']).strftime('%d.%m')
+        detail = (f"Для ИОЗ-231 подходит занятие {op['teachers'][0]} {when} в {SLOTS[pair]}, "
+                  f"ауд. {op['rooms'][0]}")
+        result.append(dict(op, destination_pairs=[pair], allocation_detail=detail))
     return result
 
 
@@ -703,7 +707,11 @@ def reconcile(entries, post, periods=None, *, previous_base=(), previous_schedul
                                        excel_history=excel_history,announced_at=announced_at)
             report.append({'type':op['type'],'status':'applicable' if n else 'confirmed','affected':n,'reason':reason})
         except ValueError as exc:
-            failed=True;report.append({'type':op['type'],'status':'review','reason':str(exc)})
+            failed = True
+            reason = str(exc)
+            if op.get('allocation_detail'):
+                reason = f"{op['allocation_detail']}. {reason}"
+            report.append({'type': op['type'], 'status': 'review', 'reason': reason})
     if failed:
         return copy.deepcopy(entries),{'status':'review','operations':report}
     status='applicable' if any(item['affected'] for item in report) else 'confirmed'

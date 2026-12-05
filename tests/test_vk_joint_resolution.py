@@ -59,6 +59,8 @@ class JointResolutionTests(unittest.TestCase):
         entries, reviews, links = apply_verified_changes(ours, [self.post], neighbor=peer)
         self.assertFalse(links)
         self.assertTrue(reviews)
+        self.assertIn('09.11 в 18:40, ауд. 3509', reviews[0]['reason'])
+        self.assertIn('09.11 в 20:10, ауд. 3506', reviews[0]['reason'])
         self.assertFalse(any(e.get('changed') for e in entries))
 
     def test_mixed_whole_group_and_dotted_subgroup_is_atomic(self):

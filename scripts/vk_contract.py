@@ -39,6 +39,7 @@ class Operation(ScopedOperation, total=False):
     field: str
     old_value: str
     new_value: str
+    allocation_detail: str
 
 
 class ParsedPost(TypedDict):
