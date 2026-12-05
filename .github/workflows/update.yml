@@ -68,7 +68,20 @@ jobs:
           VK_TOKEN: ${{ secrets.VK_TOKEN }}
           XLSX_DIRECT_URL: ${{ secrets.XLSX_DIRECT_URL }}
           FORCE_SNAPSHOT: ${{ github.event_name == 'workflow_dispatch' && !inputs.recovery_id && '1' || '0' }}
-        run: python -m scripts.engine
+        run: |
+          export VK_IMPORT_REVISION="$(git rev-parse HEAD)"
+          export VK_CODE_TREE="$(git rev-parse HEAD:scripts)"
+          export VK_OBSERVATION_PATH="$RUNNER_TEMP/vk-observation.json.gz"
+          python -m scripts.engine
+      - name: Архив первого обновления для независимой проверки ВК
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: vk-observation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vk-observation.json.gz
+          retention-days: 90
+          if-no-files-found: warn
       - name: Проверить полученные данные
         run: node --test tests/frontend.test.mjs
       - name: Сохранить согласованный снимок

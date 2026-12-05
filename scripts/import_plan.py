@@ -51,6 +51,8 @@ class ExcelCheck:
     pending: dict | None
     warnings: list
     errors: list
+    neighbor: tuple | list = ()
+    workbook_sha256: str | None = None
 
 
 @dataclass(frozen=True)
@@ -62,6 +64,8 @@ class WallCheck:
     pending: dict | None
     warnings: list
     errors: list
+    originals: tuple | list = ()
+    looked_up: tuple | list = ()
 
 
 def compatible_schedule(semester, old):

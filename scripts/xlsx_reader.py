@@ -38,7 +38,7 @@ def _str_cell(cell, shared):
     return node.text
 
 
-def _sheet_rows(blob:bytes, sheet_name='4иоз'):
+def _sheet_rows(blob:bytes, sheet_name='4иоз', *, merged_ranges=None):
     with ZipFile(io.BytesIO(blob)) as z:
         book=ET.fromstring(z.read('xl/workbook.xml'))
         rel_id=None
@@ -61,6 +61,8 @@ def _sheet_rows(blob:bytes, sheet_name='4иоз'):
             for si in strings.findall('x:si',NS):
                 shared.append(''.join(t.text or '' for t in si.findall('.//x:t',NS)))
         root=ET.fromstring(z.read(full_path))
+        if merged_ranges is not None:
+            merged_ranges.update(cell.get('ref') for cell in root.findall('.//x:mergeCell', NS))
         rows={}
         for r in root.findall('.//x:sheetData/x:row',NS):
             num=int(r.get('r'))
@@ -82,7 +84,7 @@ def _segments(text):
     return [part.strip() for part in re.split(r'\s+/\s+',_norm(text)) if part.strip()]
 
 
-def _expand_segment(segment, day_number, start, end, source_row, warnings, periods):
+def _expand_segment(segment, day_number, start, end, source_row, warnings, periods, group=GROUP):
     types=list(TYPE_RX.finditer(segment))
     if not types:
         if DATE_RX.search(segment):warnings.append(f'Строка {source_row}: не определён тип пары; пропущено')
@@ -100,7 +102,7 @@ def _expand_segment(segment, day_number, start, end, source_row, warnings, perio
         # Teacher name belongs to the whole slash-delimited segment, not the date list.
         # A note 'для группы ИОЗ-232' excludes only dates of this lesson kind.
         notes=GROUP_NOTE_RX.findall(section)
-        if notes and '231' not in notes:
+        if notes and group.split('-')[-1] not in notes:
             continue
         for m in DATE_RX.finditer(section):
             dd,mm=map(int,m.groups())
@@ -117,7 +119,7 @@ def _expand_segment(segment, day_number, start, end, source_row, warnings, perio
                 warnings.append(f'Строка {source_row}: проверьте дату {m.group(0)}, учебный период и день недели')
                 continue
             when = candidates[0]
-            item={'group':GROUP,'date':when.isoformat(),'weekday':day_number,'time':start,'end':end,
+            item={'group':group,'date':when.isoformat(),'weekday':day_number,'time':start,'end':end,
                   'subject':subject,'kind':kind[t.group(1).lower()],
                   'teacher':_norm(teacher.group(0)) if teacher else '',
                   'room':room.group(1) if room else '',
@@ -137,7 +139,7 @@ DEFAULT_LAYOUT = {
 }
 
 
-def parse_xlsx(blob:bytes, sheet, periods, layout=None):
+def parse_xlsx(blob:bytes, sheet, periods, layout=None, *, neighbor_entries=None):
     layout={**DEFAULT_LAYOUT, **(layout or {})}
     header=layout['header_row']
     day_col,time_col,group_col,neighbor_col=(layout[k] for k in ('day_column','time_column','group_column','neighbor_column'))
@@ -147,13 +149,15 @@ def parse_xlsx(blob:bytes, sheet, periods, layout=None):
         raise ValueError('Некорректный минимальный размер расписания')
     elective_pairs={a.casefold():b.casefold() for a,b in layout['elective_pairs']}
 
-    rows=_sheet_rows(blob, sheet)
+    merged = set()
+    rows=_sheet_rows(blob, sheet, merged_ranges=merged)
     if _norm(rows.get(header,{}).get(group_col,'')).upper().replace(' ','') != GROUP:
         raise ValueError('Ожидаемая группа ИОЗ-231 не обнаружена в колонке C листа 4иоз')
     if _norm(rows.get(header,{}).get(neighbor_col,'')).upper()!=layout['neighbor_group']:
         raise ValueError('Соседняя группа ИОЗ-232 не найдена в колонке D: формат таблицы изменился')
     day=None;start=end=''
     lessons=[];warnings=[]
+    peer_rows=[];peer_warnings=[]
     for rowno in sorted(rows):
         if rowno<=header:continue
         row=rows[rowno]
@@ -166,6 +170,12 @@ def parse_xlsx(blob:bytes, sheet, periods, layout=None):
             sh,sm,eh,em=map(int,m.groups())
             if sh>23 or eh>23 or sm>59 or em>59:raise ValueError(f'Неизвестный формат времени в строке {rowno}')
             start=f'{sh:02d}:{sm:02d}';end=f'{eh:02d}:{em:02d}'
+        if neighbor_entries is not None and day is not None and start:
+            # Empty D is shared only when OOXML explicitly merges C and D on this row.
+            shared_cell = f'{group_col}{rowno}:{neighbor_col}{rowno}' in merged
+            for segment in _segments(row.get(group_col if shared_cell else neighbor_col, '')):
+                peer_rows.extend(_expand_segment(segment, day, start, end, rowno,
+                                                 peer_warnings, periods, layout['neighbor_group']))
         content=_norm(row.get(group_col,''))
         if not content or content in ('УЧЕБНЫЕ ГРУППЫ','ИОЗ-231'):
             continue
@@ -204,4 +214,6 @@ def parse_xlsx(blob:bytes, sheet, periods, layout=None):
         unique[key]=e
     output=sorted(unique.values(),key=lambda e:(e['date'],e['time'],e['subject']))
     if len(output)<layout['minimum_lessons']:raise ValueError(f'Найдено слишком мало занятий ({len(output)}); импорт остановлен для безопасности')
+    if neighbor_entries is not None and not warnings and not peer_warnings:
+        neighbor_entries.extend(peer_rows)
     return output,warnings
