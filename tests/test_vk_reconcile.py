@@ -31,6 +31,25 @@ class ContextTests(unittest.TestCase):
             self.assertEqual(report['status'], 'review')
             self.assertEqual(result, base)
 
+    def test_date_only_transfer_uses_observed_excel_slots(self):
+        notice = post('#ИОЗ_231 — занятия ст.пр. Водолазова перенесены с субботы 28.03 на субботу 23.05.')
+        stamp = notice['date'] = 1774350000
+        source = lesson('2026-03-28', '15:40', 'Ст.пр. Д.М. Водолазов')
+        second = dict(source, time='17:10')
+        later = [dict(source, date='2026-05-23', time='18:40', end='20:00'),
+                 dict(second, date='2026-05-23', time='20:10', end='21:30')]
+        timeline = [(stamp-60, [source, second]), (stamp+60, later)]
+        rows, result = reconcile(later, notice, excel_history=timeline)
+        self.assertEqual(result['status'], 'applicable')
+        self.assertEqual([(r['time'], r['previous_time']) for r in rows],
+                         [('18:40', '15:40'), ('20:10', '17:10')])
+        for base, history in (([source, second], ()), (later, ()),
+                              (later, [(stamp-120, [source, second]), (stamp-60, later), (stamp+60, later)]),
+                              (later, [(stamp-60, [source, second, later[0]]), (stamp+60, later)])):
+            rows, result = reconcile(base, notice, excel_history=history)
+            self.assertEqual(result['status'], 'review')
+            self.assertEqual(rows, base)
+
     def test_fourth_slot_requires_date_and_interval_from_group_sheet(self):
         notice = post('#ИОЗ_231 — в пятницу 03.04 на IV-V парах пройдут занятия доц. Челноковой '
                       'вместо занятий проф. Ершовой, ауд. 3213.')

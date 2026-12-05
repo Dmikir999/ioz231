@@ -125,7 +125,7 @@ def verify_reflected_transfer(done,op,source,destination,a,b,url,previous_base,p
     return all(same_lesson(p,e) for p,e in zip(sorted(old_source,key=lambda x:x['time']),ordered))
 
 
-def verify_excel_transition(done, op, source, destination, a, b, url, timeline, announced_at):
+def verify_excel_transition(done, op, source, destination, a, b, url, timeline, announced_at, *, after_announcement=False):
     """Find the transition into the Excel state still observed at the destination."""
     if not timeline or not a:
         return False
@@ -142,6 +142,9 @@ def verify_excel_transition(done, op, source, destination, a, b, url, timeline, 
             and same_lesson(row, current)
             for row, current in zip(destination_rows, ordered)
         )
+        if after_announcement and reflected:
+            scoped = target_rows(rows, op, destination, [])
+            reflected = len(scoped) == len(destination_rows) and all(row in scoped for row in destination_rows)
         if reflected and not target_rows(rows, op, source, a):
             newer_stamp = stamp
             continue
@@ -150,6 +153,8 @@ def verify_excel_transition(done, op, source, destination, a, b, url, timeline, 
         # Require adjacent observations close to the announcement. Skipping a
         # contradictory intervening version would confuse repeat lessons with moves.
         day = 24 * 60 * 60
+        if after_announcement and not stamp <= announced_at <= newer_stamp:
+            return False
         if not announced_at - day <= stamp < newer_stamp <= announced_at + day:
             return False
         return verify_reflected_transfer(done, op, source, destination, a, b, url, rows, ())
@@ -529,11 +534,51 @@ def apply_room_or_cancellation(matches, op, a, room, url):
     return len(matches), 'Подтверждено расписанием Excel'
 
 
+def confirm_undated_slots(entries, op, url, timeline, announced_at):
+    """Use observed Excel slots only when a dated bulletin has no destination time."""
+    source, destination = op['source_date'], op['destination_date']
+    if (source == destination or not source or not destination or op['groups'] != [old.GROUP]
+            or len(op['teachers']) != 1 or op['rooms'] or announced_at is None
+            or target_rows(entries, op, source, [])):
+        raise ValueError('Новый номер пары не указан')
+    done = sorted(target_rows(entries, op, destination, []), key=lambda r: r['time'])
+    times = [r['time'] for r in done]
+    if (not times or times != sorted(set(times)) or any(
+            t not in ENDS or r.get('end') != ENDS[t] or r.get('parallel_id') or r.get('changed')
+            for t, r in zip(times, done)) or any(
+                r not in done and r['date'] == destination and r['time'] in times
+                and r.get('group') == old.GROUP and not r.get('cancelled') for r in entries)):
+        raise ValueError('Новые пары не подтверждены однозначно')
+    if not timeline or timeline[-1][0] < announced_at:
+        raise ValueError('Новый номер пары не указан и нет истории Excel после объявления')
+    for stamp, rows in reversed(timeline):
+        if stamp < announced_at - 86400:
+            break
+        if not target_rows(rows, op, source, []):
+            continue
+        if stamp > announced_at:
+            break
+        prior_times = inferred_source_times(op, rows, len(times))
+        explicit = slots(op, 'source')
+        if not prior_times or (explicit and explicit != prior_times):
+            break
+        if verify_excel_transition(done, op, source, destination, prior_times, times, url, timeline, announced_at,
+                                   after_announcement=True):
+            for row, prior in zip(done, prior_times):
+                row.update(previous_date=source, previous_time=prior, changed=True, change_url=url)
+            return len(done), 'Новые часы подтверждены переходом между снимками Excel'
+        break
+    raise ValueError('Новый номер пары не указан и перенос не подтверждён историей Excel')
+
+
 def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),previous_schedule=(),
                       excel_history=(),announced_at=None):
     if op.get('subgroup') or 'ИОЗ-231' not in op.get('groups',[]):
         raise ValueError('Не подтверждена принадлежность подгруппе')
-    unresolved=[x for x in op['flags'] if x not in CONTEXT_FLAGS]
+    date_only_transfer = (op['type'] == 'transfer' and op.get('destination_date')
+                          and not (op['destination_pairs'] or op['destination_times']))
+    unresolved = [x for x in op['flags'] if x not in CONTEXT_FLAGS
+                  and not (date_only_transfer and x == 'Новый номер пары не указан')]
     if unresolved:raise ValueError('; '.join(unresolved))
     typ=op['type']
     # Unhandled qualifiers must not silently broaden the requested mutation.
@@ -551,6 +596,8 @@ def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),pr
     for d in (source,destination):
         if d and periods and not any(a<=date.fromisoformat(d)<=b for a,b in periods):
             raise ValueError('Дата вне учебного периода')
+    if date_only_transfer:
+        return confirm_undated_slots(entries, op, url, excel_history, announced_at)
     source_grid = SLOTS
     source_ends = ENDS
     if 4 in op['source_pairs'] and typ in ('field_replacement', 'room', 'cancel'):
