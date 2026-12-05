@@ -1,7 +1,7 @@
 """Tiny, dependency-free OOXML reader for the published ИОЗ-231 timetable.
 
-Intentionally extracts *only* column C from the verified sheet '4иоз'.
-If the university changes the structure, fail closed rather than display another group.
+Publish the verified ИОЗ-231 timetable from sheet '4иоз'. Optional peer evidence
+is collected separately for VK reconciliation and never yields additional calendar rows.
 """
 from __future__ import annotations
 

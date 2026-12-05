@@ -106,17 +106,34 @@ def evaluate(manifest, observations, *, run_replay=False):
             continue
         tick = first_tick(p['date'])
         at = bisect_left(starts, tick)
-        check = observations[at] if at < len(starts) and starts[at] < tick + 15 * MINUTE else {}
-        outcome = 'missed' if p['in_scope'] else 'unobserved_control'
+        check = observations[at] if at < len(starts) else {}
+        on_time = bool(check) and starts[at] < tick + 15 * MINUTE
+        default = 'missed' if p['in_scope'] else 'unobserved_control'
+        observed = default
         reason = 'Нет проверенного снимка первого обновления'
         if check.get('schedule') and check.get('wall_checked') and check.get('excel_live'):
-            code_versions.add(check.get('code_tree', ''))
             schedule = first_schedule(at)
             if schedule.get('source_live') and schedule.get('vk_ok'):
-                outcome = classify(p, schedule)
-                row = next((r for r in schedule['change_registry'] if r['post_id'] == p['id']), {})
-                reason = row.get('reason') or ('Пост отсутствует в реестре' if outcome == 'missed' else '')
-        outcomes.append({'id': p['id'], 'outcome': outcome, 'reason': reason, 'first_tick': tick})
+                # Check that the actual original was available in this run.
+                # A missing original cannot prove a successful negative control.
+                original = next((r for r in check['originals'] if r['id'] == p['id']
+                                 and r.get('date') == p['date']), None)
+                if original and (original.get('edited') or 0) == p.get('edited', 0):
+                    code_versions.add(check.get('code_tree', ''))
+                    observed = classify(p, schedule)
+                    row = next((r for r in schedule['change_registry'] if r['post_id'] == p['id']), {})
+                    reason = row.get('reason') or ('Пост отсутствует в реестре' if observed == 'missed' else '')
+                else:
+                    reason = 'Исходная версия публикации отсутствует в архиве этого запуска'
+                    # Detect an incorrect mutation even when original evidence is missing.
+                    if any(e['post_id'] == p['id'] for e in schedule['change_history']):
+                        observed = 'unverified_automatic' if p['in_scope'] else 'false_positive'
+        outcome = observed if on_time or not p['in_scope'] else 'missed'
+        if p['in_scope'] and not on_time:
+            reason = 'Плановый импорт пропустил первое 15-минутное окно'
+        outcomes.append({'id': p['id'], 'outcome': outcome, 'reason': reason, 'first_tick': tick,
+                         'first_observed_outcome': observed, 'on_time': on_time,
+                         'delay_minutes': round((starts[at] - p['date']) / MINUTE, 1) if check else None})
         positives += int(p['in_scope'])
         if positives == 50:
             cutoff = p['date']
@@ -127,7 +144,9 @@ def evaluate(manifest, observations, *, run_replay=False):
     blocked = (unclassified or manifest.get('source_verified') is not True or not manifest.get('source')
                or counts['unknown_scope'] or counts['unobserved_control']
                or (not run_replay and (len(code_versions) != 1 or '' in code_versions)))
-    passed = (not blocked and positives == 50 and counts['correct_automatic'] >= 46
+    observed_errors = any(r.get('first_observed_outcome') in
+                          ('incorrect_automatic', 'unverified_automatic', 'false_positive') for r in outcomes)
+    passed = (not blocked and not observed_errors and positives == 50 and counts['correct_automatic'] >= 46
               and not any(counts[k] for k in ('incorrect_automatic', 'unverified_automatic', 'false_positive')))
     return dict(total=positives, correct=counts['correct_automatic'],
                 rate=counts['correct_automatic']/positives if positives else None,
@@ -158,7 +177,7 @@ def main():
         # Keep the whole semester index small. Load full evidence only for scored runs.
         records.append(dict(path=path, trigger=record['trigger'], attempt=record.get('attempt', 1),
                             started_epoch=record['started_epoch'],
-                            originals=[{k: p[k] for k in ('id', 'date') if k in p} for p in record['originals']],
+                            originals=[{k: p[k] for k in ('id', 'date', 'edited') if k in p} for p in record['originals']],
                             wall_checked=record['wall_checked'], excel_live=record['excel_live'],
                             code_tree=record.get('code_tree', ''), schedule=bool(record.get('schedule'))))
     result = evaluate(json.loads(args.manifest.read_text()), records, run_replay=bool(args.replay_with))
