@@ -25,7 +25,7 @@ jobs:
       - name: Собрать исходную ленту для независимой разметки
         env:
           VK_TOKEN: ${{ secrets.VK_TOKEN }}
-          SINCE: ${{ inputs.since || (github.event_name == 'pull_request' && '2025-12-06') }}
+          SINCE: ${{ inputs.since }}
         run: |
           python - <<'PY'
           import json, os
