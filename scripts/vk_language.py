@@ -359,7 +359,7 @@ def parse_statement(text,header,stamp):
     elif result['type'] in ('scheduled','restriction'):
         if not result['destination_date']:flags.append('Дата не указана')
     elif result['type'] not in ('pending','reference','notice','withdrawal','denial','limited_negation','comparison_review') and not result['source_date']:flags.append('Дата не указана')
-    if not names and result['type']=='room' and not result['source_pairs'] and not result['source_times']:
+    if not names and result['type']=='room' and not (result['source_pairs'] or result['source_times'] or result['subject_evidence']):
         flags.append('Преподаватель или номер пары не указан')
     # Conditional or tentative announcements are not confirmed timetable changes.
     if re.search(r'\b(?:предварительно|ориентировочно|возможно|под\s+вопросом|при\s+условии|в\s+случае|планируется|если)\b',header+' '+text,re.I):

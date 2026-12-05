@@ -28,6 +28,16 @@ def normalized_teacher_name(value):
     return ' '.join(value.casefold().replace('ё', 'е').split())
 
 
+def subject_forms(value):
+    name = value.casefold().strip()
+    forms = {name}
+    # The complete Excel title is inflected after "по": Английский язык → Английскому языку.
+    language = re.fullmatch(r'([а-яё]+ск)ий язык', name)
+    if language:
+        forms.add(language[1] + 'ому языку')
+    return forms
+
+
 def target_rows(entries,op,day,wanted, *, group=old.GROUP):
     pool=[e for e in entries if e.get('group')==group and not e.get('cancelled') and e['date']==day]
     teacher_names=op['teachers']
@@ -51,7 +61,7 @@ def target_rows(entries,op,day,wanted, *, group=old.GROUP):
         pool=[e for e in pool if needle in e.get('kind','').casefold()]
     if op.get('subject_evidence'):
         subjects={x.casefold().strip() for x in op['subject_evidence']}
-        pool=[e for e in pool if e.get('subject','').casefold().strip() in subjects]
+        pool=[e for e in pool if subject_forms(e.get('subject','')) & subjects]
     if wanted:pool=[e for e in pool if e['time'] in wanted]
     if teacher_names and identities-{e.get('teacher') for e in pool}:return []
     return pool
@@ -485,7 +495,7 @@ def apply_room_or_cancellation(matches, op, a, room, url):
     if (
         typ == 'room'
         and not op['teachers']
-        and (len(matches) != len(a) or any(e.get('parallel_id') for e in matches))
+        and (len(matches) != (len(a) or 1) or any(e.get('parallel_id') for e in matches))
     ):
         raise ValueError('Смена аудитории по дисциплине неоднозначна')
     if typ == 'room' and not room:
@@ -544,10 +554,17 @@ def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),pr
     if typ=='transfer' and source==destination and a and set(a)==set(b):raise ValueError('Исходные и новые пары совпадают')
     if typ=='transfer' and any(t not in ENDS for t in b):raise ValueError('Новое время не подтверждено сеткой пар ИОЗ-231')
     if typ=='transfer' and not op['teachers']:raise ValueError('Не указан преподаватель изменения')
-    if typ=='room' and not op['teachers'] and not (a and len(op['groups'])==1 and op.get('subject_evidence')):
+    subject_room = typ == 'room' and op['groups'] == [old.GROUP] and len(op.get('subject_evidence', [])) == 1
+    if subject_room and not a and not op['teachers']:
+        # A missing slot is safe only for an unqualified room assignment.
+        subject_room = bool(re.fullmatch(
+            r'(?:сегодня|завтра|послезавтра|\d{1,2}[./]\d{1,2}(?:[./]\d{4})?)\s+'
+            r'заняти[ея]\s+по\s+[«"][^»"]+[»"]\s+пройд(?:ут|[её]т)\s+в\s+ауд\.\s*\d{3,5}[А-Яа-я]?[.!]?',
+            op['text'].strip(), re.I))
+    if typ=='room' and not op['teachers'] and not subject_room:
         raise ValueError('Не указан преподаватель изменения')
     if typ=='cancel' and not op['teachers'] and not op.get('all_day') and not (a and len(op['groups'])==1 and re.match(r'^\s*(?:[IVX]+|\d+)\s*[-–]?\s*(?:я\s+)?пара\b',op['text'],re.I)):raise ValueError('Не указано, чьи занятия отменены')
-    if not op['teachers'] and not (a or op.get('all_day')):raise ValueError('Не определена исходная запись')
+    if not op['teachers'] and not (a or op.get('all_day') or subject_room):raise ValueError('Не определена исходная запись')
     if len(op['rooms'])>1:raise ValueError('Не определено распределение аудиторий')
     if any(t not in ENDS for t in a+b):raise ValueError('Время не подтверждено сеткой пар ИОЗ-231')
     room=op['rooms'][0] if op['rooms'] else None

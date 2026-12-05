@@ -11,6 +11,18 @@ def lesson(day,time,teacher='Доц. И.А. Нидерман'):
     return dict(group='ИОЗ-231',date=day,time=time,end='',teacher=teacher,subject='История',kind='Лекция',room='3406')
 
 class ContextTests(unittest.TestCase):
+    def test_room_for_quoted_subject_without_slot(self):
+        notice = post('#ИОЗ_231 — завтра занятия по "Английскому языку" пройдут в ауд. 3604.')
+        course = dict(lesson('2026-11-27', '17:10'), subject='Английский язык')
+        other = dict(course, time='18:40', subject='Английский язык в школе')
+        result, report = reconcile([course, other], notice)
+        self.assertEqual(report['status'], 'applicable')
+        self.assertEqual([r['room'] for r in result], ['3604', '3406'])
+        for base in ([other], [course, dict(course, time='18:40')], [dict(course, parallel_id='p')]):
+            result, report = reconcile(base, notice)
+            self.assertEqual(report['status'], 'review')
+            self.assertEqual(result, base)
+
     def test_infer_source_slot(self):
         base=[lesson('2026-12-11','20:10')]
         result,report=reconcile(base,post('#ИОЗ_231 — занятие доц. Нидерман перенесено с пятницы 11.12 на пятницу 27.11, VII пара.'))
