@@ -782,6 +782,34 @@ def split_respective_rooms(clause, header, stamp):
     return result if result[0]['teachers'] != result[1]['teachers'] else None
 
 
+PARALLEL_ROOM_APPOINTMENTS = re.compile(
+    r'(?:занятия\s+)?(?P<when>\d{1,2}\.\d{1,2}(?:\.\d{4})?)\s+занятия\s+'
+    r'(?P<first>'+NAMED_TEACHER+r')\s+и\s+(?P<second>'+NAMED_TEACHER+r')\s+'
+    +SLOT_PREDICATE+r'\s+(?P<parallel>'+NAMED_SLOT+r')\s*'
+    r'\(ауд\.\s*(?P<room1>'+ROOM_NUMBER+r')\s+и\s+(?P<room2>'+ROOM_NUMBER+r')\s+соответственно\),\s*'
+    r'а\s+занятия\s+(?P<third>'+NAMED_TEACHER+r')\s+'+SLOT_PREDICATE+r'\s+'
+    r'(?P<separate>'+NAMED_SLOT+r')\s*\(ауд\.\s*(?P<room3>'+ROOM_NUMBER+r')\)[.!]?',re.I)
+
+
+def split_parallel_room_appointments(clause, header, stamp):
+    match = PARALLEL_ROOM_APPOINTMENTS.fullmatch(outside_quotes(clause))
+    if not match or len(pair_numbers(match['parallel'])) != 1:
+        return None
+    appointments = (('first', 'parallel', 'room1'), ('second', 'parallel', 'room2'),
+                    ('third', 'separate', 'room3'))
+    result = []
+    for teacher, slots, room in appointments:
+        statement = f"{match['when']} занятия {match[teacher]} пройдут {match[slots]}, ауд. {match[room]}"
+        op = parse_statement(statement, header, stamp)
+        if op['type'] != 'scheduled' or len(op['teachers']) != 1:
+            return None
+        reason = 'Распределение параллельных занятий по подгруппам требует сверки'
+        op['flags'].append(reason)
+        op['text_issues'].append(reason)
+        result.append(op)
+    return result
+
+
 def parse_post(post) -> ParsedPost:
     operations=[];unparsed=[]
     for block in blocks(normalize(post.get('text',''))):
@@ -830,7 +858,8 @@ def parse_post(post) -> ParsedPost:
                 if not clause_sub and re.search(r'\bподгрупп\w*\b',syntax,re.I):
                     clause_sub='неуточнённая подгруппа'
                 mixed = (recurring_cancellation(clause, header, post['date'])
-                         or split_respective_rooms(clause, header, post['date'])) if not scope_issue else None
+                         or split_respective_rooms(clause, header, post['date'])
+                         or split_parallel_room_appointments(clause, header, post['date'])) if not scope_issue else None
                 if mixed:
                     operations.extend(dict(op,groups=clause_groups,subgroup=clause_sub,
                                            text=statement,evidence=block.evidence(statement)) for op in mixed)

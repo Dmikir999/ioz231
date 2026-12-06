@@ -7,6 +7,31 @@ from tests.test_vk_reconcile import lesson, post
 
 
 class ScopedBlockTests(unittest.TestCase):
+    def test_plural_scope_and_trailing_subgroup_qualifier(self):
+        multi = post('#ИОЗ_231, подгруппы 3 и 5 — занятия асс. Андреева перенесены '
+                     'с вторника 08.12 на понедельник 07.12 в той же последовательности, ауд. 3404.')
+        op, = parse_post(multi)['operations']
+        self.assertEqual(op['subgroup'], 'подгруппы 3, 5')
+        shared = post('#ИОЗ_231, #ИОЗ_252, подгруппа 2 — на III паре в среду 11.11 '
+                      'пройдёт занятие ст.пр. Тарапаты.')
+        operations = parse_post(shared)['operations']
+        self.assertEqual([(op['groups'], op['subgroup']) for op in operations],
+                         [(['ИОЗ-231'], 'подгруппа 2'), (['ИОЗ-252'], 'подгруппа 2')])
+        rows = [lesson('2026-11-11', '15:40', 'Ст.пр. Тарапаты')]
+        result, report = reconcile(rows, shared)
+        self.assertEqual((result, report['status']), (rows, 'review'))
+
+    def test_parallel_appointments_keep_each_room_with_its_teacher(self):
+        item = post('#ИОЗ_231 — занятия 03.12 занятия доц. Яковлевой и асс. Забабуркиной '
+                    'пройдут на I паре (ауд. 2204 и 2207 соответственно), а занятия '
+                    'доц. Зверева пройдут на II-III парах (ауд. 3304).')
+        parsed = parse_post(item)
+        self.assertEqual([(o['teachers'], o['destination_pairs'], o['rooms'])
+                          for o in parsed['operations']],
+                         [(['Яковлевой'], [1], ['2204']), (['Забабуркиной'], [1], ['2207']),
+                          (['Зверева'], [2, 3], ['3304'])])
+        self.assertTrue(parsed['requires_review'])
+
     def test_real_mixed_room_bulletin_does_not_cross_group_boundaries(self):
         # VK wall -70091881, post 20399. Two labels share the same printed line.
         text=('🦢 Изменение аудиторий на понедельник, 9 ноября:\n\n'
