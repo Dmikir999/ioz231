@@ -51,6 +51,110 @@ def snapshot(op):
             op['destination_date'][5:] if op['destination_date'] else None,op['destination_pairs'],op['rooms'])
 
 class RealBulletinTests(unittest.TestCase):
+    def test_respective_rooms_are_attributed_without_applying_unknown_slots(self):
+        post = dict(id=19856, date=1774000000, owner_id=-70091881,
+                    text='#ИОЗ_231, #ИОЗ_242 — занятия ст.пр. Водолазова и проф. Вяземского '
+                         'перенесены с субботы 04.04 на субботу 11.04, ауд. 2310 и 3509 соответственно.')
+        result = parse_post(post)
+        self.assertEqual([(o['teachers'], o['rooms'], o['destination_dates']) for o in result['operations']],
+                         [(['Водолазова'], ['2310'], ['2026-04-11']), (['Вяземского'], ['3509'], ['2026-04-11'])])
+        self.assertTrue(result['requires_review'])
+        self.assertEqual(pair_numbers('на IV-е пары'), [4])
+
+    def test_destination_matrix_separates_common_and_group_lessons(self):
+        post = dict(id=20006, date=1779000000, owner_id=-70091881,
+                    text='#ИОЗ_231, #ИОЗ_222 — перенесены занятия с понедельника 01.06 на четверг 21.05: '
+                         'V пара — семинар с ИОЗ-222 доц. Калабуховой, ауд. 3207; '
+                         'VI пара — лекция доц. Калабуховой для всех групп, ауд. 3207; '
+                         'VII пара — семинар с ИОЗ-231 доц. Закирова, ауд. 3215.')
+        result = parse_post(post)
+        self.assertFalse(result['unparsed'])
+        self.assertEqual([(o['groups'], o['destination_pairs'], o['rooms']) for o in result['operations']],
+                         [(['ИОЗ-222'], [5], ['3207']), (['ИОЗ-231', 'ИОЗ-222'], [6], ['3207']),
+                          (['ИОЗ-231'], [7], ['3215'])])
+        self.assertTrue(result['requires_review'])
+        self.assertTrue(all('Требуется сверить исходные пары составного переноса' in o['flags']
+                            for o in result['operations']))
+        unknown = dict(post, text=post['text'].replace('семинар с ИОЗ-222', 'семинар с ИОЗ-241'))
+        self.assertTrue(parse_post(unknown)['unparsed'])
+
+    def test_new_sentence_with_its_own_date_and_slot(self):
+        post = dict(id=20295, date=1791300000, owner_id=-70091881,
+                    text='#ИОЗ_231, подгруппа 4 — в среду 14.10 пройдёт одно занятие доц. Пучковой '
+                         'на III паре, ауд. 3406. В среду 23.12 пройдут занятия доц. Пучковой на III-IV парах.')
+        result = parse_post(post)
+        self.assertEqual([(o['destination_dates'], o['destination_pairs'], o['rooms'], o['subgroup'])
+                          for o in result['operations']],
+                         [(['2026-10-14'], [3], ['3406'], 'подгруппа 4'),
+                          (['2026-12-23'], [3, 4], [], 'подгруппа 4')])
+
+    def test_exam_does_not_supply_transfer_date_and_relative_weekday_is_local(self):
+        from datetime import datetime
+        from scripts.domain import TZ
+        post = dict(id=19660, date=int(datetime(2025, 12, 22, 16, tzinfo=TZ).timestamp()),
+                    owner_id=-70091881,
+                    text='#ИОЗ_231 — занятия доц. Королева перенесены с субботы 27.12.2025 '
+                         'на четверг 25.12, I-II пары, ауд. 3205. Зачётные занятия вернулись '
+                         'на пятницу 26.12.\nВ связи с этим занятие доц. Челноковой в этот '
+                         'четверг пройдёт на IV паре в ауд. 3607.')
+        result = parse_post(post)
+        first, second = result['operations']
+        self.assertEqual(first['destination_dates'], ['2025-12-25'])
+        self.assertEqual((second['destination_dates'], second['destination_pairs']), (['2025-12-25'], [4]))
+        self.assertTrue(result['requires_review'])
+        self.assertTrue(result['unparsed'][0]['text'].startswith('Зачётные занятия'))
+        post['date'] = int(datetime(2025, 12, 26, 11, tzinfo=TZ).timestamp())
+        late = parse_post(post)
+        self.assertTrue(any('Относительный день недели уже прошёл' in x['reason'] for x in late['unparsed']))
+
+    def test_exam_sentence_does_not_change_source_date(self):
+        post = dict(id=20018, date=1779000000, owner_id=-70091881,
+                    text='#ИОЗ_231 — 02.06 (вторник) назначены занятия доц. Шевченко '
+                         '(вместо 09.06). Зачет у группы 11.06!')
+        result = parse_post(post)
+        op, = result['operations']
+        self.assertEqual(op['source_dates'], ['2026-06-09'])
+        self.assertEqual(op['destination_dates'], ['2026-06-02'])
+        self.assertTrue(result['requires_review'])
+
+    def test_two_named_appointments_preserve_slot_and_room_per_teacher(self):
+        post = dict(id=19803, date=1774000000, owner_id=-70091881,
+                    text='#ИОЗ_231 — в среду 25.03 занятия доц. Рагимовой пройдут на IV-V парах '
+                         'в ауд. 3403, а занятия ст.пр. Пыхтиной на VI-VII парах в ауд. 3604.')
+        result = parse_post(post)
+        self.assertFalse(result['unparsed'])
+        self.assertEqual([(o['teachers'], o['destination_dates'], o['destination_pairs'], o['rooms'])
+                          for o in result['operations']],
+                         [(['Рагимовой'], ['2026-03-25'], [4, 5], ['3403']),
+                          (['Пыхтиной'], ['2026-03-25'], [6, 7], ['3604'])])
+
+    def test_two_transfers_inherit_only_the_predicate(self):
+        post = dict(id=19951, date=1777000000, owner_id=-70091881,
+                    text='#ИОЗ_231 — занятие проф. Жукоцкой перенесено с четверга 07.05 на четверг '
+                         '21.05, IV пара, а занятие доц. Сахаровой с четверга 07.05 на четверг '
+                         '28.05, I пара.')
+        result = parse_post(post)
+        self.assertFalse(result['unparsed'])
+        self.assertEqual([(o['teachers'], o['source_dates'], o['destination_dates'], o['destination_pairs'])
+                          for o in result['operations']],
+                         [(['Жукоцкой'], ['2026-05-07'], ['2026-05-21'], [4]),
+                          (['Сахаровой'], ['2026-05-07'], ['2026-05-28'], [1])])
+
+    def test_cancellation_mentions_illness_without_second_teacher(self):
+        post = dict(id=19757, date=1771876800, owner_id=-70091881,
+                    text='#ИОЗ_231 — 24.02 занятий доц. Баженовой в связи с болезнью преподавателя не будет.')
+        op, = parse_post(post)['operations']
+        self.assertEqual(op['teachers'], ['Баженовой'])
+        self.assertEqual(op['type'], 'cancel')
+
+    def test_quoted_course_after_preposition(self):
+        post = dict(id=19865, date=1777000000, owner_id=-70091881,
+                    text='❗ #ИОЗ_231 — во вторник 28.04 занятия по "Практическому курсу..." пройдут только на II паре.')
+        op, = parse_post(post)['operations']
+        self.assertEqual(op['teachers'], [])
+        self.assertEqual(op['subject_evidence'], ['Практическому курсу...'])
+        self.assertEqual((op['type'], op['destination_pairs']), ('restriction', [2]))
+
     def test_all_real_fields(self):
         self.assertEqual(set(EXPECTED),{x['id'] for x in FIXTURE['posts']})
         for p in FIXTURE['posts']:
