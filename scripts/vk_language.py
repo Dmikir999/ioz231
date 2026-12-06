@@ -524,7 +524,7 @@ def split_clauses(body,header):
 NAMED_GROUP = re.compile(r'\bгрупп(?:а|ы|ой|е|у)\s+#?'+GROUP_ID+r'\b', re.I)
 WRITTEN_GROUP = re.compile(r'\b[А-ЯЁA-Z]{2,}[-_]\d{1,3}(?:\.\d+)?[мМзЗ]?\b', re.I)
 GROUP_SLOT = re.compile(PAIR_RX.pattern + r'\s+(?:с\s+группой|для\s+группы)\s+'
-                        r'(?P<group>'+GROUP_ID+r')\b', re.I)
+                        r'(?P<group>'+GROUP_ID+r'|[А-ЯЁA-Z]{2,})\b', re.I)
 # A bare group may qualify one named lesson under a cohort heading, but a
 # mention in prose or a quoted title cannot override the structural scope.
 INLINE_LESSON_GROUP = re.compile(
@@ -561,7 +561,7 @@ def assigned_group_slots(op, fragment):
     if room:
         if room.end() != len(remaining) or len(op['rooms']) != 1:
             raise ValueError(error)
-        remaining = remaining[:room.start()].rstrip(' ,')
+        remaining = remaining[:room.start()].rstrip(' ,.')
     arms = re.split(r'\s*(?:,|\s+и\s+)\s*', remaining)
     result = []
     seen = set()
@@ -570,6 +570,11 @@ def assigned_group_slots(op, fragment):
         if not match:
             raise ValueError(error)
         group = group_id(match['group'])
+        if group not in op['groups'] and re.fullmatch(r'[А-ЯЁA-Z]{2,}', group):
+            candidates = [name for name in op['groups'] if name.split('-', 1)[0] == group]
+            if len(candidates) != 1:
+                raise ValueError(error)
+            group = candidates[0]
         if group in seen or group not in op['groups']:
             raise ValueError(error)
         seen.add(group)

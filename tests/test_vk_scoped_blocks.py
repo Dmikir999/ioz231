@@ -7,6 +7,20 @@ from tests.test_vk_reconcile import lesson, post
 
 
 class ScopedBlockTests(unittest.TestCase):
+    def test_short_group_name_requires_unique_explicit_heading(self):
+        item = post('#СОЦ_251, #ИОЗ_231 — занятия доц. Кокаревой переносятся с субботы 23.05 '
+                    'на понедельник 01.06: I-II пары для группы СОЦ, III-IV пары для группы ИОЗ-231. Ауд. 3213.')
+        item['date'] = 1779600000
+        parsed = parse_post(item)
+        self.assertFalse(parsed['unparsed'])
+        self.assertEqual([(o['groups'], o['destination_pairs'], o['rooms']) for o in parsed['operations']],
+                         [(['СОЦ-251'], [1, 2], []), (['ИОЗ-231'], [3, 4], ['3213'])])
+        for label in ('#СОЦ_251, #СОЦ_252, #ИОЗ_231', '#ИСТ_251, #ИОЗ_231'):
+            ambiguous = dict(item, text=item['text'].replace('#СОЦ_251, #ИОЗ_231', label))
+            result = parse_post(ambiguous)
+            self.assertFalse(result['operations'])
+            self.assertTrue(result['requires_review'])
+
     def test_plural_scope_and_trailing_subgroup_qualifier(self):
         multi = post('#ИОЗ_231, подгруппы 3 и 5 — занятия асс. Андреева перенесены '
                      'с вторника 08.12 на понедельник 07.12 в той же последовательности, ауд. 3404.')
