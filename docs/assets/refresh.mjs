@@ -28,16 +28,44 @@ function resetPull(settle=true){
  if(duration)refreshCollapseTimer=setTimeout(finish,duration);else finish();
  return duration;
 }
-async function hasNewInterface(){
- if(navigator.onLine===false)return false;
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),2200);
- try{
-  const response=await fetch('./index.html?interface='+Date.now(),{cache:'no-store',signal:controller.signal});
-  if(!response.ok)return false;
-  const next=new DOMParser().parseFromString(await response.text(),'text/html');
-  const build=next.querySelector('meta[name="app-build"]')?.content;
-  return Boolean(build&&build!=='dev'&&build!==initialBuild);
- }catch{return false}finally{clearTimeout(timeout)}
+let interfaceProbe=null,lastInterfaceProbe=-Infinity;
+function probeInterface(minAge=0){
+ if(!initialBuild||initialBuild==='dev'||navigator.onLine===false)return Promise.resolve(null);
+ if(interfaceProbe)return interfaceProbe;
+ if(Date.now()-lastInterfaceProbe<minAge)return Promise.resolve(null);
+ lastInterfaceProbe=Date.now();
+ interfaceProbe=(async()=>{
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);
+  try{
+   const response=await fetch('./index.html?interface='+Date.now(),{cache:'no-store',signal:controller.signal});
+   if(!response.ok)return null;
+   const next=new DOMParser().parseFromString(await response.text(),'text/html');
+   const build=next.querySelector('meta[name="app-build"]')?.content;
+   return /^[a-f0-9]{16}$/.test(build||'')&&build!==initialBuild?build:null;
+  }catch{return null}finally{clearTimeout(timeout)}
+ })().finally(()=>{interfaceProbe=null});
+ return interfaceProbe;
+}
+function interfaceURL(build,retry=false){
+ const url=new URL(window.location.href);
+ if(url.searchParams.get('v')===build){
+  if(!retry)return null; // No automatic reload loop if the site still serves an old shell.
+  url.searchParams.set('retry',String(Date.now()));
+ }else{
+  url.searchParams.set('v',build);url.searchParams.delete('retry');
+ }
+ return url.href;
+}
+function safeToReload(){
+ return !document.hidden&&!refreshBusy&&!pullGesture&&!navigator.userActivation?.isActive&&
+  !document.querySelector('dialog[open],#monthModes:not([hidden]),#calendarSubjectStrip[data-open=true]');
+}
+async function checkInterfaceOnResume(minAge=30000){
+ if(!safeToReload())return;
+ const build=await probeInterface(minAge);
+ if(!build||!safeToReload())return;
+ const url=interfaceURL(build);
+ if(url){saveSelectedDate();window.location.replace(url)}
 }
 async function startRefresh(showRing=true,checkInterface=false){
  if(refreshBusy)return;
@@ -51,13 +79,12 @@ async function startRefresh(showRing=true,checkInterface=false){
   setRefreshProgress(1);setRefreshSpace(REFRESH_HOLD,true);
  }else resetPull(false);
  try{
-  const versionCheck=checkInterface?hasNewInterface():Promise.resolve(false);
+  const versionCheck=checkInterface?probeInterface():Promise.resolve(null);
   const ok=await load();
   const newInterface=await versionCheck;
   if(newInterface){
    saveSelectedDate();$('refreshStatus').textContent='Доступна новая версия приложения';
-   const url=new URL(window.location.href);url.searchParams.set('v',String(Date.now()));
-   reloadUrl=url.href;return;
+   reloadUrl=interfaceURL(newInterface,true);return;
   }
   if(showRing){
    if(!reducedMotion())await waitRefresh(Math.max(0,300-(performance.now()-began)));
@@ -119,5 +146,5 @@ document.addEventListener('click',event=>{
  if(event.detail!==0&&Date.now()<pullSuppressUntil){event.preventDefault();event.stopPropagation()}
 },true);
 
- return {startRefresh, isBusy:()=>refreshBusy};
+ return {startRefresh,checkInterfaceOnResume,isBusy:()=>refreshBusy};
 }
