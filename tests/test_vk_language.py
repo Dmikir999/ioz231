@@ -78,6 +78,16 @@ class RealBulletinTests(unittest.TestCase):
         unknown = dict(post, text=post['text'].replace('семинар с ИОЗ-222', 'семинар с ИОЗ-241'))
         self.assertTrue(parse_post(unknown)['unparsed'])
 
+    def test_new_sentence_with_its_own_date_and_slot(self):
+        post = dict(id=20295, date=1791300000, owner_id=-70091881,
+                    text='#ИОЗ_231, подгруппа 4 — в среду 14.10 пройдёт одно занятие доц. Пучковой '
+                         'на III паре, ауд. 3406. В среду 23.12 пройдут занятия доц. Пучковой на III-IV парах.')
+        result = parse_post(post)
+        self.assertEqual([(o['destination_dates'], o['destination_pairs'], o['rooms'], o['subgroup'])
+                          for o in result['operations']],
+                         [(['2026-10-14'], [3], ['3406'], 'подгруппа 4'),
+                          (['2026-12-23'], [3, 4], [], 'подгруппа 4')])
+
     def test_exam_does_not_supply_transfer_date_and_relative_weekday_is_local(self):
         from datetime import datetime
         from scripts.domain import TZ
