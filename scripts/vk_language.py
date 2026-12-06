@@ -165,6 +165,12 @@ ROOM_CONTRAST = (
 NAMED_TEACHER = RANK + r'\s*(?:[А-ЯЁ]\.\s*){0,2}' + NAME
 TEACHER_SWITCH = re.compile(r'\bвместо\s+('+NAMED_TEACHER+r')\s+занятие\s+'
                             r'провед[её]т\s+('+NAMED_TEACHER+r')\s*[.!]?$', re.I)
+TEACHER_CONTRAST = (
+    re.compile(r'\bзанятие\s+провед[её]т\s+(?P<new>'+NAMED_TEACHER+r')\s*,\s*а\s+не\s+'
+               r'(?P<old>'+NAMED_TEACHER+r')\s*[.!]?$',re.I),
+    re.compile(r'\bзанятие\s+провед[её]т\s+не\s+(?P<old>'+NAMED_TEACHER+r')\s*,\s*а\s+'
+               r'(?P<new>'+NAMED_TEACHER+r')\s*[.!]?$',re.I),
+)
 
 
 def slot_prefix(text):
@@ -223,6 +229,7 @@ def parse_statement(text,header,stamp):
     switch = ROOM_SWITCH.search(syntax) or TEACHER_SWITCH.search(syntax)
     negative=negative_scope(text,header)
     room_contrast=next((m for pattern in ROOM_CONTRAST if (m:=pattern.search(syntax))),None)
+    teacher_contrast=next((m for pattern in TEACHER_CONTRAST if (m:=pattern.search(syntax))),None)
     if negative:
         intent, evidence, reason=negative
         result.update(type=intent,intent_evidence=evidence)
@@ -243,6 +250,11 @@ def parse_statement(text,header,stamp):
         source(syntax[:room_contrast.start()])
         if not result['source_dates']:
             result['source_date']=date_one(header,stamp,flags)
+    elif teacher_contrast and slot_prefix(syntax[:teacher_contrast.start()]):
+        result.update(type='field_replacement',field='teacher',
+                      old_value=teacher_contrast['old'],new_value=teacher_contrast['new'])
+        flags.clear()  # The exact grammar assigns both names to distinct roles.
+        source(syntax[:teacher_contrast.start()])
     elif switch and slot_prefix(text[:switch.start()]):
         field = 'room' if switch.re is ROOM_SWITCH else 'teacher'
         result.update(type='field_replacement', field=field, old_value=switch[1], new_value=switch[2])
