@@ -33,12 +33,15 @@ DAY_NAMES=(
     ('воскресенье','воскресенья'))
 WEEKDAY_INDEX={word:index for index,words in enumerate(DAY_NAMES) for word in words}
 WEEKDAY_WORD=r'(?:'+'|'.join(WEEKDAY_INDEX)+r')'
+THIS_WEEKDAY = re.compile(
+    r'\b(?:в|во)\s+(?:этот|эту)\s+(?P<weekday>понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье)\b',
+    re.I)
 NUMERIC_DATE=r'(?<!\d)\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?(?!\d)'
 WEEKDAY_CLUSTER=re.compile(
     r'(?P<dates>'+NUMERIC_DATE+r'(?:\s*(?:,|\bи\b)\s*'+NUMERIC_DATE+r')*)'
     r'\s*\(\s*(?P<weekday>'+WEEKDAY_WORD+r')\s*\)',re.I)
 
-SENTENCE=re.compile(r';|\n+|(?<=\.)(?<!практ\.)(?<!лекц\.)(?<!доц\.)(?<!проф\.)(?<!ст\.пр\.)(?<!ст\. пр\.)(?<!преп\.)(?<!ауд\.)\s+(?=(?:Так\s+же\s+заняти|Практ|Лекц|Заняти|Пара|Все\s+заняти|Вместо|Отмена|Перенос|Зач[её]т\s+у\s+группы))',re.I)
+SENTENCE=re.compile(r';|\n+|(?<=\.)(?<!практ\.)(?<!лекц\.)(?<!доц\.)(?<!проф\.)(?<!ст\.пр\.)(?<!ст\. пр\.)(?<!преп\.)(?<!ауд\.)\s+(?=(?:Так\s+же\s+заняти|Практ|Лекц|Заняти|Пара|Все\s+заняти|Вместо|Отмена|Перенос|Зач[её]т\s+у\s+группы|Зач[её]тные\s+занятия))',re.I)
 
 def normalize(text):
     text=old.clean_vk_text(text)
@@ -103,6 +106,11 @@ def date_values(text,stamp):
                 out.append(candidates[0].isoformat())
     for word,delta in [('сегодня',0),('завтра',1),('послезавтра',2)]:
         if re.search(r'\b'+word+r'\b',text,re.I):out.append((ref+timedelta(days=delta)).isoformat())
+    for match in THIS_WEEKDAY.finditer(text):
+        delta = WEEKDAY_INDEX[match['weekday'].casefold()] - ref.weekday()
+        if delta < 0:
+            raise ValueError('Относительный день недели уже прошёл; нужна явная дата')
+        out.append((ref + timedelta(days=delta)).isoformat())
     return list(dict.fromkeys(out))
 
 def date_one(text,stamp,flags):

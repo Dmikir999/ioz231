@@ -78,6 +78,25 @@ class RealBulletinTests(unittest.TestCase):
         unknown = dict(post, text=post['text'].replace('семинар с ИОЗ-222', 'семинар с ИОЗ-241'))
         self.assertTrue(parse_post(unknown)['unparsed'])
 
+    def test_exam_does_not_supply_transfer_date_and_relative_weekday_is_local(self):
+        from datetime import datetime
+        from scripts.domain import TZ
+        post = dict(id=19660, date=int(datetime(2025, 12, 22, 16, tzinfo=TZ).timestamp()),
+                    owner_id=-70091881,
+                    text='#ИОЗ_231 — занятия доц. Королева перенесены с субботы 27.12.2025 '
+                         'на четверг 25.12, I-II пары, ауд. 3205. Зачётные занятия вернулись '
+                         'на пятницу 26.12.\nВ связи с этим занятие доц. Челноковой в этот '
+                         'четверг пройдёт на IV паре в ауд. 3607.')
+        result = parse_post(post)
+        first, second = result['operations']
+        self.assertEqual(first['destination_dates'], ['2025-12-25'])
+        self.assertEqual((second['destination_dates'], second['destination_pairs']), (['2025-12-25'], [4]))
+        self.assertTrue(result['requires_review'])
+        self.assertTrue(result['unparsed'][0]['text'].startswith('Зачётные занятия'))
+        post['date'] = int(datetime(2025, 12, 26, 11, tzinfo=TZ).timestamp())
+        late = parse_post(post)
+        self.assertTrue(any('Относительный день недели уже прошёл' in x['reason'] for x in late['unparsed']))
+
     def test_exam_sentence_does_not_change_source_date(self):
         post = dict(id=20018, date=1779000000, owner_id=-70091881,
                     text='#ИОЗ_231 — 02.06 (вторник) назначены занятия доц. Шевченко '
