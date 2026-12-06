@@ -45,6 +45,31 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   if(await page.locator('.lesson').count()>1)assert.equal(await page.locator('.lesson').nth(1).evaluate(el=>getComputedStyle(el).borderTopWidth),'1px');
   assert.equal(await page.locator('#days .day.active').getAttribute('data-date'),day);
   const originalViewport=page.viewportSize();
+  // Installation poster uses the exact 512px app artwork and remains usable on small iPhones.
+  await page.waitForFunction(()=>!!window.MGPUInstall);
+  for(const viewport of [{width:320,height:568},{width:390,height:844},{width:430,height:932}]){
+   await page.setViewportSize(viewport);
+   assert.equal(await page.evaluate(()=>window.MGPUInstall.show({force:true,demo:true})),true);
+   const poster=page.locator('.m5-art .m5-hero-svg');
+   await poster.waitFor();
+   const dimensions=await poster.evaluate(async el=>{
+    const ref=el.querySelector('image').getAttribute('href');
+    const icon=new Image();icon.src=ref;await icon.decode();
+    const box=el.getBoundingClientRect();
+    return {width:icon.naturalWidth,height:icon.naturalHeight,renderWidth:box.width,renderHeight:box.height};
+   });
+   assert.equal(dimensions.width,512);assert.equal(dimensions.height,512);
+   assert.ok(dimensions.renderWidth<=viewport.width+1&&dimensions.renderHeight>0,'Poster fits viewport');
+   await capture('install-'+viewport.width);
+   await page.locator('.m5-intro [data-open]').click();
+   await page.locator('.m5-guide').waitFor();
+   const icons=await page.locator('.m5-guide img').evaluateAll(async els=>Promise.all(els.map(async el=>{await el.decode();return [el.naturalWidth,el.naturalHeight]})));
+   assert.deepEqual(icons,[[512,512],[512,512]]);
+   await page.locator('.m5-close').click();
+   await page.locator('.m5-dialog').waitFor({state:'hidden'});
+  }
+  await page.setViewportSize(originalViewport);
+
   for(const width of [320,375,390,402,430,440]){
    await page.setViewportSize({width,height:originalViewport.height});
    const bounds=await page.evaluate(()=>{const rect=s=>document.querySelector(s).getBoundingClientRect();return {title:rect('header .appname').right,group:rect('header .group').left,groupRight:rect('header .group').right,view:rect('#viewToggle').left,filter:rect('#calendarSubjectToggle').right,width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}});
