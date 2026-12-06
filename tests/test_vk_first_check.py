@@ -25,22 +25,74 @@ class FirstCheckTests(unittest.TestCase):
         manifest = dict(start='2026-12-04T00:00:00+00:00', through='2026-12-04T23:59:00+00:00',
                         source_verified=True, source='independent wall export', posts=labels)
         tick = first_tick(self.stamp)
-        record = dict(trigger='schedule', started_epoch=tick, code_tree='frozen', originals=labels,
+        record = dict(trigger='schedule', run_id=100, started_epoch=tick, code_tree='frozen', originals=labels,
                       wall_checked=True, excel_live=True, schedule=self.schedule)
+        stamp = lambda t: datetime.fromtimestamp(t, timezone.utc).isoformat()
+        manifest['scheduled_runs'] = [dict(id=100, run_started_at=stamp(tick))]
         registry = self.schedule['change_registry']
         registry[:] = [dict(post_id=i, status='confirmed') for i in range(1, 47)]
         result = evaluate(manifest, [record])
         self.assertEqual((result['correct'], result['total'], result['passed']), (46, 50, True))
+        registry.append(dict(post_id=47, status='confirmed'))
+        missing_original = dict(record, originals=[p for p in labels if p['id'] != 47])
+        unverified = evaluate(manifest, [missing_original])
+        self.assertFalse(unverified['passed'])
+        self.assertEqual(unverified['counts']['unverified_automatic'], 1)
+        registry.pop()
+        # A partial application must fail even when 46 other posts were correct.
+        self.schedule['change_history'].append(dict(post_id=47))
+        self.assertFalse(evaluate(manifest, [record])['passed'])
+        self.schedule['change_history'].clear()
+        # The later edit changes group scope. Score the original seen by this import.
+        edited = dict(self.label, in_scope=False, edited=self.stamp + 3600)
+        edited_manifest = dict(manifest, posts=[edited if p['id'] == 1 else p for p in labels])
+        missing = evaluate(edited_manifest, [record])
+        self.assertFalse(missing['passed'])
+        self.assertEqual(missing['counts']['unknown_revision'], 1)
+        edited['revisions'] = [dict(self.label, edited=0)]
+        self.assertTrue(evaluate(edited_manifest, [record])['passed'])
         registry.pop()
         self.assertFalse(evaluate(manifest, [record])['passed'])
         registry.append(dict(post_id=46, status='confirmed'))
         registry.append(dict(post_id=0, status='applied'))
         self.assertFalse(evaluate(manifest, [record])['passed'])
-        self.assertEqual(evaluate(manifest, [dict(record, started_epoch=tick+900)])['correct'], 0)
+        late_manifest = dict(manifest, scheduled_runs=[dict(id=100, run_started_at=stamp(tick+900))])
+        late = evaluate(late_manifest, [dict(record, started_epoch=tick+900)])
+        self.assertEqual(late['correct'], 0)
+        self.assertEqual(late['first_observed_rate'], 46/50)
+        self.assertEqual(late['rows'][1]['first_observed_outcome'], 'correct_automatic')
+        self.assertFalse(late['rows'][1]['on_time'])
+        self.assertEqual(late['counts']['false_positive'], 1)
         self.assertEqual(evaluate(manifest, [dict(record, trigger='workflow_dispatch')])['correct'], 0)
         self.assertFalse(evaluate(dict(manifest, source_verified=False), [record])['passed'])
         registry.pop()
+        missing_first = dict(manifest, scheduled_runs=[dict(id=99, run_started_at=stamp(tick)),
+                                                       dict(id=100, run_started_at=stamp(tick+30))])
+        self.assertEqual(evaluate(missing_first, [record])['correct'], 0)
+        self.assertFalse(evaluate({k:v for k,v in manifest.items() if k != 'scheduled_runs'}, [record])['passed'])
         self.assertFalse(evaluate(manifest, [dict(record, originals=labels+[dict(id=800, date=self.stamp)])])['passed'])
+
+    def test_successful_public_check_reports_its_completion_separately(self):
+        tick = first_tick(self.stamp)
+        stamp = lambda t: datetime.fromtimestamp(t, timezone.utc).isoformat()
+        record = dict(trigger='schedule', run_id=100, started_epoch=tick, code_tree='frozen',
+                      originals=[self.label], wall_checked=True, excel_live=True, schedule=self.schedule)
+        check = dict(name='Подтвердить доступность опубликованного расписания',
+                     conclusion='success', completed_at=stamp(tick+900))
+        deploy = dict(name='deploy', run_id=100, run_attempt=1, conclusion='success', steps=[check])
+        inventory = [dict(id=100, run_started_at=stamp(tick), jobs=[deploy])]
+        manifest = dict(start='2026-12-04T00:00:00+00:00', through='2026-12-04T23:59:00+00:00',
+                        source_verified=True, source='archive', posts=[self.label], scheduled_runs=inventory)
+        late = evaluate(manifest, [record])
+        self.assertEqual((late['correct'], late['published_verified_correct_in_window']), (1, 0))
+        self.assertFalse(late['rows'][0]['pages_verified_in_window'])
+        check['completed_at'] = stamp(tick+120)
+        on_time = evaluate(manifest, [record])
+        self.assertEqual((on_time['published_evidence_total'], on_time['published_verified_rate']), (1, 1))
+        check['conclusion'] = 'skipped'
+        skipped = evaluate(manifest, [record])
+        self.assertEqual(skipped['published_evidence_total'], 0)
+        self.assertIsNone(skipped['published_verified_rate'])
 
     def test_exact_effect_includes_before_after_and_collateral_changes(self):
         before = dict(self.entry, room='3199')

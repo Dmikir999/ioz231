@@ -7,6 +7,78 @@ from tests.test_vk_reconcile import lesson, post
 
 
 class ScopedBlockTests(unittest.TestCase):
+    def test_common_transfer_and_explicit_tagged_transfer_remain_separate(self):
+        item = post('#ИОЗ_231, #ИОЗ_222 — лекция проф. Токаревой перенесена со среды 22.04 '
+                    'на среду 20.05, V пара, ауд. 3210. Занятие доц. Калабуховой у группы '
+                    '#ИОЗ_222 перенесено со среды 22.04 на среду 06.05, V пара, ауд. 3213.')
+        item['date'] = 1777000000
+        result = parse_post(item)
+        self.assertFalse(result['unparsed'])
+        self.assertEqual([(op['groups'], op['destination_dates'], op['rooms']) for op in result['operations']],
+                         [(['ИОЗ-231', 'ИОЗ-222'], ['2026-05-20'], ['3210']),
+                          (['ИОЗ-222'], ['2026-05-06'], ['3213'])])
+        self.assertTrue(result['requires_review'])
+        other = dict(item, text=item['text'].replace('у группы #ИОЗ_222', 'у группы #ИОЗ_242'))
+        self.assertTrue(parse_post(other)['unparsed'])
+        self.assertFalse(parse_post(other)['operations'])
+
+    def test_compound_subgroup_transfers_and_additions_keep_separate_slots(self):
+        item = post('#ИОЗ_231 — занятия доц. Рубановой для 1-й подгруппы перенесены '
+                    'с пятницы 27.11 на пятницу 18.12, ауд. 3503, а для 2-й подгруппы '
+                    'с пятницы 04.12 на пятницу 18.12, VII-VIII пары, ауд. 3503 + доставлены '
+                    'занятия для 1-й подгруппы на IV пару в пятницу 20.11, ауд. 3504, и для '
+                    '2-й подгруппы на VII пару в пятницу 04.12, ауд. 3503.')
+        report = parse_post(item)
+        self.assertFalse(report['unparsed'])
+        self.assertEqual([(o['type'], o['subgroup'], o['source_dates'], o['destination_dates'],
+                           o['destination_pairs'], o['rooms']) for o in report['operations']],
+                         [('transfer', 'подгруппа 1', ['2026-11-27'], ['2026-12-18'], [], ['3503']),
+                          ('transfer', 'подгруппа 2', ['2026-12-04'], ['2026-12-18'], [7, 8], ['3503']),
+                          ('scheduled', 'подгруппа 1', [], ['2026-11-20'], [4], ['3504']),
+                          ('scheduled', 'подгруппа 2', [], ['2026-12-04'], [7], ['3503'])])
+        rows = [lesson('2026-11-27', '18:40', 'Доц. Рубанова')]
+        result, review = reconcile(rows, item)
+        self.assertEqual((result, review['status']), (rows, 'review'))
+
+    def test_short_group_name_requires_unique_explicit_heading(self):
+        item = post('#СОЦ_251, #ИОЗ_231 — занятия доц. Кокаревой переносятся с субботы 23.05 '
+                    'на понедельник 01.06: I-II пары для группы СОЦ, III-IV пары для группы ИОЗ-231. Ауд. 3213.')
+        item['date'] = 1779600000
+        parsed = parse_post(item)
+        self.assertFalse(parsed['unparsed'])
+        self.assertEqual([(o['groups'], o['destination_pairs'], o['rooms']) for o in parsed['operations']],
+                         [(['СОЦ-251'], [1, 2], []), (['ИОЗ-231'], [3, 4], ['3213'])])
+        for label in ('#СОЦ_251, #СОЦ_252, #ИОЗ_231', '#ИСТ_251, #ИОЗ_231'):
+            ambiguous = dict(item, text=item['text'].replace('#СОЦ_251, #ИОЗ_231', label))
+            result = parse_post(ambiguous)
+            self.assertFalse(result['operations'])
+            self.assertTrue(result['requires_review'])
+
+    def test_plural_scope_and_trailing_subgroup_qualifier(self):
+        multi = post('#ИОЗ_231, подгруппы 3 и 5 — занятия асс. Андреева перенесены '
+                     'с вторника 08.12 на понедельник 07.12 в той же последовательности, ауд. 3404.')
+        op, = parse_post(multi)['operations']
+        self.assertEqual(op['subgroup'], 'подгруппы 3, 5')
+        shared = post('#ИОЗ_231, #ИОЗ_252, подгруппа 2 — на III паре в среду 11.11 '
+                      'пройдёт занятие ст.пр. Тарапаты.')
+        operations = parse_post(shared)['operations']
+        self.assertEqual([(op['groups'], op['subgroup']) for op in operations],
+                         [(['ИОЗ-231'], 'подгруппа 2'), (['ИОЗ-252'], 'подгруппа 2')])
+        rows = [lesson('2026-11-11', '15:40', 'Ст.пр. Тарапаты')]
+        result, report = reconcile(rows, shared)
+        self.assertEqual((result, report['status']), (rows, 'review'))
+
+    def test_parallel_appointments_keep_each_room_with_its_teacher(self):
+        item = post('#ИОЗ_231 — занятия 03.12 занятия доц. Яковлевой и асс. Забабуркиной '
+                    'пройдут на I паре (ауд. 2204 и 2207 соответственно), а занятия '
+                    'доц. Зверева пройдут на II-III парах (ауд. 3304).')
+        parsed = parse_post(item)
+        self.assertEqual([(o['teachers'], o['destination_pairs'], o['rooms'])
+                          for o in parsed['operations']],
+                         [(['Яковлевой'], [1], ['2204']), (['Забабуркиной'], [1], ['2207']),
+                          (['Зверева'], [2, 3], ['3304'])])
+        self.assertTrue(parsed['requires_review'])
+
     def test_real_mixed_room_bulletin_does_not_cross_group_boundaries(self):
         # VK wall -70091881, post 20399. Two labels share the same printed line.
         text=('🦢 Изменение аудиторий на понедельник, 9 ноября:\n\n'

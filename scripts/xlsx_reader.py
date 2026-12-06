@@ -1,7 +1,7 @@
 """Tiny, dependency-free OOXML reader for the published ИОЗ-231 timetable.
 
-Intentionally extracts *only* column C from the verified sheet '4иоз'.
-If the university changes the structure, fail closed rather than display another group.
+Publish the verified ИОЗ-231 timetable from sheet '4иоз'. Optional peer evidence
+is collected separately for VK reconciliation and never yields additional calendar rows.
 """
 from __future__ import annotations
 
@@ -29,7 +29,8 @@ GROUP_NOTE_RX = re.compile(r'для\s+группы\s+ИОЗ\s*[-–—]?\s*(23[1
 def _str_cell(cell, shared):
     t = cell.get('t','')
     if t=='inlineStr':
-        return ''.join(el.text or '' for el in cell.findall('.//x:is/x:t',NS))
+        # Inline strings can contain formatting runs, just like shared strings.
+        return ''.join(el.text or '' for el in cell.findall('x:is/x:t',NS) + cell.findall('x:is/x:r/x:t',NS))
     node=cell.find('x:v',NS)
     if node is None or node.text is None:
         return ''

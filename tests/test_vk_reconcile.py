@@ -11,6 +11,74 @@ def lesson(day,time,teacher='Доц. И.А. Нидерман'):
     return dict(group='ИОЗ-231',date=day,time=time,end='',teacher=teacher,subject='История',kind='Лекция',room='3406')
 
 class ContextTests(unittest.TestCase):
+    def test_teacher_and_room_change_is_atomic_across_slots(self):
+        notice = post('#ИОЗ_231 — в среду 08.04 на V-VI парах пройдут занятия доц. Челноковой '
+                      'вместо занятий проф. Исакова, ауд. 3213.')
+        notice['date'] = 1774000000
+        source = lesson('2026-04-08', '15:40', 'Проф. Исаков')
+        second = dict(source, time='17:10')
+        evidence = lesson('2026-04-10', '18:40', 'Доц. Челнокова')
+        result, report = reconcile([source, second, evidence], notice)
+        self.assertEqual(report['status'], 'applicable')
+        for row in result[:2]:
+            self.assertEqual((row['teacher'], row['room']), ('Доц. Челнокова', '3213'))
+            self.assertEqual((row['previous_teacher'], row['previous_room']), ('Проф. Исаков', '3406'))
+        self.assertEqual(result[2], evidence)
+        for base in ([source, evidence], [source, dict(second, teacher='Доц. Иванов'), evidence],
+                     [source, second, dict(evidence, subject='Философия')],
+                     [source, second, evidence, dict(second, parallel_id='p')]):
+            result, report = reconcile(base, notice)
+            self.assertEqual(report['status'], 'review')
+            self.assertEqual(result, base)
+
+    def test_date_only_transfer_uses_observed_excel_slots(self):
+        notice = post('#ИОЗ_231 — занятия ст.пр. Водолазова перенесены с субботы 28.03 на субботу 23.05.')
+        stamp = notice['date'] = 1774350000
+        source = lesson('2026-03-28', '15:40', 'Ст.пр. Д.М. Водолазов')
+        second = dict(source, time='17:10')
+        later = [dict(source, date='2026-05-23', time='18:40', end='20:00'),
+                 dict(second, date='2026-05-23', time='20:10', end='21:30')]
+        timeline = [(stamp-60, [source, second]), (stamp+60, later)]
+        rows, result = reconcile(later, notice, excel_history=timeline)
+        self.assertEqual(result['status'], 'applicable')
+        self.assertEqual([(r['time'], r['previous_time']) for r in rows],
+                         [('18:40', '15:40'), ('20:10', '17:10')])
+        for base, history in (([source, second], ()), (later, ()),
+                              (later, [(stamp-120, [source, second]), (stamp-60, later), (stamp+60, later)]),
+                              (later, [(stamp-60, [source, second, later[0]]), (stamp+60, later)])):
+            rows, result = reconcile(base, notice, excel_history=history)
+            self.assertEqual(result['status'], 'review')
+            self.assertEqual(rows, base)
+
+    def test_fourth_slot_requires_date_and_interval_from_group_sheet(self):
+        notice = post('#ИОЗ_231 — в пятницу 03.04 на IV-V парах пройдут занятия доц. Челноковой '
+                      'вместо занятий проф. Ершовой, ауд. 3213.')
+        notice['date'] = 1774000000
+        early = dict(lesson('2026-04-03', '14:20', 'Проф. Ершова'), end='15:30')
+        fifth = dict(early, time='15:40', end='17:00')
+        evidence = lesson('2026-04-10', '18:40', 'Доц. Челнокова')
+        base = [early, fifth, evidence]
+        rows, result = reconcile(base, notice)
+        self.assertEqual(result['status'], 'applicable')
+        self.assertEqual([r['room'] for r in rows], ['3213', '3213', '3406'])
+        for changes in (dict(time='14:10'), dict(end='15:40'), dict(date='2026-04-04')):
+            base = [dict(early, **changes), fifth, evidence]
+            rows, result = reconcile(base, notice)
+            self.assertEqual(result['status'], 'review')
+            self.assertEqual(rows, base)
+
+    def test_room_for_quoted_subject_without_slot(self):
+        notice = post('#ИОЗ_231 — завтра занятия по "Английскому языку" пройдут в ауд. 3604.')
+        course = dict(lesson('2026-11-27', '17:10'), subject='Английский язык')
+        other = dict(course, time='18:40', subject='Английский язык в школе')
+        result, report = reconcile([course, other], notice)
+        self.assertEqual(report['status'], 'applicable')
+        self.assertEqual([r['room'] for r in result], ['3604', '3406'])
+        for base in ([other], [course, dict(course, time='18:40')], [dict(course, parallel_id='p')]):
+            result, report = reconcile(base, notice)
+            self.assertEqual(report['status'], 'review')
+            self.assertEqual(result, base)
+
     def test_infer_source_slot(self):
         base=[lesson('2026-12-11','20:10')]
         result,report=reconcile(base,post('#ИОЗ_231 — занятие доц. Нидерман перенесено с пятницы 11.12 на пятницу 27.11, VII пара.'))

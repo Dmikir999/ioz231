@@ -4,7 +4,8 @@ import re
 
 GROUP_ID = r'[А-ЯЁA-Z]{2,}[ _‐‑–—−-]?\d{1,3}(?:\.\d+)?[мМзЗ]?(?!\w|\.\d)'
 TAG = re.compile(r'#(?P<id>'+GROUP_ID+r')', re.I)
-QUALIFIER = r'подгрупп[ауые]\s+(?:(?:№|No)\s*)?\d+|КВ'
+SUBGROUP_LIST = r'подгрупп[ауые]\s+(?:(?:№|No)\s*)?\d+(?:\s*(?:,|\bи\b)\s*\d+)*'
+QUALIFIER = SUBGROUP_LIST+r'|КВ'
 GROUP_ITEM = r'#?'+GROUP_ID+r'(?:\s*,?\s*(?:'+QUALIFIER+r'))?'
 GROUP_LIST = GROUP_ITEM+r'(?:\s*,\s*'+GROUP_ITEM+r')*'
 QUALIFIED_TAG = re.compile(r'#?(?P<id>'+GROUP_ID+r')(?:\s*,?\s*(?P<sub>'+QUALIFIER+r'))?', re.I)
@@ -32,7 +33,8 @@ def normalize_subgroup(value):
         return None
     if value.upper()=='КВ':
         return 'КВ'
-    return 'подгруппа '+re.search(r'\d+',value)[0]
+    numbers = re.findall(r'\d+', value)
+    return ('подгруппа ' if len(numbers) == 1 else 'подгруппы ') + ', '.join(numbers)
 
 
 def outside_quotes(text):
@@ -108,8 +110,16 @@ def blocks(normalized):
                 label=lead or GROUP_LINE.fullmatch(line) or ATTENTION.fullmatch(line)
                 if label:
                     group_text=label['tags']
-                    qualifiers=tuple((group_id(t['id']),normalize_subgroup(t['sub']))
-                                     for t in QUALIFIED_TAG.finditer(group_text))
+                    labels = list(QUALIFIED_TAG.finditer(group_text))
+                    qualifiers = tuple((group_id(t['id']), normalize_subgroup(t['sub'])) for t in labels)
+                    # A comma-separated subgroup after several group codes may
+                    # qualify the whole list. Keep every listed group restricted.
+                    if len(labels) > 1 and all(not t['sub'] for t in labels[:-1]):
+                        last = labels[-1]
+                        if last['sub'] and last['sub'].lower().startswith('подгрупп'):
+                            boundary = group_text[last.end('id'):last.start('sub')]
+                            if ',' in boundary:
+                                qualifiers = tuple((group, qualifiers[-1][1]) for group, _ in qualifiers)
                     subheading=None
                     uncertain=()
                     if not lead:
