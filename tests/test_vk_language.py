@@ -78,6 +78,16 @@ class RealBulletinTests(unittest.TestCase):
         unknown = dict(post, text=post['text'].replace('семинар с ИОЗ-222', 'семинар с ИОЗ-241'))
         self.assertTrue(parse_post(unknown)['unparsed'])
 
+    def test_dotted_start_time_after_room_is_not_a_date(self):
+        post = dict(id=19674, date=1768216856, owner_id=-70091881,
+                    text='#ИОЗ_231 — завтра состоится консультация доц. Ткаченко в ауд. 3210 с 13.00.')
+        op, = parse_post(post)['operations']
+        self.assertEqual((op['destination_dates'], op['destination_times'], op['rooms']),
+                         (['2026-01-13'], ['13:00'], ['3210']))
+        post['text'] = '#ИОЗ_231 — занятие доц. Ткаченко перенесено с 13.01 на 14.01, VII пара.'
+        op, = parse_post(post)['operations']
+        self.assertEqual((op['source_dates'], op['destination_dates']), (['2026-01-13'], ['2026-01-14']))
+
     def test_new_sentence_with_its_own_date_and_slot(self):
         post = dict(id=20295, date=1791300000, owner_id=-70091881,
                     text='#ИОЗ_231, подгруппа 4 — в среду 14.10 пройдёт одно занятие доц. Пучковой '

@@ -45,6 +45,11 @@ SENTENCE=re.compile(r';|\n+|(?<=\.)(?<!практ\.)(?<!лекц\.)(?<!доц\.)
                         r'|В(?:о)?\s+'+WEEKDAY_WORD+r'\s+'+NUMERIC_DATE
                         +r'\s+(?:пройд[её]т|пройдут|состоится|состоятся)\s+заняти))',re.I)
 
+DOTTED_START = re.compile(
+    r'\b(?:в\s+)?ауд\.\s*\d{3,5}[а-яё]?\s+с\s+(?P<hour>[01]?\d|2[0-3])'
+    r'(?P<separator>\.)(?:00|1[3-9]|[2-5]\d)(?=\s*[.!?]?(?:$|\n))',re.I)
+
+
 def normalize(text):
     text=old.clean_vk_text(text)
     text=old.GROUP_RE.sub(old.GROUP,text)
@@ -54,6 +59,9 @@ def normalize(text):
     text=re.sub(r'(?<!\w)('+PAIR+r')\s*(?:-?(?:я|й|ю|ой)\s*)?п\.(?=\s|[,;)]|$)',r'\1 пара',text,flags=re.I)
     text=re.sub(r'\b(?:переносится|переносятся|перенести)\b','перенесено',text,flags=re.I)
     text=re.sub(r'('+PAIR+r')\s+парад\b',r'\1 пара',text,flags=re.I)
+    for match in reversed(list(DOTTED_START.finditer(outside_quotes(text)))):
+        index = match.start('separator')
+        text = text[:index] + ':' + text[index+1:]
     return text
 
 def pair_numbers(text):
@@ -365,6 +373,10 @@ def parse_statement(text,header,stamp):
     elif SCHEDULED.search(syntax) and re.search(r'\bтолько\b',text,re.I):
         result['type']='restriction';destination(text)
         flags.append('Указано только оставшееся занятие; отменяемые пары нужно сверить')
+    elif SCHEDULED.search(syntax) and re.search(r'\bконсультаци[яи]\b', syntax, re.I) and time_values(syntax):
+        result['type'] = 'scheduled'
+        destination(text)
+        flags.append('Назначенная консультация требует сверки с расписанием сессии')
     elif rooms and (re.search(r'\bвпредь\b',syntax,re.I)
                    or (re.search(r'\bпо\s+'+RECURRING_DAYS+r'\b',syntax,re.I)
                        and re.search(r'\bбудут\s+проходить\b',syntax,re.I)
