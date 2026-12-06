@@ -721,8 +721,40 @@ def shared_subgroup_slots(clause, stamp):
     return [(prefix+' '+arm,issue) for arm in arms]
 
 
+SUBGROUP_ADDITIONS = re.compile(
+    r'(?P<transfers>.+?)\s+\+\s+доставлен[оыа]\s+заняти[ея]\s+(?P<additions>.+)', re.I)
+TRANSFER_SUBGROUP_FIRST = re.compile(
+    r'(?P<lesson>'+NAMED_LESSON+r')\s+для\s+'+SUBGROUP_NUM+r'\s+перенесен[оыа]\s+', re.I)
+
+
+def split_transfers_with_additions(clause, stamp):
+    match = SUBGROUP_ADDITIONS.fullmatch(outside_quotes(clause))
+    if not match:
+        return None
+    transfers = list(split_outside(SUBGROUP_CLAUSE_CUT, match['transfers']))
+    additions = list(split_outside(SUBGROUP_CLAUSE_CUT, match['additions']))
+    first = TRANSFER_SUBGROUP_FIRST.match(transfers[0])
+    if not first or len(transfers) < 2 or not additions:
+        return None
+    scoped_tail = re.compile(r'для\s+'+SUBGROUP_NUM+r'\s+со?\s+.+\s+на\s+.+', re.I)
+    if not all(scoped_tail.fullmatch(arm.strip()) and len(date_values(arm, stamp)) == 2
+               for arm in transfers[1:]):
+        return None
+    scoped_slot = re.compile(r'для\s+'+SUBGROUP_NUM+r'\s+на\s+'+PAIR+r'.+', re.I)
+    if not all(scoped_slot.fullmatch(arm.strip()) and len(date_values(arm, stamp)) == 1
+               and pair_numbers(arm) and len(list(ROOMS.finditer(arm))) == 1 for arm in additions):
+        return None
+    lesson = first['lesson']
+    return [transfers[0], *[lesson+' перенесены '+arm for arm in transfers[1:]],
+            *['назначены '+lesson+' '+arm for arm in additions]]
+
+
 def expand_clause(clause, stamp):
     try:
+        compound = split_transfers_with_additions(clause, stamp)
+        if compound:
+            reason = 'Составные изменения подгрупп требуют сверки с Excel'
+            return [(arm, reason) for arm in compound]
         # Independent assertions keep their own predicates and dates.
         arms=list(split_outside(SUBGROUP_CLAUSE_CUT,clause))
         if (len(arms)>1 and all(re.search(r'для\s+'+SUBGROUP_NUM,arm,re.I)

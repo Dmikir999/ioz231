@@ -7,6 +7,24 @@ from tests.test_vk_reconcile import lesson, post
 
 
 class ScopedBlockTests(unittest.TestCase):
+    def test_compound_subgroup_transfers_and_additions_keep_separate_slots(self):
+        item = post('#ИОЗ_231 — занятия доц. Рубановой для 1-й подгруппы перенесены '
+                    'с пятницы 27.11 на пятницу 18.12, ауд. 3503, а для 2-й подгруппы '
+                    'с пятницы 04.12 на пятницу 18.12, VII-VIII пары, ауд. 3503 + доставлены '
+                    'занятия для 1-й подгруппы на IV пару в пятницу 20.11, ауд. 3504, и для '
+                    '2-й подгруппы на VII пару в пятницу 04.12, ауд. 3503.')
+        report = parse_post(item)
+        self.assertFalse(report['unparsed'])
+        self.assertEqual([(o['type'], o['subgroup'], o['source_dates'], o['destination_dates'],
+                           o['destination_pairs'], o['rooms']) for o in report['operations']],
+                         [('transfer', 'подгруппа 1', ['2026-11-27'], ['2026-12-18'], [], ['3503']),
+                          ('transfer', 'подгруппа 2', ['2026-12-04'], ['2026-12-18'], [7, 8], ['3503']),
+                          ('scheduled', 'подгруппа 1', [], ['2026-11-20'], [4], ['3504']),
+                          ('scheduled', 'подгруппа 2', [], ['2026-12-04'], [7], ['3503'])])
+        rows = [lesson('2026-11-27', '18:40', 'Доц. Рубанова')]
+        result, review = reconcile(rows, item)
+        self.assertEqual((result, review['status']), (rows, 'review'))
+
     def test_short_group_name_requires_unique_explicit_heading(self):
         item = post('#СОЦ_251, #ИОЗ_231 — занятия доц. Кокаревой переносятся с субботы 23.05 '
                     'на понедельник 01.06: I-II пары для группы СОЦ, III-IV пары для группы ИОЗ-231. Ауд. 3213.')
