@@ -27,3 +27,19 @@ class OfflineBuildTests(unittest.TestCase):
             self.assertEqual(len(cached), len(expected))
             self.assertEqual(set(map(Path, cached)), expected)
             self.assertTrue(all((site / path).is_file() for path in cached))
+
+    def test_install_script_version_matches_offline_shell(self):
+        for source in ('./mgpu-install.js?v=17', './mgpu-install.js?v=19', './mgpu-install.js'):
+            with self.subTest(source=source), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                docs, site = root / 'docs', root / 'site'
+                (docs / 'assets').mkdir(parents=True)
+                (docs / 'mgpu-install.js').write_text('/* poster */')
+                (docs / 'index.html').write_text(f'<script src="{source}" defer></script>')
+                (docs / 'sw.js').write_text('__SHELL__')
+                with patch.multiple(build_site, DOCS=docs, SITE=site):
+                    build_site.build()
+                shell = json.loads((site / 'sw.js').read_text())
+                scripts = [p for p in shell if p.startswith('./mgpu-install.js?v=')]
+                self.assertEqual(len(scripts), 1)
+                self.assertIn(f'src="{scripts[0]}"', (site / 'index.html').read_text())

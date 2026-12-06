@@ -2,6 +2,7 @@
 from pathlib import Path
 import hashlib
 import json
+import re
 import shutil
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,7 +29,7 @@ def build():
     html = html.replace('name="app-build" content="dev"', f'name="app-build" content="{version}"')
     html = html.replace('./assets/styles.css', f'./assets/{version}/styles.css')
     html = html.replace('./assets/app.mjs', f'./assets/{version}/app.mjs')
-    html = html.replace('./mgpu-install.js?v=17', f'./mgpu-install.js?v={version}')
+    html = re.sub(r'\./mgpu-install\.js(?:\?v=[^"\s<>]+)?(?=")', f'./mgpu-install.js?v={version}', html)
     index.write_text(html, encoding='utf-8')
     shell=['./index.html', f'./mgpu-install.js?v={version}']
     shell.extend('./'+str(p.relative_to(SITE)) for p in sorted(versioned.rglob('*')) if p.is_file())

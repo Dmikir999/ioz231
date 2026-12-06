@@ -50,11 +50,20 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   for(const viewport of [{width:320,height:568},{width:390,height:844},{width:430,height:932}]){
    await page.setViewportSize(viewport);
    assert.equal(await page.evaluate(()=>window.MGPUInstall.show({force:true,demo:true})),true);
-   const poster=page.locator('.m5-art .m5-hero-svg');
+   const poster=page.locator('.m5-art > img');
    await poster.waitFor();
    const dimensions=await poster.evaluate(async el=>{
-    const ref=el.querySelector('image').getAttribute('href');
+    await el.decode();
+    const svg=new DOMParser().parseFromString(decodeURIComponent(el.src.slice('data:image/svg+xml,'.length)),'image/svg+xml');
+    if(svg.querySelector('parsererror'))throw Error('Invalid poster SVG');
+    const images=svg.querySelectorAll('image');
+    if(images.length!==2)throw Error('Poster must retain the photo and app icon');
+    const ref=images[1].getAttributeNS('http://www.w3.org/1999/xlink','href');
     const icon=new Image();icon.src=ref;await icon.decode();
+    const expected=await fetch('./icon-512.png').then(r=>r.blob());
+    const embedded=await fetch(ref).then(r=>r.blob());
+    const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer()))).join(',');
+    if(await hash(expected)!==await hash(embedded))throw Error('Poster icon is not the current app icon');
     const box=el.getBoundingClientRect();
     return {width:icon.naturalWidth,height:icon.naturalHeight,renderWidth:box.width,renderHeight:box.height};
    });
