@@ -81,6 +81,21 @@ def load_record(record):
     return record
 
 
+def verified_pages_epoch(run):
+    """Use the successful public verification step, never the deploy start."""
+    if run.get('run_attempt', 1) != 1:
+        return None
+    deploy_jobs = [j for j in run.get('jobs', []) if j.get('name') == 'deploy'
+                   and j.get('run_id') == run['id'] and j.get('run_attempt', 1) == 1
+                   and j.get('conclusion') == 'success']
+    if len(deploy_jobs) != 1:
+        return None
+    checks = [s for s in deploy_jobs[0].get('steps', [])
+              if s.get('name') == 'Подтвердить доступность опубликованного расписания'
+              and s.get('conclusion') == 'success' and s.get('completed_at')]
+    return instant(checks[0]['completed_at']) if len(checks) == 1 else None
+
+
 def evaluate(manifest, observations, *, run_replay=False):
     start, through = instant(manifest['start']), instant(manifest['through'])
     if through <= start:
@@ -111,7 +126,8 @@ def evaluate(manifest, observations, *, run_replay=False):
             # On a rerun GitHub can replace run_started_at. Use original creation
             # time when first-attempt start is no longer available.
             timestamp = run['run_started_at'] if run.get('run_attempt', 1) == 1 else run['created_at']
-            observations.append(dict(by_run.get(ident, {}), started_epoch=instant(timestamp)))
+            observations.append(dict(by_run.get(ident, {}), started_epoch=instant(timestamp),
+                                     pages_verified_epoch=None if run_replay else verified_pages_epoch(run)))
         if by_run.keys() - inventory_ids:
             raise ValueError('В перечне GitHub отсутствует запуск, для которого есть архив')
     else:
@@ -168,7 +184,14 @@ def evaluate(manifest, observations, *, run_replay=False):
         outcome = observed if on_time or not p['in_scope'] else 'missed'
         if p['in_scope'] and not on_time:
             reason = 'Плановый импорт пропустил первое 15-минутное окно'
-        outcomes.append({'id': p['id'], 'outcome': outcome, 'reason': reason, 'first_tick': tick,
+        published = check.get('pages_verified_epoch') if not run_replay else None
+        if published is not None and published < starts[at]:
+            published = None
+        pages_delay = round((published - p['date']) / MINUTE, 1) if published is not None else None
+        pages_on_time = (on_time and published < tick + 15 * MINUTE) if published is not None else None
+        outcomes.append({'id': p['id'], 'in_scope': p['in_scope'],
+                         'pages_verification_delay_minutes': pages_delay, 'pages_verified_in_window': pages_on_time,
+                         'outcome': outcome, 'reason': reason, 'first_tick': tick,
                          'first_observed_outcome': observed, 'on_time': on_time,
                          'delay_minutes': round((starts[at] - p['date']) / MINUTE, 1) if check else None})
         positives += int(p['in_scope'])
@@ -186,7 +209,14 @@ def evaluate(manifest, observations, *, run_replay=False):
     passed = (not blocked and not observed_errors and positives == 50 and counts['correct_automatic'] >= 46
               and not any(counts[k] for k in ('incorrect_automatic', 'unverified_automatic', 'false_positive')))
     first_correct = sum(r.get('first_observed_outcome') == 'correct_automatic' for r in outcomes)
-    return dict(first_observed_correct=first_correct,
+    pages_observed = sum(r.get('in_scope') is True and r.get('pages_verified_in_window') is not None
+                         for r in outcomes)
+    pages_correct = sum(r.get('outcome') == 'correct_automatic' and r.get('pages_verified_in_window') is True
+                        for r in outcomes)
+    return dict(published_evidence_total=pages_observed,
+                published_verified_correct_in_window=pages_correct,
+                published_verified_rate=pages_correct/positives if positives and pages_observed else None,
+                first_observed_correct=first_correct,
                 first_observed_rate=first_correct/positives if positives else None, total=positives, correct=counts['correct_automatic'],
                 rate=counts['correct_automatic']/positives if positives else None,
                 passed=bool(passed), counts=dict(counts), missing_labels=unclassified,

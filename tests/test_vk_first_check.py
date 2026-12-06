@@ -72,6 +72,28 @@ class FirstCheckTests(unittest.TestCase):
         self.assertFalse(evaluate({k:v for k,v in manifest.items() if k != 'scheduled_runs'}, [record])['passed'])
         self.assertFalse(evaluate(manifest, [dict(record, originals=labels+[dict(id=800, date=self.stamp)])])['passed'])
 
+    def test_successful_public_check_reports_its_completion_separately(self):
+        tick = first_tick(self.stamp)
+        stamp = lambda t: datetime.fromtimestamp(t, timezone.utc).isoformat()
+        record = dict(trigger='schedule', run_id=100, started_epoch=tick, code_tree='frozen',
+                      originals=[self.label], wall_checked=True, excel_live=True, schedule=self.schedule)
+        check = dict(name='Подтвердить доступность опубликованного расписания',
+                     conclusion='success', completed_at=stamp(tick+900))
+        deploy = dict(name='deploy', run_id=100, run_attempt=1, conclusion='success', steps=[check])
+        inventory = [dict(id=100, run_started_at=stamp(tick), jobs=[deploy])]
+        manifest = dict(start='2026-12-04T00:00:00+00:00', through='2026-12-04T23:59:00+00:00',
+                        source_verified=True, source='archive', posts=[self.label], scheduled_runs=inventory)
+        late = evaluate(manifest, [record])
+        self.assertEqual((late['correct'], late['published_verified_correct_in_window']), (1, 0))
+        self.assertFalse(late['rows'][0]['pages_verified_in_window'])
+        check['completed_at'] = stamp(tick+120)
+        on_time = evaluate(manifest, [record])
+        self.assertEqual((on_time['published_evidence_total'], on_time['published_verified_rate']), (1, 1))
+        check['conclusion'] = 'skipped'
+        skipped = evaluate(manifest, [record])
+        self.assertEqual(skipped['published_evidence_total'], 0)
+        self.assertIsNone(skipped['published_verified_rate'])
+
     def test_exact_effect_includes_before_after_and_collateral_changes(self):
         before = dict(self.entry, room='3199')
         after = self.entry
