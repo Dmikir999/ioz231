@@ -7,6 +7,21 @@ from tests.test_vk_reconcile import lesson, post
 
 
 class ScopedBlockTests(unittest.TestCase):
+    def test_common_transfer_and_explicit_tagged_transfer_remain_separate(self):
+        item = post('#ИОЗ_231, #ИОЗ_222 — лекция проф. Токаревой перенесена со среды 22.04 '
+                    'на среду 20.05, V пара, ауд. 3210. Занятие доц. Калабуховой у группы '
+                    '#ИОЗ_222 перенесено со среды 22.04 на среду 06.05, V пара, ауд. 3213.')
+        item['date'] = 1777000000
+        result = parse_post(item)
+        self.assertFalse(result['unparsed'])
+        self.assertEqual([(op['groups'], op['destination_dates'], op['rooms']) for op in result['operations']],
+                         [(['ИОЗ-231', 'ИОЗ-222'], ['2026-05-20'], ['3210']),
+                          (['ИОЗ-222'], ['2026-05-06'], ['3213'])])
+        self.assertTrue(result['requires_review'])
+        other = dict(item, text=item['text'].replace('у группы #ИОЗ_222', 'у группы #ИОЗ_242'))
+        self.assertTrue(parse_post(other)['unparsed'])
+        self.assertFalse(parse_post(other)['operations'])
+
     def test_compound_subgroup_transfers_and_additions_keep_separate_slots(self):
         item = post('#ИОЗ_231 — занятия доц. Рубановой для 1-й подгруппы перенесены '
                     'с пятницы 27.11 на пятницу 18.12, ауд. 3503, а для 2-й подгруппы '

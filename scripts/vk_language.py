@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 from scripts.vk_contract import ParsedPost
 from scripts import domain as old
 
-from scripts.vk_scope import GROUP_ID, group_id, blocks, split_outside, outside_quotes
+from scripts.vk_scope import GROUP_ID, QUALIFIED_TAG, SCOPE_UNCLEAR, group_id, blocks, split_outside, outside_quotes
 from scripts.vk_intent import negative_scope
 
 PAIR_NUMBER={k:i for i,k in enumerate(('I','II','III','IV','V','VI','VII','VIII'),1)}
@@ -869,12 +869,54 @@ def split_parallel_room_appointments(clause, header, stamp):
     return result
 
 
+EXPLICIT_TRANSFER_SUBJECT = r'(?:заняти[ея]|лекци[яи]|практик[аи]|семинар)\s+'+NAMED_TEACHER
+COMMON_TRANSFER = re.compile(EXPLICIT_TRANSFER_SUBJECT+r'\s+перенесен[оыа]\s+[^#]+', re.I)
+SPECIFIC_TRANSFER = re.compile(
+    r'(?P<lesson>'+EXPLICIT_TRANSFER_SUBJECT+r')\s+у\s+группы\s+#(?P<group>'+GROUP_ID+r')'
+    r'\s+(?P<move>перенесен[оыа]\s+[^#]+)', re.I)
+
+
+def split_tagged_transfer(block, stamp):
+    if block.scope_issue != SCOPE_UNCLEAR:
+        return []
+    labels = list(QUALIFIED_TAG.finditer(block.group_text))
+    groups = [group_id(label['id']) for label in labels]
+    if len(groups) < 2 or set(groups) != set(block.groups) or any(label['sub'] for label in labels):
+        return []
+    if re.search(r'\bподгрупп\w*\b', block.body, re.I):
+        return []
+    parts = [p.strip() for p in split_outside(SENTENCE, block.body)]
+    if len(parts) != 2 or not COMMON_TRANSFER.fullmatch(parts[0]):
+        return []
+    specific = SPECIFIC_TRANSFER.fullmatch(parts[1])
+    if not specific or (group := group_id(specific['group'])) not in groups:
+        return []
+    statements = (parts[0], specific['lesson']+' '+specific['move'])
+    try:
+        operations = [parse_statement(part, block.header, stamp) for part in statements]
+    except ValueError:
+        return []
+    if not all(op['type'] == 'transfer' and len(op['teachers']) == 1
+               and len(op['source_dates']) == len(op['destination_dates']) == 1 for op in operations):
+        return []
+    reason = 'Границы общего переноса и отдельного переноса требуют сверки с Excel'
+    for op, scope, statement in zip(operations, (groups, [group]), parts):
+        op.update(groups=scope, subgroup=None, text=statement, evidence=block.evidence(statement))
+        op['flags'].append(reason)
+        op['text_issues'].append(reason)
+    return operations
+
+
 def parse_post(post) -> ParsedPost:
     operations=[];unparsed=[]
     for block in blocks(normalize(post.get('text',''))):
         groups,sub,header,body=list(block.groups),block.subgroup,block.header,block.body
         if block.scope_issue:
-            unparsed.append({'groups':groups,'text':body,'reason':block.scope_issue,'evidence':block.evidence(body)})
+            tagged_transfers = split_tagged_transfer(block, post['date'])
+            if tagged_transfers:
+                operations.extend(tagged_transfers)
+            else:
+                unparsed.append({'groups':groups,'text':body,'reason':block.scope_issue,'evidence':block.evidence(body)})
             continue
         matrix = split_transfer_matrix(body, header, groups, post['date']) if not sub else None
         if matrix:
