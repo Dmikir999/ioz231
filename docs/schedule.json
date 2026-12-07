@@ -2,10 +2,10 @@
   "schema_version": 1,
   "group": "ИОЗ-231",
   "updated_at": "2026-12-07T00:26:05.979104+03:00",
-  "checked_at": "2026-12-07T17:12:06.298416+03:00",
-  "excel_checked_at": "2026-12-07T17:12:06.298416+03:00",
-  "vk_checked_at": "2026-12-07T17:12:06.298416+03:00",
-  "sources_checked_at": "2026-12-07T17:12:06.298416+03:00",
+  "checked_at": "2026-12-07T18:31:09.760439+03:00",
+  "excel_checked_at": "2026-12-07T18:31:09.760439+03:00",
+  "vk_checked_at": "2026-12-07T18:31:09.760439+03:00",
+  "sources_checked_at": "2026-12-07T18:31:09.760439+03:00",
   "source": "https://cloud.mail.ru/public/TKBt/bHWaZqMQA",
   "vk": "https://vk.com/dekanat_ign",
   "semester_start": "2026-09-01",
@@ -1999,11 +1999,14 @@
       "subject": "КВ Образовательное пространство столичного мегаполиса",
       "kind": "Лекция",
       "teacher": "Доц. А.А. Козлова",
-      "room": "",
+      "room": "3307",
       "source": "base",
       "source_sheet": "4иоз",
       "source_row": 26,
-      "id": "c7aa5e464b2fda"
+      "id": "c7aa5e464b2fda",
+      "previous_room": "",
+      "changed": true,
+      "change_url": "https://vk.com/wall-70091881_20505"
     },
     {
       "group": "ИОЗ-231",
@@ -2014,11 +2017,14 @@
       "subject": "КВ Образовательное пространство столичного мегаполиса",
       "kind": "Практика",
       "teacher": "Доц. А.А. Козлова",
-      "room": "",
+      "room": "3307",
       "source": "base",
       "source_sheet": "4иоз",
       "source_row": 28,
-      "id": "5183e6bc7b12ce"
+      "id": "5183e6bc7b12ce",
+      "previous_room": "",
+      "changed": true,
+      "change_url": "https://vk.com/wall-70091881_20505"
     },
     {
       "group": "ИОЗ-231",
@@ -2541,7 +2547,8 @@
   ],
   "applied_change_links": [
     "https://vk.com/wall-70091881_20417",
-    "https://vk.com/wall-70091881_20465"
+    "https://vk.com/wall-70091881_20465",
+    "https://vk.com/wall-70091881_20505"
   ],
   "change_history": [
     {
@@ -2658,6 +2665,84 @@
         "previous_room": null,
         "previous_teacher": null,
         "change_url": "https://vk.com/wall-70091881_20465",
+        "changed": true
+      }
+    },
+    {
+      "lesson_id": "5183e6bc7b12ce",
+      "post_id": 20505,
+      "url": "https://vk.com/wall-70091881_20505",
+      "published_at": 1796653975,
+      "edited_at": 0,
+      "before": {
+        "date": "2026-12-08",
+        "time": "20:10",
+        "end": "21:30",
+        "room": "3307",
+        "cancelled": null,
+        "subject": "КВ Образовательное пространство столичного мегаполиса",
+        "teacher": "Доц. А.А. Козлова",
+        "kind": "Практика",
+        "previous_date": null,
+        "previous_time": null,
+        "previous_room": null,
+        "previous_teacher": null,
+        "change_url": null,
+        "changed": null
+      },
+      "after": {
+        "date": "2026-12-08",
+        "time": "20:10",
+        "end": "21:30",
+        "room": "3307",
+        "cancelled": null,
+        "subject": "КВ Образовательное пространство столичного мегаполиса",
+        "teacher": "Доц. А.А. Козлова",
+        "kind": "Практика",
+        "previous_date": null,
+        "previous_time": null,
+        "previous_room": "",
+        "previous_teacher": null,
+        "change_url": "https://vk.com/wall-70091881_20505",
+        "changed": true
+      }
+    },
+    {
+      "lesson_id": "c7aa5e464b2fda",
+      "post_id": 20505,
+      "url": "https://vk.com/wall-70091881_20505",
+      "published_at": 1796653975,
+      "edited_at": 0,
+      "before": {
+        "date": "2026-12-08",
+        "time": "18:40",
+        "end": "20:00",
+        "room": "3307",
+        "cancelled": null,
+        "subject": "КВ Образовательное пространство столичного мегаполиса",
+        "teacher": "Доц. А.А. Козлова",
+        "kind": "Лекция",
+        "previous_date": null,
+        "previous_time": null,
+        "previous_room": null,
+        "previous_teacher": null,
+        "change_url": null,
+        "changed": null
+      },
+      "after": {
+        "date": "2026-12-08",
+        "time": "18:40",
+        "end": "20:00",
+        "room": "3307",
+        "cancelled": null,
+        "subject": "КВ Образовательное пространство столичного мегаполиса",
+        "teacher": "Доц. А.А. Козлова",
+        "kind": "Лекция",
+        "previous_date": null,
+        "previous_time": null,
+        "previous_room": "",
+        "previous_teacher": null,
+        "change_url": "https://vk.com/wall-70091881_20505",
         "changed": true
       }
     }
@@ -3052,6 +3137,20 @@
       "lesson_ids": [],
       "reason": "Вложение или репост без подтверждённой группы",
       "retained": false
+    },
+    {
+      "post_id": 20505,
+      "url": "https://vk.com/wall-70091881_20505",
+      "published_at": 1796653975,
+      "edited_at": 0,
+      "source_state": "active",
+      "status": "applied",
+      "lesson_ids": [
+        "5183e6bc7b12ce",
+        "c7aa5e464b2fda"
+      ],
+      "reason": "",
+      "retained": false
     }
   ],
   "vk_retry_queue": [
@@ -3065,8 +3164,8 @@
       "first_seen_at": "2026-12-04T13:43:13.772686+03:00",
       "last_examined": {
         "post_revision": "c7cb77c55887f23238821b4282635c9bdf53887582e7fef3d0b6c4ca89dd9bfd",
-        "excel_revision": "d2c32e77f036f59f44e0e494f61ad90a56733773a4de703ae17ddc9e5b454848",
-        "at": "2026-12-07T01:24:52.262890+03:00"
+        "excel_revision": "f9f69a9d818f96dcfd255a12f6224e04c082b733573e96e8b67dadd3d6d19368",
+        "at": "2026-12-07T18:31:09.760439+03:00"
       }
     },
     {
@@ -3079,8 +3178,8 @@
       "first_seen_at": "2026-12-04T13:43:13.772686+03:00",
       "last_examined": {
         "post_revision": "859790ed1099a29b81b6757c51ff6b295d8098843ea7e036f021a97cd79ac7ed",
-        "excel_revision": "d2c32e77f036f59f44e0e494f61ad90a56733773a4de703ae17ddc9e5b454848",
-        "at": "2026-12-07T01:24:52.262890+03:00"
+        "excel_revision": "f9f69a9d818f96dcfd255a12f6224e04c082b733573e96e8b67dadd3d6d19368",
+        "at": "2026-12-07T18:31:09.760439+03:00"
       }
     }
   ],
@@ -3124,7 +3223,7 @@
     "excel_live": true,
     "vk_verified": true,
     "review_count": 33,
-    "applied_count": 2,
+    "applied_count": 3,
     "warning_count": 31,
     "error_count": 0
   }
