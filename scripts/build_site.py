@@ -33,6 +33,16 @@ def build():
     index.write_text(html, encoding='utf-8')
     shell=['./index.html', f'./mgpu-install.js?v={version}']
     shell.extend('./'+str(p.relative_to(SITE)) for p in sorted(versioned.rglob('*')) if p.is_file())
+    icon_links = re.findall(r'href="(\./(?:manifest\.webmanifest|apple-touch-icon[^"?]*\.png|favicon[^"?]*\.(?:png|ico))\?v=[^"\s]+)"', html)
+    for url in tuple(icon_links):
+        if url.startswith('./manifest.webmanifest?'):
+            manifest = json.loads((SITE / 'manifest.webmanifest').read_text(encoding='utf-8'))
+            icon_links.append(url.replace('manifest.webmanifest', 'manifest.json', 1))
+            icon_links.extend(icon['src'] for icon in manifest['icons'])
+    for url in dict.fromkeys(icon_links):
+        if not (SITE / url.partition('?')[0]).is_file():
+            raise FileNotFoundError(f'Missing icon or manifest: {url}')
+        shell.append(url)
     worker = SITE / 'sw.js'
     worker.write_text(worker.read_text(encoding='utf-8').replace('__BUILD__',version).replace('__SHELL__',json.dumps(shell)),encoding='utf-8')
     print(f'Built frontend {version}')
