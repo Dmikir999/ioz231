@@ -97,12 +97,22 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
     const style=s=>getComputedStyle(document.querySelector(s));
     const days=[...document.querySelectorAll('#days .day')].map(e=>e.getBoundingClientRect().width);
     const targets=['#viewToggle','#calendarSubjectToggle','#monthToggle','#prev','#today','#next'].map(s=>({w:rect(s).width,h:rect(s).height,right:rect(s).right}));
-    const surfaces=['#monthToggle','#prev','#today','#next'].map(s=>{const p=getComputedStyle(document.querySelector(s),'::before');return {height:parseFloat(p.height),width:parseFloat(p.width)}});
+    const navSelectors=['#monthToggle','#prev','#today','#next'];
+    const surfaces=navSelectors.map(s=>{const p=getComputedStyle(document.querySelector(s),'::before');return {height:parseFloat(p.height),width:parseFloat(p.width)}});
+    const navBounds=navSelectors.map(rect);
+    const independentTargets=navBounds.every((r,i)=>i===0||navBounds[i-1].right<=r.left);
+    const edgeHits=navSelectors.every(s=>{
+     const el=document.querySelector(s),r=rect(s),x=r.left+r.width/2;
+     return [r.top+2,r.bottom-2].every(y=>document.elementFromPoint(x,y)?.closest('button')===el);
+    });
+    const arrowSizes=['#prev svg','#next svg'].map(s=>rect(s).width);
     const vertical={controlsToGrid:rect('#days').top-rect('.controls').bottom,gridToAgenda:rect('.section-top').top-rect('#days').bottom,agendaToLesson:rect('.lesson').top-rect('.section-top').bottom+parseFloat(style('.lesson').paddingTop)};
-    return {days,targets,surfaces,vertical,padding:parseFloat(style('.lesson').paddingTop),bottom:parseFloat(style('.lesson').paddingBottom),timeColumn:rect('.lesson > div:first-child').width,navGap:parseFloat(style('.week-nav').gap),gutters:['header','.calendar-section','.schedule-section','footer'].map(s=>parseFloat(style(s).paddingLeft))};
+    return {days,targets,surfaces,independentTargets,edgeHits,arrowSizes,vertical,padding:parseFloat(style('.lesson').paddingTop),bottom:parseFloat(style('.lesson').paddingBottom),timeColumn:rect('.lesson > div:first-child').width,navGap:parseFloat(style('.week-nav').gap),gutters:['header','.calendar-section','.schedule-section','footer'].map(s=>parseFloat(style(s).paddingLeft))};
    });
    assert.ok(metrics.targets.every(t=>t.w>=43.5&&t.h>=43.5&&t.right<=width+1),`Touch target or overflow at ${width}px`);
-   assert.ok(metrics.surfaces.every(s=>s.height>=43.5)&&metrics.surfaces[1].width>=43.5&&metrics.surfaces[3].width>=43.5,`Visible navigation surfaces at ${width}px`);
+   assert.ok(metrics.surfaces.every(s=>Math.abs(s.height-34)<=1)&&[1,3].every(i=>Math.abs(metrics.surfaces[i].width-34)<=1),`Compact navigation surfaces at ${width}px`);
+   assert.ok(metrics.independentTargets&&metrics.edgeHits,`Independent full-size navigation touch targets at ${width}px`);
+   assert.ok(metrics.arrowSizes.every(s=>Math.abs(s-18)<=1),`Navigation icon size at ${width}px`);
    assert.ok(Math.max(...metrics.days)-Math.min(...metrics.days)<=1,`Unequal week columns at ${width}px`);
    const rowPadding=16; // Deployed compact agenda rows.
    assert.equal(metrics.padding,4);assert.equal(metrics.bottom,rowPadding);
@@ -110,7 +120,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    assert.ok(metrics.vertical.gridToAgenda>=29&&metrics.vertical.gridToAgenda<=38,`Grid to agenda at ${width}px`);
    assert.ok(metrics.vertical.agendaToLesson>=23&&metrics.vertical.agendaToLesson<=32,`Agenda to first lesson at ${width}px`);
    assert.ok(metrics.timeColumn>=59&&metrics.timeColumn<=65);
-   assert.ok(metrics.navGap>=4);
+   assert.ok(metrics.navGap>=2&&metrics.navGap<=4);
    assert.ok(metrics.gutters.every(g=>g===metrics.gutters[0]),`Inconsistent page gutters at ${width}px`);
    await capture('week-'+width);
    const button=page.locator('#monthToggle'),label=page.locator('#weekLabel');
