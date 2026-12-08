@@ -1122,7 +1122,7 @@ header .view-toggle:active,header #calendarSubjectToggle:active{background:var(-
 header .view-toggle[aria-expanded=true]:active,header #calendarSubjectToggle[aria-expanded=true]:active{background:var(--selection-pressed)}
 .calendar-section .controls{--control-surface-height:40px;--control-circle-size:40px;gap:8px;margin-bottom:var(--space-5)}
 .calendar-section .controls .month-toggle{flex:0 1 auto;width:max-content;max-width:100%;justify-content:flex-start;gap:6px;padding-inline:10px}
-.calendar-section .controls .week-nav{gap:8px}
+.calendar-section .controls .week-nav{gap:4px}
 .calendar-section .month-toggle::before,.calendar-section .week-nav :is(.icon-button,.month-step)::before,.calendar-section .week-nav .today-button[data-return-needed=false]::before{background:var(--surface);border:0;box-shadow:0 2px 8px #1c1c1e0a}
 .calendar-section .month-toggle[aria-expanded=true]::before{background:var(--selection-fill)}
 .calendar-section .month-toggle:not([aria-expanded=true]) svg,.calendar-section .week-nav :is(.icon-button,.month-step),.calendar-section .week-nav .today-button[data-return-needed=false]{color:var(--ink)}
@@ -1143,7 +1143,7 @@ footer .refresh:active{background:var(--control-pressed)}
 @media(max-width:440px){
  header{column-gap:4px}
  .calendar-section .controls{gap:8px}
- .calendar-section .controls .week-nav{gap:8px}
+ .calendar-section .controls .week-nav{gap:4px}
  .calendar-section .controls .month-toggle{padding-inline:8px}
  .calendar-section .week-nav .today-button{padding-inline:6px}
 }
@@ -1242,7 +1242,7 @@ header .subject-hint button:active{background:var(--control-pressed)}
 header .view-toggle svg,.view-menu svg{width:21px;height:21px;stroke-width:2.4}
 header #calendarSubjectToggle .filter-icon{width:24px;height:24px;stroke-width:1.55}
 .calendar-section .week-nav :is(.icon-button,.month-step) svg{
- width:20px;height:20px;stroke-width:1.85
+ width:18px;height:18px;stroke-width:1.85
 }
 header .view-toggle,header #calendarSubjectToggle{
  transition:background-color 130ms ease,color 130ms ease;
@@ -1424,7 +1424,7 @@ header .view-toggle,header #calendarSubjectToggle{
 .calendar-section .week-nav :is(.icon-button,.month-step)::before,
 .calendar-section .week-nav .today-button[data-return-needed=false]::before,
 .calendar-section .week-nav .today-button[data-return-needed=true]::before{
- background:#fff;border:0;box-shadow:var(--floating-control-shadow);
+ background:#fff;border:0;box-shadow:0 3px 12px rgba(0,0,0,.045),0 1px 3px rgba(0,0,0,.018);
 }
 @media(max-width:520px){
  header .view-toggle,header #calendarSubjectToggle{background:transparent;box-shadow:none}
@@ -1498,11 +1498,11 @@ header .view-toggle[aria-expanded=true],header #calendarSubjectToggle[aria-expan
 .calendar-body.is-week-moving .month-panel .day:active{transform:none}
 
 /* A week range and a month name share a fixed disclosure footprint. */
-/* Full-size visible navigation surfaces, matching the existing touch targets. */
+/* Compact visual surfaces; the actual buttons retain their 44px touch targets. */
 .calendar-section .controls{
  flex-wrap:nowrap;
- --control-surface-height:var(--control-hit);
- --control-circle-size:var(--control-hit);
+ --control-surface-height:34px;
+ --control-circle-size:34px;
 }
 .calendar-section .controls .month-toggle{
  box-sizing:border-box;inline-size:clamp(8.25rem,36vw,10rem);
