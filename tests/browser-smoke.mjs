@@ -79,10 +79,18 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   }
   await page.setViewportSize(originalViewport);
 
-  for(const width of [320,375,390,402,430,440]){
+  for(const width of [320,360,375,390,402,430,440]){
    await page.setViewportSize({width,height:originalViewport.height});
-   const bounds=await page.evaluate(()=>{const rect=s=>document.querySelector(s).getBoundingClientRect();return {title:rect('header .appname').right,group:rect('header .group').left,groupRight:rect('header .group').right,view:rect('#viewToggle').left,filter:rect('#calendarSubjectToggle').right,width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}});
-   assert.ok(bounds.title<=bounds.group+1&&bounds.groupRight<=bounds.view+1&&bounds.filter<=bounds.width+1,`Header collision at ${width}px`);
+   const bounds=await page.evaluate(()=>{
+    const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
+    const title=document.querySelector('header .appname'),group=document.querySelector('header .group'),range=document.createRange();range.selectNodeContents(title);
+    const capsule=getComputedStyle(document.querySelector('header.schedule-header'),'::before');
+    return {title:rect('header .appname'),titleText:range.getBoundingClientRect().right,titleLines:range.getClientRects().length,group:rect('header .group'),view:rect('#viewToggle'),filter:rect('#calendarSubjectToggle'),header:rect('header'),calendar:rect('.calendar-section'),titleSize:parseFloat(getComputedStyle(title).fontSize),groupSize:parseFloat(getComputedStyle(group).fontSize),groupWeight:getComputedStyle(group).fontWeight,capsule:{width:parseFloat(capsule.width),height:parseFloat(capsule.height),pointerEvents:capsule.pointerEvents},width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth};
+   });
+   assert.ok(bounds.titleText<=bounds.view.left-2&&bounds.titleLines===1&&bounds.group.top>=bounds.title.bottom-1&&Math.abs(bounds.group.left-bounds.title.left)<=1&&bounds.group.right<=bounds.view.left&&bounds.filter.right<=bounds.header.right+1&&bounds.group.bottom<=bounds.calendar.top+1,`Header collision at ${width}px`);
+   assert.ok(Math.abs(bounds.view.top-bounds.filter.top)<=1&&Math.abs(bounds.view.right-bounds.filter.left)<=1&&bounds.view.top>=bounds.title.top-1&&bounds.view.top<=bounds.title.top+6,`Header action alignment at ${width}px`);
+   assert.ok(Math.abs(bounds.capsule.width-92)<=1&&Math.abs(bounds.capsule.height-44)<=1&&bounds.capsule.pointerEvents==='none',`Shared capsule at ${width}px`);
+   assert.ok(bounds.titleSize>=27.9&&bounds.titleSize<=34.1&&(width<375||Math.abs(bounds.titleSize-34)<=.1)&&Math.abs(bounds.groupSize-13)<=.1&&bounds.groupWeight==='400',`Header typography at ${width}px`);
    assert.ok(bounds.scrollWidth<=bounds.width+1,`Horizontal overflow at ${width}px`);
    const metrics=await page.evaluate(()=>{
     const rect=s=>document.querySelector(s).getBoundingClientRect();
@@ -457,11 +465,19 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    await nativeContext.addInitScript(d=>{sessionStorage.setItem('ioz231:selectedDate',d);localStorage.setItem('mgpu-install-opt-out-v1','1');localStorage.setItem('ioz231:subjectFilterCoachSeen:v1','1');},day);
    const p=await nativeContext.newPage();await p.goto(url);await p.locator('.lesson').first().waitFor();
    const mode=p.locator('#nativeViewPicker'),subject=p.locator('#nativeSubjectPicker');
-   for(const [picker,button] of [[mode,'#viewToggle'],[subject,'#calendarSubjectToggle']]){
-    assert.equal(await picker.evaluate(el=>el.tagName),'SELECT');
-    const a=await picker.boundingBox(),b=await p.locator(button).boundingBox();
-    assert.ok(a&&b&&Math.abs(a.x-b.x)<=1&&Math.abs(a.y-b.y)<=1&&a.width>=43.5&&a.height>=43.5,'Native picker covers its button');
-    assert.equal(await picker.evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el}),true);
+   const nativeViewport=p.viewportSize();
+   for(const viewport of [nativeViewport,{width:320,height:568},{width:844,height:390},nativeViewport]){
+    await p.setViewportSize(viewport);
+    // ResizeObserver must realign both transparent controls, even after rotation.
+    for(const [picker,button] of [[mode,'#viewToggle'],[subject,'#calendarSubjectToggle']]){
+     assert.equal(await picker.evaluate(el=>el.tagName),'SELECT');
+     await p.waitForFunction(([id,selector])=>{const a=document.getElementById(id).getBoundingClientRect(),b=document.querySelector(selector).getBoundingClientRect();return Math.abs(a.x-b.x)<=1&&Math.abs(a.y-b.y)<=1&&Math.abs(a.width-b.width)<=1&&Math.abs(a.height-b.height)<=1},[await picker.getAttribute('id'),button]);
+     const a=await picker.boundingBox(),b=await p.locator(button).boundingBox();
+     assert.ok(a&&b&&a.width>=43.5&&a.height>=43.5,'Native picker covers its button');
+     assert.equal(await picker.evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el}),true);
+    }
+    const a=await mode.boundingBox(),b=await subject.boundingBox();
+    assert.ok(a.x+a.width<=b.x+1,'Native pickers do not overlap');
    }
    await p.locator('#monthToggle').click();
    await p.locator('#monthScroll .month-panel').waitFor();

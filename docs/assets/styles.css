@@ -1510,3 +1510,93 @@ header .view-toggle[aria-expanded=true],header #calendarSubjectToggle[aria-expan
  min-inline-size:0;max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;
  white-space:nowrap;
 }
+
+/* Compact iOS-style title, v3. Scope all changes to the timetable header.
+   The grid paints one shared, non-interactive surface behind the two existing
+   buttons. Keep their DOM parents and IDs: iPhone's native select overlays
+   are positioned relative to those parents, and desktop menus use them too. */
+header.schedule-header{
+ --header-action-width:46px;
+ --header-action-height:44px;
+ display:grid;
+ grid-template-columns:minmax(0,1fr) repeat(2,var(--header-action-width));
+ grid-template-rows:minmax(46px,auto) auto;
+ column-gap:0;
+ row-gap:0;
+ align-items:start;
+}
+header.schedule-header .appname{
+ grid-column:1;grid-row:1;align-self:start;
+ margin:0 8px 0 0;
+ font-size:clamp(1.75rem,calc(10.91vw - .432rem),2.125rem);
+ line-height:1.2059;
+ font-weight:700;letter-spacing:-.018em;
+ white-space:normal;overflow-wrap:anywhere;
+}
+header.schedule-header .group{
+ grid-column:1;grid-row:2;align-self:start;justify-self:start;
+ margin:-2px 0 0;
+ font-size:.8125rem;font-weight:400;line-height:1.3077;
+ letter-spacing:0;color:var(--muted);
+ background:none;padding:0;box-shadow:none;
+}
+/* 92 × 44px shared surface; no pointer interception or clipping. */
+header.schedule-header::before{
+ content:"";grid-column:2/4;grid-row:1;
+ align-self:end;height:var(--header-action-height);
+ border-radius:999px;background:var(--surface);
+ box-shadow:var(--floating-control-shadow);
+ pointer-events:none;z-index:0;
+}
+header.schedule-header .view-picker{
+ grid-column:2;grid-row:1;align-self:end;justify-self:stretch;
+ width:var(--header-action-width);height:var(--header-action-height);
+ margin:0;
+}
+header.schedule-header #calendarSubjectToggle{
+ grid-column:3;grid-row:1;align-self:end;justify-self:stretch;
+ z-index:1;margin:0;
+}
+header.schedule-header .view-toggle,
+header.schedule-header #calendarSubjectToggle{
+ width:var(--header-action-width);min-width:var(--header-action-width);
+ height:var(--header-action-height);min-height:var(--header-action-height);
+ padding:0;border:0;border-radius:999px;
+ background:transparent;box-shadow:none;
+}
+/* Remove the previous individual floating surfaces, not the active indicator. */
+header.schedule-header .view-toggle::before,
+header.schedule-header #calendarSubjectToggle::before{content:none}
+header.schedule-header .view-toggle[aria-expanded=true],
+header.schedule-header #calendarSubjectToggle[aria-expanded=true],
+header.schedule-header .calendar-subject-filter[data-active=true] #calendarSubjectToggle,
+header.schedule-header .calendar-subject-filter[data-coach=true] #calendarSubjectToggle{
+ background:var(--selection-fill);color:var(--selected-date);
+}
+@media(hover:hover) and (pointer:fine){
+ header.schedule-header .view-toggle:not([aria-expanded=true]):hover,
+ header.schedule-header .calendar-subject-filter:not([data-active=true]):not([data-coach=true]) #calendarSubjectToggle:not([aria-expanded=true]):hover{
+  background:var(--control-hover);
+ }
+}
+header.schedule-header .view-toggle:active,
+header.schedule-header #calendarSubjectToggle:active{background:var(--control-pressed)}
+header.schedule-header .view-toggle[aria-expanded=true]:active,
+header.schedule-header #calendarSubjectToggle[aria-expanded=true]:active,
+header.schedule-header .calendar-subject-filter[data-active=true] #calendarSubjectToggle:active,
+header.schedule-header .calendar-subject-filter[data-coach=true] #calendarSubjectToggle:active{background:var(--selection-pressed)}
+/* The existing menu anchors follow the first row, not the new subtitle. */
+header.schedule-header .view-menu{
+ right:calc(-1 * var(--header-action-width));
+ transform-origin:calc(100% - 69px) 0;
+}
+header.schedule-header .calendar-subject-strip,
+header.schedule-header .subject-hint{
+ grid-column:1/-1;grid-row:1;
+ top:calc(100% + 6px);right:0;
+}
+header.schedule-header .calendar-subject-strip{max-width:100%}
+header.schedule-header .subject-hint{width:min(268px,100%)}
+@media(prefers-contrast:more){
+ header.schedule-header::before{box-shadow:none;border:1px solid var(--ink)}
+}
