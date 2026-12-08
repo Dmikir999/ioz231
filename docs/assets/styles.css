@@ -1498,7 +1498,12 @@ header .view-toggle[aria-expanded=true],header #calendarSubjectToggle[aria-expan
 .calendar-body.is-week-moving .month-panel .day:active{transform:none}
 
 /* A week range and a month name share a fixed disclosure footprint. */
-.calendar-section .controls{flex-wrap:nowrap}
+/* Full-size visible navigation surfaces, matching the existing touch targets. */
+.calendar-section .controls{
+ flex-wrap:nowrap;
+ --control-surface-height:var(--control-hit);
+ --control-circle-size:var(--control-hit);
+}
 .calendar-section .controls .month-toggle{
  box-sizing:border-box;inline-size:clamp(8.25rem,36vw,10rem);
  flex:0 1 auto;justify-content:space-between;
@@ -1511,16 +1516,16 @@ header .view-toggle[aria-expanded=true],header #calendarSubjectToggle[aria-expan
  white-space:nowrap;
 }
 
-/* Compact iOS-style title, v3. Scope all changes to the timetable header.
+/* Compact iOS-style title. Scope all changes to the timetable header.
    The grid paints one shared, non-interactive surface behind the two existing
    buttons. Keep their DOM parents and IDs: iPhone's native select overlays
    are positioned relative to those parents, and desktop menus use them too. */
 header.schedule-header{
- --header-action-width:46px;
- --header-action-height:44px;
+ --header-action-width:var(--control-hit);
+ --header-action-height:var(--control-hit);
  display:grid;
  grid-template-columns:minmax(0,1fr) repeat(2,var(--header-action-width));
- grid-template-rows:minmax(46px,auto) auto;
+ grid-template-rows:auto auto;
  column-gap:0;
  row-gap:0;
  align-items:start;
@@ -1529,32 +1534,32 @@ header.schedule-header .appname{
  grid-column:1;grid-row:1;align-self:start;
  margin:0 8px 0 0;
  font-size:clamp(1.75rem,calc(10.91vw - .432rem),2.125rem);
- line-height:1.2059;
+ line-height:1.1;
  font-weight:700;letter-spacing:-.018em;
  white-space:normal;overflow-wrap:anywhere;
 }
 header.schedule-header .group{
  grid-column:1;grid-row:2;align-self:start;justify-self:start;
- margin:-2px 0 0;
- font-size:.8125rem;font-weight:400;line-height:1.3077;
+ margin:0;
+ font-size:.875rem;font-weight:400;line-height:1.2;
  letter-spacing:0;color:var(--muted);
  background:none;padding:0;box-shadow:none;
 }
-/* 92 × 44px shared surface; no pointer interception or clipping. */
+/* Center the shared 88 × 44px surface across both text rows. */
 header.schedule-header::before{
- content:"";grid-column:2/4;grid-row:1;
- align-self:end;height:var(--header-action-height);
+ content:"";grid-column:2/4;grid-row:1/3;
+ align-self:center;height:var(--header-action-height);
  border-radius:999px;background:var(--surface);
- box-shadow:var(--floating-control-shadow);
+ box-shadow:0 4px 14px rgba(0,0,0,.045),0 1px 4px rgba(0,0,0,.018);
  pointer-events:none;z-index:0;
 }
 header.schedule-header .view-picker{
- grid-column:2;grid-row:1;align-self:end;justify-self:stretch;
+ grid-column:2;grid-row:1/3;align-self:center;justify-self:stretch;
  width:var(--header-action-width);height:var(--header-action-height);
  margin:0;
 }
 header.schedule-header #calendarSubjectToggle{
- grid-column:3;grid-row:1;align-self:end;justify-self:stretch;
+ grid-column:3;grid-row:1/3;align-self:center;justify-self:stretch;
  z-index:1;margin:0;
 }
 header.schedule-header .view-toggle,
@@ -1585,15 +1590,15 @@ header.schedule-header .view-toggle[aria-expanded=true]:active,
 header.schedule-header #calendarSubjectToggle[aria-expanded=true]:active,
 header.schedule-header .calendar-subject-filter[data-active=true] #calendarSubjectToggle:active,
 header.schedule-header .calendar-subject-filter[data-coach=true] #calendarSubjectToggle:active{background:var(--selection-pressed)}
-/* The existing menu anchors follow the first row, not the new subtitle. */
+/* Menus follow the centered action buttons, including after viewport resize. */
 header.schedule-header .view-menu{
  right:calc(-1 * var(--header-action-width));
- transform-origin:calc(100% - 69px) 0;
+ transform-origin:calc(100% - var(--header-action-width) * 1.5) 0;
 }
 header.schedule-header .calendar-subject-strip,
 header.schedule-header .subject-hint{
- grid-column:1/-1;grid-row:1;
- top:calc(100% + 6px);right:0;
+ grid-column:1/-1;grid-row:1/3;
+ top:calc(50% + var(--header-action-height) * .5 + 6px);right:0;
 }
 header.schedule-header .calendar-subject-strip{max-width:100%}
 header.schedule-header .subject-hint{width:min(268px,100%)}

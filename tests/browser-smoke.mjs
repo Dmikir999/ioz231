@@ -87,20 +87,22 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
     const capsule=getComputedStyle(document.querySelector('header.schedule-header'),'::before');
     return {title:rect('header .appname'),titleText:range.getBoundingClientRect().right,titleLines:range.getClientRects().length,group:rect('header .group'),view:rect('#viewToggle'),filter:rect('#calendarSubjectToggle'),header:rect('header'),calendar:rect('.calendar-section'),titleSize:parseFloat(getComputedStyle(title).fontSize),groupSize:parseFloat(getComputedStyle(group).fontSize),groupWeight:getComputedStyle(group).fontWeight,capsule:{width:parseFloat(capsule.width),height:parseFloat(capsule.height),pointerEvents:capsule.pointerEvents},width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth};
    });
-   assert.ok(bounds.titleText<=bounds.view.left-2&&bounds.titleLines===1&&bounds.group.top>=bounds.title.bottom-1&&Math.abs(bounds.group.left-bounds.title.left)<=1&&bounds.group.right<=bounds.view.left&&bounds.filter.right<=bounds.header.right+1&&bounds.group.bottom<=bounds.calendar.top+1,`Header collision at ${width}px`);
-   assert.ok(Math.abs(bounds.view.top-bounds.filter.top)<=1&&Math.abs(bounds.view.right-bounds.filter.left)<=1&&bounds.view.top>=bounds.title.top-1&&bounds.view.top<=bounds.title.top+6,`Header action alignment at ${width}px`);
-   assert.ok(Math.abs(bounds.capsule.width-92)<=1&&Math.abs(bounds.capsule.height-44)<=1&&bounds.capsule.pointerEvents==='none',`Shared capsule at ${width}px`);
-   assert.ok(bounds.titleSize>=27.9&&bounds.titleSize<=34.1&&(width<375||Math.abs(bounds.titleSize-34)<=.1)&&Math.abs(bounds.groupSize-13)<=.1&&bounds.groupWeight==='400',`Header typography at ${width}px`);
+   assert.ok(bounds.titleText<=bounds.view.left-2&&bounds.titleLines===1&&bounds.group.top>=bounds.title.bottom-1&&bounds.group.top<=bounds.title.bottom+1&&Math.abs(bounds.group.left-bounds.title.left)<=1&&bounds.group.right<=bounds.view.left&&bounds.filter.right<=bounds.header.right+1&&bounds.group.bottom<=bounds.calendar.top+1,`Header collision at ${width}px`);
+   assert.ok(Math.abs(bounds.view.top-bounds.filter.top)<=1&&Math.abs(bounds.view.right-bounds.filter.left)<=1&&Math.abs((bounds.view.top+bounds.view.bottom)/2-(bounds.title.top+bounds.group.bottom)/2)<=1,`Header action alignment at ${width}px`);
+   assert.ok(Math.abs(bounds.capsule.width-88)<=1&&Math.abs(bounds.capsule.height-44)<=1&&bounds.capsule.pointerEvents==='none',`Shared capsule at ${width}px`);
+   assert.ok(bounds.titleSize>=27.9&&bounds.titleSize<=34.1&&(width<375||Math.abs(bounds.titleSize-34)<=.1)&&Math.abs(bounds.groupSize-14)<=.1&&bounds.groupWeight==='400',`Header typography at ${width}px`);
    assert.ok(bounds.scrollWidth<=bounds.width+1,`Horizontal overflow at ${width}px`);
    const metrics=await page.evaluate(()=>{
     const rect=s=>document.querySelector(s).getBoundingClientRect();
     const style=s=>getComputedStyle(document.querySelector(s));
     const days=[...document.querySelectorAll('#days .day')].map(e=>e.getBoundingClientRect().width);
     const targets=['#viewToggle','#calendarSubjectToggle','#monthToggle','#prev','#today','#next'].map(s=>({w:rect(s).width,h:rect(s).height,right:rect(s).right}));
+    const surfaces=['#monthToggle','#prev','#today','#next'].map(s=>{const p=getComputedStyle(document.querySelector(s),'::before');return {height:parseFloat(p.height),width:parseFloat(p.width)}});
     const vertical={controlsToGrid:rect('#days').top-rect('.controls').bottom,gridToAgenda:rect('.section-top').top-rect('#days').bottom,agendaToLesson:rect('.lesson').top-rect('.section-top').bottom+parseFloat(style('.lesson').paddingTop)};
-    return {days,targets,vertical,padding:parseFloat(style('.lesson').paddingTop),bottom:parseFloat(style('.lesson').paddingBottom),timeColumn:rect('.lesson > div:first-child').width,navGap:parseFloat(style('.week-nav').gap),gutters:['header','.calendar-section','.schedule-section','footer'].map(s=>parseFloat(style(s).paddingLeft))};
+    return {days,targets,surfaces,vertical,padding:parseFloat(style('.lesson').paddingTop),bottom:parseFloat(style('.lesson').paddingBottom),timeColumn:rect('.lesson > div:first-child').width,navGap:parseFloat(style('.week-nav').gap),gutters:['header','.calendar-section','.schedule-section','footer'].map(s=>parseFloat(style(s).paddingLeft))};
    });
    assert.ok(metrics.targets.every(t=>t.w>=43.5&&t.h>=43.5&&t.right<=width+1),`Touch target or overflow at ${width}px`);
+   assert.ok(metrics.surfaces.every(s=>s.height>=43.5)&&metrics.surfaces[1].width>=43.5&&metrics.surfaces[3].width>=43.5,`Visible navigation surfaces at ${width}px`);
    assert.ok(Math.max(...metrics.days)-Math.min(...metrics.days)<=1,`Unequal week columns at ${width}px`);
    const rowPadding=16; // Deployed compact agenda rows.
    assert.equal(metrics.padding,4);assert.equal(metrics.bottom,rowPadding);
