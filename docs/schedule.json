@@ -2,10 +2,10 @@
   "schema_version": 1,
   "group": "ИОЗ-231",
   "updated_at": "2026-12-09T00:58:57.096546+03:00",
-  "checked_at": "2026-12-09T10:22:05.412013+03:00",
-  "excel_checked_at": "2026-12-09T10:22:05.412013+03:00",
-  "vk_checked_at": "2026-12-09T10:22:05.412013+03:00",
-  "sources_checked_at": "2026-12-09T10:22:05.412013+03:00",
+  "checked_at": "2026-12-09T12:29:18.095893+03:00",
+  "excel_checked_at": "2026-12-09T12:29:18.095893+03:00",
+  "vk_checked_at": "2026-12-09T12:29:18.095893+03:00",
+  "sources_checked_at": "2026-12-09T12:29:18.095893+03:00",
   "source": "https://cloud.mail.ru/public/TKBt/bHWaZqMQA",
   "vk": "https://vk.com/dekanat_ign",
   "semester_start": "2026-09-01",
@@ -2332,6 +2332,21 @@
     },
     {
       "group": "ИОЗ-231",
+      "date": "2026-12-22",
+      "weekday": 1,
+      "time": "18:40",
+      "end": "20:00",
+      "subject": "История отечественной культуру",
+      "kind": "Практика",
+      "teacher": "Доц. А.Ю. Челнокова",
+      "room": "3509",
+      "source": "base",
+      "source_sheet": "4иоз",
+      "source_row": 26,
+      "id": "018894ec5d0e5b"
+    },
+    {
+      "group": "ИОЗ-231",
       "date": "2026-12-23",
       "weekday": 2,
       "time": "15:40",
@@ -2389,6 +2404,21 @@
       "source_sheet": "4иоз",
       "source_row": 40,
       "id": "007e91f3f8557a"
+    },
+    {
+      "group": "ИОЗ-231",
+      "date": "2026-12-24",
+      "weekday": 3,
+      "time": "17:10",
+      "end": "18:30",
+      "subject": "История отечественной культуры",
+      "kind": "Практика",
+      "teacher": "Доц. А.Ю. Челнокова",
+      "room": "3509",
+      "source": "base",
+      "source_sheet": "4иоз",
+      "source_row": 48,
+      "id": "3e7789181d33a7"
     },
     {
       "group": "ИОЗ-231",
@@ -2483,36 +2513,6 @@
       "source_sheet": "4иоз",
       "source_row": 62,
       "id": "263b1196b8b753"
-    },
-    {
-      "group": "ИОЗ-231",
-      "date": "2026-12-29",
-      "weekday": 1,
-      "time": "18:40",
-      "end": "20:00",
-      "subject": "История отечественной культуры",
-      "kind": "Практика",
-      "teacher": "Доц. А.Ю. Челнокова",
-      "room": "3509",
-      "source": "base",
-      "source_sheet": "4иоз",
-      "source_row": 27,
-      "id": "14e4a168fee8b1"
-    },
-    {
-      "group": "ИОЗ-231",
-      "date": "2026-12-29",
-      "weekday": 1,
-      "time": "20:10",
-      "end": "21:30",
-      "subject": "Логика и теория аргументации",
-      "kind": "Практика",
-      "teacher": "Проф. С.В. Черненькая",
-      "room": "3506",
-      "source": "base",
-      "source_sheet": "4иоз",
-      "source_row": 29,
-      "id": "da4d0d207ca876"
     }
   ],
   "notices": [
@@ -3164,8 +3164,8 @@
       "first_seen_at": "2026-12-04T13:43:13.772686+03:00",
       "last_examined": {
         "post_revision": "c7cb77c55887f23238821b4282635c9bdf53887582e7fef3d0b6c4ca89dd9bfd",
-        "excel_revision": "f9f69a9d818f96dcfd255a12f6224e04c082b733573e96e8b67dadd3d6d19368",
-        "at": "2026-12-07T18:31:09.760439+03:00"
+        "excel_revision": "8793b6bf3fae535708de39fa5bf7a42d18bc47b3e40a5605c2f57670f463e2f4",
+        "at": "2026-12-09T12:29:18.095893+03:00"
       }
     },
     {
@@ -3178,8 +3178,8 @@
       "first_seen_at": "2026-12-04T13:43:13.772686+03:00",
       "last_examined": {
         "post_revision": "859790ed1099a29b81b6757c51ff6b295d8098843ea7e036f021a97cd79ac7ed",
-        "excel_revision": "f9f69a9d818f96dcfd255a12f6224e04c082b733573e96e8b67dadd3d6d19368",
-        "at": "2026-12-07T18:31:09.760439+03:00"
+        "excel_revision": "8793b6bf3fae535708de39fa5bf7a42d18bc47b3e40a5605c2f57670f463e2f4",
+        "at": "2026-12-09T12:29:18.095893+03:00"
       }
     }
   ],
