@@ -169,6 +169,20 @@ EXPLICIT_GROUP = re.compile(
     r'|\b(?:ИОЗ|ИЯЗ|ИСТ|ИСТОБЩ)\s+)[0-9]{3}(?![0-9])', re.I)
 
 
+VACANCY_HEADING = re.compile(
+    r'^\W*(?:(?:срочная\s+)?ваканси[яи]\s+для|информация\s+о\s+трудоустройстве)\b', re.I)
+
+
+def photo_job_notice(post):
+    """Keep obvious job adverts out of the timetable review queue."""
+    text = post.get('text', '').strip()
+    attachments = post.get('attachments', [])
+    return (not post.get('copy_history') and bool(attachments)
+            and all(isinstance(a, dict) and a.get('type') == 'photo' for a in attachments)
+            and bool(VACANCY_HEADING.match(text))
+            and not EXPLICIT_GROUP.search(text) and not TIMETABLE_CHANGE.search(text))
+
+
 def uncertain_scope(post, periods):
     text = ' '.join(post.get('text','').split())
     return bool(GENERAL_SCOPE.search(text) and TIMETABLE_CHANGE.search(text)
@@ -225,10 +239,13 @@ def sync_history(previous, recent, lookup, periods, *, applied_links=()):
             stale_warnings.append(f'Публикация VK №{ident}: старая версия проигнорирована; сохранена последняя известная правка.')
             continue
         if not _target(post['text']):
-            review_state = ('attachment_review' if has_external_content(post) and in_semester(post,periods)
+            previously_applied = bool(old and (post_url(old) in applied_links or old.get('retain_applied') is True))
+            needs_attachment_review = (has_external_content(post) and in_semester(post, periods)
+                                       and (previously_applied or not photo_job_notice(post)))
+            review_state = ('attachment_review' if needs_attachment_review
                             else 'scope_review' if uncertain_scope(post, periods) else None)
             if review_state:
-                if old and (post_url(old) in applied_links or old.get('retain_applied') is True):
+                if previously_applied:
                     known[ident]={**old,'state':'unavailable','unavailable_reason':review_state,'retain_applied':True}
                 else:
                     known[ident]={**snapshot(post),'state':review_state}
