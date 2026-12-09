@@ -25,7 +25,12 @@ def slots(op,prefix, *, grid=SLOTS):
     return mapped or times
 
 def normalized_teacher_name(value):
-    return ' '.join(value.casefold().replace('ё', 'е').split())
+    spelling = ' '.join(value.casefold().replace('ё', 'е').split())
+    # Official МГПУ staff profile, corroborated by the full name and subject
+    # in the pre-change workbook. Limit correction to these initials.
+    if re.fullmatch(r'проф\. с\.\s*в\. чер(?:е)?ненькая', spelling):
+        return 'проф. с.в. черненькая'
+    return spelling
 
 
 def subject_forms(value):
@@ -48,14 +53,16 @@ def target_rows(entries,op,day,wanted, *, group=old.GROUP):
         for raw in teacher_names:
             if ' ' in raw:
                 suffix = ' ' + normalized_teacher_name(raw)
-                names = {name for name in candidates if (' ' + normalized_teacher_name(name)).endswith(suffix)}
+                names = {normalized_teacher_name(name) for name in candidates
+                         if (' ' + normalized_teacher_name(name)).endswith(suffix)}
             else:
                 target = surname(raw)
-                names = {name for name in candidates if target in forms(name)}
+                names = {normalized_teacher_name(name) for name in candidates
+                         if target in forms(normalized_teacher_name(name))}
             if len(names) != 1:
                 raise ValueError('Преподаватель не найден однозначно в Excel: ' + raw)
             identities.update(names)
-        pool=[e for e in pool if e.get('teacher') in identities]
+        pool=[e for e in pool if normalized_teacher_name(e.get('teacher') or '') in identities]
     if op.get('kind'):
         needle='лекц' if op['kind']=='lecture' else 'практ'
         pool=[e for e in pool if needle in e.get('kind','').casefold()]
@@ -63,13 +70,14 @@ def target_rows(entries,op,day,wanted, *, group=old.GROUP):
         subjects={x.casefold().strip() for x in op['subject_evidence']}
         pool=[e for e in pool if subject_forms(e.get('subject','')) & subjects]
     if wanted:pool=[e for e in pool if e['time'] in wanted]
-    if teacher_names and identities-{e.get('teacher') for e in pool}:return []
+    if teacher_names and identities-{normalized_teacher_name(e.get('teacher') or '') for e in pool}:return []
     return pool
 
 def lesson_identity(row):
     """Exact academic identity, independent of date, room and row number."""
-    return tuple(old._norm(row.get(k)).casefold().replace('ё','е')
-                 for k in ('group','teacher','subject','kind'))
+    return (old._norm(row.get('group')).casefold(),
+            normalized_teacher_name(row.get('teacher') or ''),
+            *(old._norm(row.get(k)).casefold().replace('ё', 'е') for k in ('subject', 'kind')))
 
 
 def same_lesson(left,right):
@@ -130,6 +138,7 @@ def verify_excel_transition(done, op, source, destination, a, b, url, timeline, 
     if not timeline or not a:
         return False
     newer_stamp = None
+    empty_stage = None
     ordered = sorted(done, key=lambda row: row['time'])
     for stamp, rows in reversed(timeline):
         # A later reversion or a disputed destination breaks the evidence chain.
@@ -149,6 +158,18 @@ def verify_excel_transition(done, op, source, destination, a, b, url, timeline, 
             newer_stamp = stamp
             continue
         if newer_stamp is None:
+            return False
+        if op.get('explicit_group_transfer') and not after_announcement and not destination_rows:
+            old_slot = [row for row in rows if row.get('group') == old.GROUP and not row.get('cancelled')
+                        and row['date'] == source and row['time'] in a]
+            if not old_slot and not target_rows(rows, op, source, []) and not target_rows(rows, op, destination, []):
+                # Consecutive snapshots can record the same empty intermediate
+                # state. A conflicting occupant breaks the chain below.
+                if not announced_at - 6 * 3600 <= stamp < newer_stamp:
+                    return False
+                empty_stage = stamp
+                continue
+        if empty_stage is not None and not announced_at - 6 * 3600 <= stamp < empty_stage <= announced_at <= newer_stamp:
             return False
         # Require adjacent observations close to the announcement. Skipping a
         # contradictory intervening version would confuse repeat lessons with moves.

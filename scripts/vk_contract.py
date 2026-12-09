@@ -41,6 +41,7 @@ class Operation(ScopedOperation, total=False):
     old_value: str
     new_value: str
     allocation_detail: str
+    explicit_group_transfer: bool
 
 
 class ParsedPost(TypedDict):
