@@ -2,10 +2,10 @@
   "schema_version": 1,
   "group": "ИОЗ-231",
   "updated_at": "2026-12-09T00:58:57.096546+03:00",
-  "checked_at": "2026-12-09T17:58:21.190994+03:00",
-  "excel_checked_at": "2026-12-09T17:58:21.190994+03:00",
-  "vk_checked_at": "2026-12-09T17:58:21.190994+03:00",
-  "sources_checked_at": "2026-12-09T17:58:21.190994+03:00",
+  "checked_at": "2026-12-09T19:48:29.030219+03:00",
+  "excel_checked_at": "2026-12-09T19:48:29.030219+03:00",
+  "vk_checked_at": "2026-12-09T19:48:29.030219+03:00",
+  "sources_checked_at": "2026-12-09T19:48:29.030219+03:00",
   "source": "https://cloud.mail.ru/public/TKBt/bHWaZqMQA",
   "vk": "https://vk.com/dekanat_ign",
   "semester_start": "2026-09-01",
@@ -2421,8 +2421,8 @@
       "id": "15e86d845062a0",
       "previous_date": "2026-12-29",
       "previous_time": "20:10",
-      "change_url": "https://vk.com/wall-70091881_20514",
-      "changed": true
+      "changed": true,
+      "change_url": "https://vk.com/wall-70091881_20514"
     },
     {
       "group": "ИОЗ-231",
@@ -2440,8 +2440,8 @@
       "id": "3e7789181d33a7",
       "previous_date": "2026-12-29",
       "previous_time": "18:40",
-      "change_url": "https://vk.com/wall-70091881_20514",
-      "changed": true
+      "changed": true,
+      "change_url": "https://vk.com/wall-70091881_20514"
     },
     {
       "group": "ИОЗ-231",
@@ -3338,8 +3338,8 @@
     "vk_freshness": "fresh",
     "excel_live": true,
     "vk_verified": true,
-    "review_count": 34,
-    "applied_count": 3,
+    "review_count": 33,
+    "applied_count": 4,
     "warning_count": 31,
     "error_count": 0
   }
