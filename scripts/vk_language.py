@@ -643,6 +643,52 @@ def split_transfer_matrix(body, header, groups, stamp):
     return out
 
 
+DATED_GROUP_TRANSFER = re.compile(
+    r'занятия\s+(?P<first>'+NAMED_TEACHER+r')\s+и\s+(?P<second>'+NAMED_TEACHER+r')'
+    r'\s+перен[её]сены\s+со?\s+(?P<source>'+WEEKDAY_WORD+r'\s+'+NUMERIC_DATE+r')\s*:\s*'
+    r'(?P<arms>.+?)(?:\.\s+это\s+будут\s+зач[её]тные\s+занятия)?[.!]?', re.I)
+DATED_GROUP_ARM = re.compile(
+    r'для\s+группы\s+#?(?P<group>'+GROUP_ID+r')\s+(?:на|во?)\s+'
+    r'(?P<date>'+WEEKDAY_WORD+r'\s+'+NUMERIC_DATE+r')\s+пройдут\s+'
+    r'на\s+(?P<pair1>'+PAIR+r')\s+паре\s+занятие\s+(?P<teacher1>'+NAMED_TEACHER+r')\s+и\s+'
+    r'на\s+(?P<pair2>'+PAIR+r')\s+паре\s+занятие\s+(?P<teacher2>'+NAMED_TEACHER+r')', re.I)
+
+
+def split_dated_group_transfers(body, header, groups, stamp):
+    """Read each named teacher/slot under its own explicit group and date."""
+    match = DATED_GROUP_TRANSFER.fullmatch(body.strip())
+    if not match or len(groups) < 2:
+        return None
+    def surname(text):
+        name = TEACHER.fullmatch(text)
+        return name[1].casefold() if name else None
+    expected = {surname(match['first']), surname(match['second'])}
+    if None in expected or len(expected) != 2:
+        return None
+    seen = set()
+    result = []
+    for arm in match['arms'].split(';'):
+        item = DATED_GROUP_ARM.fullmatch(arm.strip())
+        if not item:
+            return None
+        group = group_id(item['group'])
+        if group in seen or group not in groups:
+            return None
+        seen.add(group)
+        teachers = [item['teacher1'], item['teacher2']]
+        pairs = [pair_numbers(item[key]+' пара')[0] for key in ('pair1', 'pair2')]
+        if {surname(t) for t in teachers} != expected or len(set(pairs)) != 2:
+            return None
+        for teacher, pair in zip(teachers, pairs):
+            statement = (f"занятие {teacher} перенесено с {match['source']} "
+                         f"на {item['date']}, {pair} пара")
+            op = parse_statement(statement, header, stamp)
+            if op['type'] != 'transfer' or not op['source_date'] or not op['destination_date']:
+                return None
+            result.append(dict(op, groups=[group], subgroup=None, text=arm.strip()))
+    return result if seen == set(groups) else None
+
+
 def split_subject_transfers(body, header, groups, subgroup, stamp):
     """Recognize a group/subject matrix without assigning teachers by guess."""
     if not SUBJECT_MATCH.search(body) or not SUBJECT_ARM.search(body) or ':' not in body:
@@ -918,7 +964,8 @@ def parse_post(post) -> ParsedPost:
             else:
                 unparsed.append({'groups':groups,'text':body,'reason':block.scope_issue,'evidence':block.evidence(body)})
             continue
-        matrix = split_transfer_matrix(body, header, groups, post['date']) if not sub else None
+        matrix = (split_dated_group_transfers(body, header, groups, post['date'])
+                  or split_transfer_matrix(body, header, groups, post['date'])) if not sub else None
         if matrix:
             operations.extend(dict(op,evidence=block.evidence(op['text'])) for op in matrix)
             continue

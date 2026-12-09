@@ -88,3 +88,58 @@ class RetainedSourceTests(unittest.TestCase):
                 self.assertFalse(links)
                 self.assertEqual(len(notices), 1)
                 self.assertFalse(any(r.get('changed') for r in result))
+
+
+class DatedGroupTransferTests(unittest.TestCase):
+    bulletin = dict(post(
+        '❗ #ИОЗ_231, #ИОЗ_232 — занятия доц. Челноковой и проф. Черненькой перенесены с вторника 29.12: '
+        'для группы ИОЗ-231 на четверг 24.12 пройдут на V паре занятие проф. Черненькой и на VI паре '
+        'занятие доц. Челноковой; для группы ИОЗ-232 во вторник 22.12 пройдут на VII паре занятие '
+        'доц. Челноковой и на VIII паре занятие проф. Черненькой. Это будут зачётные занятия.'
+    ), id=20514, date=1796810823)
+
+    def test_explicit_destinations_follow_each_group_and_teacher(self):
+        parsed = parse_post(self.bulletin)
+        self.assertFalse(parsed['unparsed'])
+        self.assertEqual([
+            (op['groups'], op['teachers'], op['source_date'], op['destination_date'], op['destination_pairs'])
+            for op in parsed['operations']
+        ], [
+            (['ИОЗ-231'], ['Черненькой'], '2026-12-29', '2026-12-24', [5]),
+            (['ИОЗ-231'], ['Челноковой'], '2026-12-29', '2026-12-24', [6]),
+            (['ИОЗ-232'], ['Челноковой'], '2026-12-29', '2026-12-22', [7]),
+            (['ИОЗ-232'], ['Черненькой'], '2026-12-29', '2026-12-22', [8]),
+        ])
+        self.assertTrue(all(not op['source_pairs'] and not op['rooms'] for op in parsed['operations']))
+
+    def test_verified_sources_move_but_existing_destinations_alone_do_not(self):
+        base = [row('2026-12-29', '18:40', 'a', 'Доц. А.Ю. Челнокова'),
+                row('2026-12-29', '20:10', 'b', 'Проф. С.В. Черненькая')]
+        result, notices, links = apply_verified_changes(base, [self.bulletin])
+        self.assertFalse(notices)
+        self.assertEqual(len(links), 1)
+        self.assertEqual([(x['id'], x['date'], x['time']) for x in result],
+                         [('b', '2026-12-24', '15:40'), ('a', '2026-12-24', '17:10')])
+        already = [dict(x, date='2026-12-24', time=time) for x, time in zip(reversed(base), ('15:40', '17:10'))]
+        result, notices, links = apply_verified_changes(already, [self.bulletin])
+        self.assertEqual(result, already)
+        self.assertFalse(links)
+        self.assertEqual(notices[0]['status'], 'review')
+
+    def test_incomplete_or_conflicting_group_arms_are_not_applied(self):
+        base = [row('2026-12-29', '18:40', 'a', 'Доц. А.Ю. Челнокова'),
+                row('2026-12-29', '20:10', 'b', 'Проф. С.В. Черненькая')]
+        for old, new in (
+            ('для группы ИОЗ-232', 'для группы ИОЗ-231'),
+            ('для группы ИОЗ-232', 'для группы ИОЗ-233'),
+            ('на VI паре', 'на V паре'),
+            ('на VI паре занятие доц. Челноковой', 'на VI паре занятие доц. Иванова'),
+            ('на четверг 24.12', 'на пятницу 24.12'),
+            ('Это будут зачётные занятия.', 'Уточнение: даты пока не подтверждены.'),
+        ):
+            with self.subTest(new=new):
+                notice = dict(self.bulletin, text=self.bulletin['text'].replace(old, new))
+                result, notices, links = apply_verified_changes(base, [notice])
+                self.assertEqual(result, base)
+                self.assertFalse(links)
+                self.assertEqual(notices[0]['status'], 'review')
