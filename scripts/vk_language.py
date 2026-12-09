@@ -15,7 +15,7 @@ from scripts.vk_intent import negative_scope
 
 PAIR_NUMBER={k:i for i,k in enumerate(('I','II','III','IV','V','VI','VII','VIII'),1)}
 PAIR=r'(?:VIII|VII|VI|IV|III|II|I|V|[1-8])'
-PAIR_RX=re.compile(r'(?<![\w])('+PAIR+r')(?:\s*[-–—]\s*('+PAIR+r'))?\s*(?:-?(?:я|й|ю|ой|е|ые|ых)\s+)?пар(?:а|у|е|ы|ах|ой)?\b',re.I)
+PAIR_RX=re.compile(r'(?<![\w])('+PAIR+r')(?:\s*[-–—]\s*('+PAIR+r'))?\s*(?:-?(?:я|й|ю|ой|е|ые|ых)\s+)?пар(?:а|у|е|ы|ах|ой|ами)?\b',re.I)
 CLOCK=re.compile(r'(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?!\d)')
 RANK=r'(?:доц\.|проф\.|ст\.\s*(?:преп\.|пр\.)|асс\.|преподавател[ья])'
 NAME=r'[А-ЯЁ][а-яё]+(?:-[А-ЯЁ][а-яё]+)*'
@@ -23,7 +23,7 @@ TEACHER=re.compile(RANK+r'\s*(?:[А-ЯЁ]\.\s*){0,2}(?!не\b)('+NAME+r')',re.I)
 BARE_TEACHER=re.compile(r'\b(?:занятия?|лекция|практика)\s+(?!по\b)('+NAME+r')\s+(?:пройдут|пройд[её]т|в\s+ауд|перен[её]с|отмен)',re.I)
 ROOMS=re.compile(r'\b(?:ауд(?:итори[яиюе]|\.|ории)?|каб(?:инет[еа]|\.)?)\s*№?\s*(\d{3,5}[А-Яа-я]?(?:\s*(?:,|и|/)\s*\d{3,5}[А-Яа-я]?)*)(?!\d)',re.I)
 MOVE=re.compile(r'\bперен[её]с\w*|\bперенос\b',re.I)
-SCHEDULED=re.compile(r'назначен[оыа]|\bпоставлен[оыа]\b|состо[ия]\w*|пройд[её]т|пройдут|будет|будут',re.I)
+SCHEDULED=re.compile(r'\bназначен[оыа]?\b|\bпоставлен[оыа]\b|состо[ия]\w*|пройд[её]т|пройдут|будет|будут|\bначн(?:[её]тся|утся)\b',re.I)
 CANCEL=re.compile(r'\b(?:отмен\w*|не\s+состо[ия]\w*|не\s+будет'
                   r'|не\s+(?:пройд[её]т|пройдут)|не\s+будут\s+(?:проводиться|проходить))\b',re.I)
 DAY_NAMES=(
@@ -42,7 +42,7 @@ WEEKDAY_CLUSTER=re.compile(
     r'\s*\(\s*(?P<weekday>'+WEEKDAY_WORD+r')\s*\)',re.I)
 
 SENTENCE=re.compile(r';|\n+|(?<=\.)(?<!практ\.)(?<!лекц\.)(?<!доц\.)(?<!проф\.)(?<!ст\.пр\.)(?<!ст\. пр\.)(?<!преп\.)(?<!ауд\.)\s+(?=(?:Так\s+же\s+заняти|Практ|Лекц|Заняти|Пара|Все\s+заняти|Вместо|Отмена|Перенос|Зач[её]т\s+у\s+группы|Зач[её]тные\s+занятия'
-                        r'|В(?:о)?\s+'+WEEKDAY_WORD+r'\s+'+NUMERIC_DATE
+                        r'|Уточнены\s+расписани|В(?:о)?\s+'+WEEKDAY_WORD+r'\s+'+NUMERIC_DATE
                         +r'\s+(?:пройд[её]т|пройдут|состоится|состоятся)\s+заняти))',re.I)
 
 DOTTED_START = re.compile(
@@ -54,6 +54,11 @@ def normalize(text):
     text=old.clean_vk_text(text)
     text=old.GROUP_RE.sub(old.GROUP,text)
     text=re.sub(r'\bдоцю\s+', 'доц. ',text,flags=re.I)
+    text=re.sub(r'\bзавтрашнее(?=\s+занятие\b)', 'завтра',text,flags=re.I)
+    text=re.sub(r'\b(с\s+'+PAIR+r')\s+(на\s+'+PAIR+r'\s+пару\b)',
+                r'\1 пары \2',text,flags=re.I)
+    text=re.sub(r'(\bначн(?:[её]тся|утся)\s+в\s+([01]?\d|2[0-3]))\.([0-5]\d)(?!\d)',
+                r'\1:\3',text,flags=re.I)
     # Normalize only explicit, conventional slot abbreviations.
     text=re.sub(r'(?<!\w)('+PAIR+r')\s*(?:-|–|—)\s*('+PAIR+r')\s*п\.(?=\s|[,;)]|$)',r'\1–\2 пары',text,flags=re.I)
     text=re.sub(r'(?<!\w)('+PAIR+r')\s*(?:-?(?:я|й|ю|ой)\s*)?п\.(?=\s|[,;)]|$)',r'\1 пара',text,flags=re.I)
@@ -66,7 +71,11 @@ def normalize(text):
 
 def pair_numbers(text):
     out=[]
-    for m in PAIR_RX.finditer(outside_quotes(text)):
+    text = outside_quotes(text)
+    atom = PAIR+r'(?:\s*[-–—]\s*'+PAIR+r')?'
+    listed = re.compile(r'(?<!\w)('+atom+r'(?:\s*(?:,|\bи\b)\s*'+atom+r')+)\s+(?=пар(?:ы|ах|у|а|е)\b)', re.I)
+    text = listed.sub(lambda m: re.sub(r'\s*(?:,|\bи\b)\s*', ' парах ', m[1], flags=re.I)+' ', text)
+    for m in PAIR_RX.finditer(text):
         def number(v):return int(v) if v.isdigit() else PAIR_NUMBER[v.upper()]
         a,b=number(m[1]),number(m[2] or m[1])
         if a>b:raise ValueError('Обратный диапазон пар')
@@ -116,6 +125,8 @@ def date_values(text,stamp):
                 out.append(candidates[0].isoformat())
     for word,delta in [('сегодня',0),('завтра',1),('послезавтра',2)]:
         if re.search(r'\b'+word+r'\b',text,re.I):out.append((ref+timedelta(days=delta)).isoformat())
+    if re.search(r'^\s*сейчас\s+заняти[ея]\b', text, re.I):
+        out.append(ref.isoformat())
     for match in THIS_WEEKDAY.finditer(text):
         delta = WEEKDAY_INDEX[match['weekday'].casefold()] - ref.weekday()
         if delta < 0:
@@ -225,6 +236,8 @@ def parse_statement(text,header,stamp):
     # A shared room for multiple named teachers is explicit, not ambiguous.
     if len(rooms)>1 or (len(names)>1 and not (len(rooms)==1 and re.search(r'изменени[ея]\s+аудиторий',header,re.I))):flags.append('Распределение преподавателей, пар и аудиторий требует сверки')
     kind='lecture' if re.search(r'\bлекц',syntax,re.I) else 'practice' if re.search(r'\bпракт|семинар',syntax,re.I) else None
+    if re.search(r'\bэкзамен(?:а|у|ом|е|ы|ов|ам|ами|ах)?\b', syntax, re.I):
+        kind = 'exam'
     result=dict(teachers=names,rooms=rooms,kind=kind,source_date=None,source_pairs=[],source_times=[],destination_date=None,destination_pairs=[],destination_times=[],flags=flags)
     result['source_dates']=[];result['destination_dates']=[]
     result['teacher_evidence']=[m[0] for m in TEACHER.finditer(syntax)] or (
@@ -249,6 +262,9 @@ def parse_statement(text,header,stamp):
     teacher_room = TEACHER_AND_ROOM.search(text)
     negative=negative_scope(text,header)
     room_contrast=next((m for pattern in ROOM_CONTRAST if (m:=pattern.search(syntax))),None)
+    recovery = re.fullmatch(
+        r'сегодняшние\s+(?:занятия|семинары|лекции)\s+'+NAMED_TEACHER+
+        r'\s+будут\s+восстановлены\s+(?P<destination>.+)', text, re.I)
     if negative:
         intent, evidence, reason=negative
         result.update(type=intent,intent_evidence=evidence)
@@ -256,6 +272,10 @@ def parse_statement(text,header,stamp):
         if not result['source_dates']:
             result['source_date']=date_one(header,stamp,flags)
         flags.append(reason)
+    elif recovery:
+        result['type'] = 'transfer'
+        source('сегодня')
+        destination(recovery['destination'])
     elif (room_contrast and not MOVE.search(syntax) and not CANCEL.search(syntax)
           and (SCHEDULED.search(syntax) or re.search(r'изменени[ея]\s+аудиторий',header,re.I))):
         # The compared objects are rooms, not two points in time. Keep both
@@ -290,7 +310,7 @@ def parse_statement(text,header,stamp):
     elif re.search(r'\b(?:сообщим|будет\s+сообщено)\s+(?:позже|отдельно)\b',text,re.I) and not CANCEL.search(syntax) and not MOVE.search(syntax):
         result['type']='pending'
         flags.append('Подробности будут опубликованы позднее')
-    elif CANCEL.search(syntax):
+    elif CANCEL.search(syntax) or re.match(r'^\s*убран[оы]\s+заняти[ея]\b', syntax, re.I):
         result['type']='cancel';source(text)
         windows=list(clock_ranges(syntax))
         if windows:
@@ -311,8 +331,12 @@ def parse_statement(text,header,stamp):
     elif MOVE.search(syntax) or (names and re.search(r'\bсо?\s+.+?\s+на\s+',text,re.I) and not SCHEDULED.search(syntax)):
         result['type']='transfer'
         m=re.search(r'\bсо?\s+(.+?)\s+на\s+(.+)',text,re.I)
-        if not m:raise ValueError('Не определены части переноса')
-        source(m[1]);destination(m[2])
+        if not m:
+            only_destination = re.fullmatch(NAMED_LESSON+r'\s+перенесен[оыа]\s+на\s+(.+)', text, re.I)
+            if not only_destination:raise ValueError('Не определены части переноса')
+            destination(only_destination[1])
+        else:
+            source(m[1]);destination(m[2])
         if (not result['source_dates'] and not result['destination_dates']
                 and (result['source_pairs'] or result['source_times'])
                 and (result['destination_pairs'] or result['destination_times'])):
@@ -366,7 +390,7 @@ def parse_statement(text,header,stamp):
     elif re.fullmatch(r'(?:с датами (?:сессии|зач[её]тных занятий) можно ознакомиться'
                       r'|даты зач[её]тных занятий)\s+по ссылке в закрепл[её]нном посте[.!]?',text.strip(),re.I):
         result['type']='reference'
-    elif (re.search(r'\b(?:изменения\s+в\s+расписании|расписание\s+скорректировано|в расписани[еи]\b.{0,80}\bвнесены изменения|уточнены\s+даты(?:\s+и\s+время)?\s+(?:проведения\s+)?(?:обязательных\s+)?(?:занятий|лекций|семинаров))\b',text,re.I)
+    elif (re.search(r'\b(?:уточнены\s+расписания|изменения\s+в\s+расписании|расписание\s+скорректировано|в расписани[еи]\b.{0,80}\bвнесены изменения|уточнены\s+даты(?:\s+и\s+время)?\s+(?:проведения\s+)?(?:обязательных\s+)?(?:занятий|лекций|семинаров))\b',text,re.I)
           and not SCHEDULED.search(syntax)):
         result['type']='notice';source(text)
         flags.append('В публикации нет деталей изменений; требуется сверка с Excel')
@@ -387,7 +411,7 @@ def parse_statement(text,header,stamp):
         result['type']='room';source(text)
         if not result['source_date']:result['source_date']=date_one(header,stamp,flags)
         if not rooms:flags.append('Не указана аудитория')
-    elif SCHEDULED.search(syntax) and (pair_numbers(text) or time_values(text) or (names and date_values(text,stamp))):
+    elif SCHEDULED.search(syntax) and (pair_numbers(text) or time_values(text) or ((names or result['subject_evidence']) and date_values(text,stamp))):
         result['type']='scheduled';destination(text)
         flags.append('Не указано, является ли занятие новым или перенесённым')
         if not result['destination_pairs'] and not result['destination_times']:flags.append('Новый номер пары не указан')
@@ -423,7 +447,7 @@ def parse_statement(text,header,stamp):
     result['text_issues']=[f for f in result['flags'] if f not in result['context_needed']]
     return result
 
-SUBGROUP_NUM = r'(?:\d+)(?:-й|-ой|-я|-ая)?\s+подгрупп[аыоеу]'
+SUBGROUP_NUM = r'(?:\d+)(?:-й|-ой|-я|-ая)?\s+подгрупп[аыоеу](?:й)?'
 RESTRICTION_ARM = re.compile(r'^для\s+(' + SUBGROUP_NUM + r')\s+(?:пройд[её]т|пройдут|будет|будут)\s+только\s+на\s+', re.I)
 
 def split_restriction(text, stamp):
@@ -448,12 +472,12 @@ def split_restriction(text, stamp):
 NAMED_SLOT = r'на\s+'+PAIR_RX.pattern
 NAMED_LESSON = r'заняти[ея]\s+'+NAMED_TEACHER
 SLOT_PREDICATE = r'(?:состоится|состоятся|пройд[её]т|пройдут)'
-TWO_TEACHER_SLOT_CUT = re.compile(r',?\s+и\s+(?='+NAMED_SLOT+r'\s+)',re.I)
+TWO_TEACHER_SLOT_CUT = re.compile(r'(?:,\s*(?:(?:а|и)\s+)?|\s+и\s+)(?='+NAMED_SLOT+r'\s+)',re.I)
 FIRST_TEACHER_SLOT = re.compile(
     r'(?P<prefix>.*?)\b(?P<slot>'+NAMED_SLOT+r')\s+(?P<verb>'+SLOT_PREDICATE+r')\s+'
     +NAMED_LESSON+r'(?:\s*[,]?\s*'+ROOM_LOCATION+ROOM_NUMBER+r')?\s*$',re.I)
 NEXT_TEACHER_SLOT = re.compile(
-    NAMED_SLOT+r'\s+'+NAMED_LESSON+r'(?:\s*[,]?\s*'+ROOM_LOCATION+ROOM_NUMBER+r')?\s*[.!]?$',re.I)
+    NAMED_SLOT+r'\s+(?:'+SLOT_PREDICATE+r'\s+)?'+NAMED_LESSON+r'(?:\s*[,]?\s*'+ROOM_LOCATION+ROOM_NUMBER+r')?\s*[.!]?$',re.I)
 
 
 def split_named_teacher_slots(part):
@@ -464,11 +488,14 @@ def split_named_teacher_slots(part):
     if not match:
         return None
     prefix=match['prefix'].strip()
-    if not (old.DATE_RE.search(prefix) or old.MONTH_RE.search(prefix)):
+    if not (old.DATE_RE.search(prefix) or old.MONTH_RE.search(prefix)
+            or re.search(r'\b(?:сегодня|завтра|послезавтра)\b', prefix, re.I)):
         return None
     if not slot_prefix(prefix.translate(str.maketrans('()','  '))):
         return None
-    return arms[0],prefix+' '+match['verb']+' '+arms[1].strip()
+    second = arms[1].strip()
+    predicate = '' if re.search(SLOT_PREDICATE, second, re.I) else match['verb']+' '
+    return arms[0],prefix+' '+predicate+second
 
 
 DATED_SCHEDULE_ARM = re.compile(
@@ -564,7 +591,7 @@ def assigned_group_slots(op, fragment):
     prefix = old.DATE_RE.sub('', old.MONTH_RE.sub('', prefix))
     weekdays = '|'.join(word for forms in DAY_NAMES for word in forms)
     prefix = re.sub(r'\b(?:'+weekdays+r'|на|в|во|сегодня|завтра|послезавтра)\b', '', prefix, flags=re.I)
-    if prefix.strip(' ,:-–—') or len(op['source_dates']) != 1:
+    if prefix.strip(' ,:-–—') or (op['type'] == 'transfer' and len(op['source_dates']) != 1):
         raise ValueError(error)
     remaining = fragment[first.start():].strip().rstrip('.!').strip()
     room = ROOMS.search(remaining)
@@ -578,6 +605,7 @@ def assigned_group_slots(op, fragment):
     result = []
     seen = set()
     for index, arm in enumerate(arms):
+        arm = re.sub(r'^на\s+', '', arm, flags=re.I)
         match = GROUP_SLOT.fullmatch(arm)
         if not match:
             raise ValueError(error)
@@ -739,7 +767,7 @@ def split_subject_transfers(body, header, groups, subgroup, stamp):
 
 SUBGROUP_CLAUSE_CUT = re.compile(r',\s*(?:а|и)\s+(?=для\s+'+SUBGROUP_NUM+r')',re.I)
 SUBGROUP_LABEL = re.compile(
-    r'\b(\d+)(?:-й|-ой|-я|-ая)?\s+подгрупп[аыоеу]\b|'
+    r'\b(\d+)(?:-й|-ой|-я|-ая)?\s+подгрупп[аыоеу](?:й)?\b|'
     r'\bподгрупп[аыоеу]\s*(?:(?:№|No)\s*)?(\d+)\b',re.I)
 SUBGROUP_SLOT = re.compile(r'(?:на\s+)?'+PAIR_RX.pattern+r'\s+для\s+'+SUBGROUP_NUM+r'\b',re.I)
 SUBGROUP_SLOT_CUT = re.compile(r',\s*(?:(?:а|и)\s+)?|\s+и\s+',re.I)
@@ -807,8 +835,27 @@ def split_transfers_with_additions(clause, stamp):
             *['назначены '+lesson+' '+arm for arm in additions]]
 
 
+def destination_only_subgroups(clause, stamp):
+    match = re.fullmatch(
+        r'(?P<prefix>'+NAMED_LESSON+r'\s+перенесен[оыа]\s+на\s+'
+        +WEEKDAY_WORD+r'\s+'+NUMERIC_DATE+r'),\s*(?P<arms>.+)', clause, re.I)
+    if not match or len(date_values(match['prefix'], stamp)) != 1:
+        return None
+    arms = re.split(r',\s*', match['arms'].rstrip('.!'))
+    pattern = re.compile(PAIR_RX.pattern+r'\s+с\s+'+SUBGROUP_NUM+r'\b', re.I)
+    if len(arms) < 2 or not all(pattern.fullmatch(arm) for arm in arms):
+        return None
+    ids = [SUBGROUP_LABEL.search(arm)[1] for arm in arms]
+    if len(set(ids)) != len(ids):
+        return None
+    return [(match['prefix']+' '+arm, None) for arm in arms]
+
+
 def expand_clause(clause, stamp):
     try:
+        destinations = destination_only_subgroups(clause, stamp)
+        if destinations:
+            return destinations
         compound = split_transfers_with_additions(clause, stamp)
         if compound:
             reason = 'Составные изменения подгрупп требуют сверки с Excel'
@@ -835,6 +882,58 @@ EXTENSION_WITH_CANCELLATION = re.compile(
     r'продлены даты занятий (?P<teacher1>'+NAMED_TEACHER+r')\s+и\s+'
     r'(?P<teacher2>'+NAMED_TEACHER+r')\s+по '+RECURRING_DAYS+r')'
     r'\s*\(\s*их\s+занятий\s+(?P<when>[^()]+?)\s+не\s+будет\s*\)\s*[.!]?\s*$',re.I)
+
+
+def lecture_transfer_with_practice(clause, header, stamp):
+    match = re.fullmatch(
+        r'(?P<lecture>.+),\s*а\s+практические\s+занятия\s+на\s+'
+        r'(?P<when>'+WEEKDAY_WORD+r'\s+'+NUMERIC_DATE+r',\s*'+PAIR+
+        r'(?:\s*[-–—]\s*'+PAIR+r')?\s+пары?)[.!]?', clause, re.I)
+    if not match:
+        return None
+    lecture = parse_statement(match['lecture'], header, stamp)
+    teachers = list(TEACHER.finditer(outside_quotes(match['lecture'])))
+    if lecture['type'] != 'transfer' or lecture['kind'] != 'lecture' or len(teachers) != 1:
+        return None
+    practice = parse_statement(
+        f"Практические занятия {teachers[0][0]} состоятся {match['when']}", '', stamp)
+    if len(practice['destination_dates']) != 1:
+        return None
+    return [lecture, practice]
+
+
+def appointment_with_cancellation(clause, header, stamp):
+    """Keep a dated cancellation separate from the preceding appointment."""
+    match = re.fullmatch(
+        r'(?P<appointment>.+?)\.\s+(?P<when>В(?:о)?\s+'+WEEKDAY_WORD+
+        r'\s+'+NUMERIC_DATE+r')\s+занятий\s+не\s+будет[.!]?', clause, re.I)
+    if not match:
+        match = re.fullmatch(r'(?P<appointment>.+?)\.\s+Не\s+будет\s+занятий\s+(?P<when>.+?)[.!]?', clause, re.I)
+    if not match:
+        return None
+    if not slot_prefix(match['when']) or not date_values(match['when'], stamp):
+        return None
+    appointment = parse_statement(match['appointment'], header, stamp)
+    teachers = list(TEACHER.finditer(outside_quotes(match['appointment'])))
+    if (appointment['type'] != 'scheduled' or len(teachers) != 1
+            or not appointment['destination_dates']):
+        return None
+    cancellation = parse_statement(
+        f"{match['when']} занятий {teachers[0][0]} не будет", '', stamp)
+    if not cancellation['source_dates']:
+        return None
+    if len(appointment['destination_dates']) == 1:
+        return [appointment, cancellation]
+    if appointment['destination_pairs'] or appointment['destination_times']:
+        return None  # The dates may have different slots.
+    appointments = []
+    for when in appointment['destination_dates']:
+        flags = [f for f in appointment['flags'] if f not in ('Несколько дат без однозначного назначения','Дата не указана')]
+        flags.extend(weekday_conflicts(when, match['appointment'],
+                                      shared_slot_weekdays(match['appointment'], stamp, appointment['destination_dates'])))
+        appointments.append(dict(appointment, destination_date=when, destination_dates=[when], flags=flags,
+                                 text_issues=[f for f in flags if f not in appointment['context_needed']]))
+    return [*appointments, cancellation]
 
 
 def recurring_cancellation(clause,header,stamp):
@@ -953,16 +1052,81 @@ def split_tagged_transfer(block, stamp):
     return operations
 
 
+def common_lecture_and_group_practice(block, stamp):
+    """Keep a shared lecture and explicitly scoped practices in separate operations."""
+    if block.scope_issue or block.subgroup or len(block.groups) < 2:
+        return None
+    arms = list(split_outside(re.compile(r',\s*(?=практическ(?:ое|ие)\s+заняти[ея]\b)', re.I), block.body))
+    if len(arms) < 3:
+        return None
+    when = WEEKDAY_WORD+r'\s+'+NUMERIC_DATE
+    common = re.fullmatch(
+        r'(?P<lesson>лекции\s+'+NAMED_TEACHER+r')\s+перенесены\s+со?\s+'
+        r'(?P<source>'+when+r')\s+(?:в|на)\s+(?P<destination>'+when+r')\s+на\s+'
+        r'(?P<pairs>'+PAIR_RX.pattern+r')', arms[0], re.I)
+    if not common:
+        return None
+    statement = f"{common['lesson']} перенесены с {common['source']} на {common['destination']}, {common['pairs']}"
+    shared = parse_statement(statement, block.header, stamp)
+    result = [dict(shared,groups=list(block.groups),subgroup=None,text=arms[0],evidence=block.evidence(arms[0]))]
+    seen = set()
+    pattern = re.compile(
+        r'(?P<lesson>практическ(?:ое|ие)\s+заняти[ея]\s+'+NAMED_TEACHER+r')\s+для\s+группы\s+'
+        r'(?P<group>'+GROUP_ID+r')\s+(?P<move>перенесен[оыа]\s+со?\s+'+when+r'\s+на\s+'+when+r'\s+.+)', re.I)
+    for arm in arms[1:]:
+        match = pattern.fullmatch(arm)
+        if not match:
+            return None
+        group = group_id(match['group'])
+        if group not in block.groups or group in seen:
+            return None
+        seen.add(group)
+        op = parse_statement(match['lesson']+' '+match['move'], block.header, stamp)
+        if op['type'] != 'transfer' or len(op['source_dates']) != 1 or len(op['destination_dates']) != 1 or not op['destination_pairs']:
+            return None
+        result.append(dict(op,groups=[group],subgroup=None,text=arm,evidence=block.evidence(arm)))
+    return result if seen == set(block.groups) else None
+
+
 def parse_post(post) -> ParsedPost:
     operations=[];unparsed=[]
+    table = None
     for block in blocks(normalize(post.get('text',''))):
         groups,sub,header,body=list(block.groups),block.subgroup,block.header,block.body
+        table_header = re.fullmatch(r'занятия\s+на\s+('+NUMERIC_DATE+r')\s*:', body, re.I)
+        if table_header and not block.scope_issue:
+            table = (block, table_header[1])
+            continue
+        if table:
+            prior, when = table
+            row = re.fullmatch(r'('+PAIR+r'(?:\s*[-–—]\s*'+PAIR+r')?)\s+пар(?:а|ы)\s*[-–—]\s*('+NAMED_TEACHER+r')[.!]?', body, re.I)
+            table = None
+            if (row and not block.scope_issue and block.line == prior.line + 1
+                    and block.groups == prior.groups and block.subgroup == prior.subgroup
+                    and block.group_text == prior.group_text):
+                try:
+                    op = parse_statement(f'Занятия {row[2]} пройдут {when} на {row[1]} парах', header, post['date'])
+                    evidence = block.evidence(body)
+                    evidence['table_date'] = when
+                    operations.append(dict(op,groups=groups,subgroup=sub,text=body,evidence=evidence))
+                    table = (block, when)
+                    continue
+                except ValueError as exc:
+                    unparsed.append(dict(groups=groups,text=body,reason=str(exc),evidence=block.evidence(body)))
+                    continue
         if block.scope_issue:
             tagged_transfers = split_tagged_transfer(block, post['date'])
             if tagged_transfers:
                 operations.extend(tagged_transfers)
             else:
                 unparsed.append({'groups':groups,'text':body,'reason':block.scope_issue,'evidence':block.evidence(body)})
+            continue
+        try:
+            common_practice = common_lecture_and_group_practice(block, post['date'])
+        except ValueError:
+            common_practice = None
+        if common_practice:
+            operations.extend(common_practice)
             continue
         matrix = (split_dated_group_transfers(body, header, groups, post['date'])
                   or split_transfer_matrix(body, header, groups, post['date'])) if not sub else None
@@ -1005,7 +1169,9 @@ def parse_post(post) -> ParsedPost:
                 clause_sub=sub or inline_sub
                 if not clause_sub and re.search(r'\bподгрупп\w*\b',syntax,re.I):
                     clause_sub='неуточнённая подгруппа'
-                mixed = (recurring_cancellation(clause, header, post['date'])
+                mixed = (lecture_transfer_with_practice(clause, header, post['date'])
+                         or appointment_with_cancellation(clause, header, post['date'])
+                         or recurring_cancellation(clause, header, post['date'])
                          or split_respective_rooms(clause, header, post['date'])
                          or split_parallel_room_appointments(clause, header, post['date'])) if not scope_issue else None
                 if mixed:
@@ -1017,6 +1183,12 @@ def parse_post(post) -> ParsedPost:
                     op['flags'].append(scope_issue)
                     op['text_issues'].append(scope_issue)
                 op.update(groups=clause_groups,subgroup=clause_sub,text=statement,evidence=block.evidence(statement))
+                if op['type'] == 'scheduled' and (NAMED_GROUP.search(syntax) or WRITTEN_GROUP.search(syntax)):
+                    predicate = SCHEDULED.search(syntax)
+                    if not predicate or NAMED_GROUP.search(syntax[:predicate.end()]) or WRITTEN_GROUP.search(syntax[:predicate.end()]):
+                        raise ValueError('Неоднозначная область действия группы в назначении')
+                    operations.extend(assigned_group_slots(op, clause[predicate.end():]))
+                    continue
                 # Keep the pairing between individual dates and slots rather than
                 # collapsing two destinations into a flat date/slot cross product.
                 if op['type']=='transfer':
@@ -1036,7 +1208,10 @@ def parse_post(post) -> ParsedPost:
                         operations.extend(assigned_group_slots(op, destination_fragment))
                         continue
                     if destination_fragment and len(op['destination_dates'])>1:
-                        fragments=re.split(r'\s+и\s+(?=(?:на\s+)?'+PAIR+r'\s+пар)',destination_fragment,flags=re.I)
+                        fragments=re.split(
+                            r'\s+и\s+(?=(?:(?:на\s+)?'+PAIR+r'\s+пар|'
+                            +WEEKDAY_WORD+r'\s+'+NUMERIC_DATE+r'\s+'+PAIR+r'\s+пар))',
+                            destination_fragment,flags=re.I)
                         if len(fragments)>1:
                             mapped=[]
                             for fragment in fragments:

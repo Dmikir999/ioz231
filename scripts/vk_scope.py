@@ -108,6 +108,11 @@ def blocks(normalized):
                 lead=LEADING.fullmatch(line)
             if not subgroup:
                 label=lead or GROUP_LINE.fullmatch(line) or ATTENTION.fullmatch(line)
+                if not label and re.match(r'^\W*групп[ауые]\s+#?'+GROUP_ID, line, re.I):
+                    # A malformed or unsupported section label must terminate
+                    # the preceding group scope, even without a hashtag.
+                    mentioned = tuple(group_id(m['id']) for m in QUALIFIED_TAG.finditer(line))
+                    uncertain = tuple(dict.fromkeys((*uncertain, *(g for g,_ in qualifiers), *mentioned)))
                 if label:
                     group_text=label['tags']
                     labels = list(QUALIFIED_TAG.finditer(group_text))
