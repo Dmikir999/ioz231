@@ -640,6 +640,11 @@ def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),pr
     if typ=='cancel' and not op['teachers'] and not op.get('all_day') and not (a and len(op['groups'])==1 and re.match(r'^\s*(?:[IVX]+|\d+)\s*[-–]?\s*(?:я\s+)?пара\b',op['text'],re.I)):raise ValueError('Не указано, чьи занятия отменены')
     if not op['teachers'] and not (a or op.get('all_day') or subject_room):raise ValueError('Не определена исходная запись')
     if len(op['rooms'])>1:raise ValueError('Не определено распределение аудиторий')
+    # An explicit exam/start clock may fall outside the teaching-pair grid.
+    # Only confirm an exact existing row here; this branch cannot change it.
+    if (typ == 'scheduled' and op['destination_times'] and not op['destination_pairs']
+            and not op['rooms'] and not a):
+        return confirm_scheduled_lesson(entries, op, destination, b, None, url)
     if any(t not in source_ends for t in a) or any(t not in ENDS for t in b):raise ValueError('Время не подтверждено сеткой пар ИОЗ-231')
     room=op['rooms'][0] if op['rooms'] else None
     if typ == 'scheduled':
