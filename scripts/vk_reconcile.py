@@ -57,8 +57,12 @@ def target_rows(entries,op,day,wanted, *, group=old.GROUP):
             identities.update(names)
         pool=[e for e in pool if e.get('teacher') in identities]
     if op.get('kind'):
-        needle='лекц' if op['kind']=='lecture' else 'практ'
-        pool=[e for e in pool if needle in e.get('kind','').casefold()]
+        if op['kind'] == 'exam':
+            pool = [row for row in pool if re.fullmatch(r'(?:модульный\s+)?экзамен',
+                                                       (row.get('kind') or '').strip(), re.I)]
+        else:
+            needle = 'лекц' if op['kind'] == 'lecture' else 'практ'
+            pool = [row for row in pool if needle in (row.get('kind') or '').casefold()]
     if op.get('subject_evidence'):
         subjects={x.casefold().strip() for x in op['subject_evidence']}
         pool=[e for e in pool if subject_forms(e.get('subject','')) & subjects]

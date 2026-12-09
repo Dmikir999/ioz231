@@ -5,7 +5,7 @@ from scripts.vk_language import parse_post, normalize
 class StartTimeTests(unittest.TestCase):
     def test_real_clock_start_announcements(self):
         for stamp,text,day,kind in [
-            (1782117307,'завтра экзамен доц. Закирова начнётся в 13.00.', '2026-06-23',None),
+            (1782117307,'завтра экзамен доц. Закирова начнётся в 13.00.', '2026-06-23','exam'),
             (1778665454,'завтра лекции доц. Ртищевой начнутся в 13.00.', '2026-05-14','lecture')]:
             with self.subTest(text=text):
                 op,=parse_post(dict(date=stamp,text='#ИОЗ_231 — '+text))['operations']

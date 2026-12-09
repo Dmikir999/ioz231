@@ -35,7 +35,20 @@ class ArchiveApplicationTests(unittest.TestCase):
         amended,report=reconcile([row],notice)
         self.assertEqual(report['status'],'confirmed',report)
         self.assertEqual(amended,[row])
-        for base in [[],[dict(row,time='12:00')],[row,dict(row,parallel_id='p')]]:
+        for base in [[],[dict(row,time='12:00')],[row,dict(row,parallel_id='p')],
+                     [dict(row,kind='Лекция')],[dict(row,kind='Подготовка к экзамену')]]:
             amended,report=reconcile(base,notice)
             self.assertEqual(report['status'],'review')
             self.assertEqual(amended,base)
+
+    def test_exam_room_change_does_not_change_lecture(self):
+        notice = dict(id=20090, owner_id=-70091881, date=1782117307, text=(
+            '#ИОЗ_231 — 23.06 назначен экзамен доц. Закирова на V паре, ауд. 3213.'))
+        lecture = lesson('2026-06-23', '15:40', 'Доц. Закиров')
+        rows, report = reconcile([lecture], notice)
+        self.assertEqual(report['status'], 'review')
+        self.assertEqual(rows, [lecture])
+        exam = dict(lecture, kind='Экзамен')
+        rows, report = reconcile([exam], notice)
+        self.assertEqual(report['status'], 'applicable')
+        self.assertEqual(rows[0]['room'], '3213')

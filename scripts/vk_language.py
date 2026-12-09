@@ -236,6 +236,8 @@ def parse_statement(text,header,stamp):
     # A shared room for multiple named teachers is explicit, not ambiguous.
     if len(rooms)>1 or (len(names)>1 and not (len(rooms)==1 and re.search(r'изменени[ея]\s+аудиторий',header,re.I))):flags.append('Распределение преподавателей, пар и аудиторий требует сверки')
     kind='lecture' if re.search(r'\bлекц',syntax,re.I) else 'practice' if re.search(r'\bпракт|семинар',syntax,re.I) else None
+    if re.search(r'\bэкзамен(?:а|у|ом|е|ы|ов|ам|ами|ах)?\b', syntax, re.I):
+        kind = 'exam'
     result=dict(teachers=names,rooms=rooms,kind=kind,source_date=None,source_pairs=[],source_times=[],destination_date=None,destination_pairs=[],destination_times=[],flags=flags)
     result['source_dates']=[];result['destination_dates']=[]
     result['teacher_evidence']=[m[0] for m in TEACHER.finditer(syntax)] or (
@@ -922,6 +924,8 @@ def appointment_with_cancellation(clause, header, stamp):
         return None
     if len(appointment['destination_dates']) == 1:
         return [appointment, cancellation]
+    if appointment['destination_pairs'] or appointment['destination_times']:
+        return None  # The dates may have different slots.
     appointments = []
     for when in appointment['destination_dates']:
         flags = [f for f in appointment['flags'] if f not in ('Несколько дат без однозначного назначения','Дата не указана')]
