@@ -713,7 +713,7 @@ def split_dated_group_transfers(body, header, groups, stamp):
             op = parse_statement(statement, header, stamp)
             if op['type'] != 'transfer' or not op['source_date'] or not op['destination_date']:
                 return None
-            result.append(dict(op, groups=[group], subgroup=None, text=arm.strip()))
+            result.append(dict(op, groups=[group], subgroup=None, text=arm.strip(), explicit_group_transfer=True))
     return result if seen == set(groups) else None
 
 
