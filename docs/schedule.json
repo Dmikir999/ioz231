@@ -2,10 +2,10 @@
   "schema_version": 1,
   "group": "ИОЗ-231",
   "updated_at": "2026-12-09T00:58:57.096546+03:00",
-  "checked_at": "2026-12-09T15:54:16.376173+03:00",
-  "excel_checked_at": "2026-12-09T15:54:16.376173+03:00",
-  "vk_checked_at": "2026-12-09T15:54:16.376173+03:00",
-  "sources_checked_at": "2026-12-09T15:54:16.376173+03:00",
+  "checked_at": "2026-12-09T17:58:21.190994+03:00",
+  "excel_checked_at": "2026-12-09T17:58:21.190994+03:00",
+  "vk_checked_at": "2026-12-09T17:58:21.190994+03:00",
+  "sources_checked_at": "2026-12-09T17:58:21.190994+03:00",
   "source": "https://cloud.mail.ru/public/TKBt/bHWaZqMQA",
   "vk": "https://vk.com/dekanat_ign",
   "semester_start": "2026-09-01",
@@ -2567,7 +2567,7 @@
       "edited": 0,
       "url": "https://vk.com/wall-70091881_20514",
       "status": "review",
-      "reason": "Не разобрана часть публикации: Неоднозначная область действия группы в переносе",
+      "reason": "Перенос не подтверждён в Excel",
       "lesson_dates": [
         "2026-12-29",
         "2026-12-24",
@@ -3190,7 +3190,7 @@
       "source_state": "active",
       "status": "review",
       "lesson_ids": [],
-      "reason": "Не разобрана часть публикации: Неоднозначная область действия группы в переносе",
+      "reason": "Перенос не подтверждён в Excel",
       "retained": false
     }
   ],
@@ -3229,7 +3229,7 @@
       "edited_at": 0,
       "post_revision": "d6d35d413f3813ff2311b1820530ab0300bf5c08aac8c5fc2c2e15f7dfd2ef4d",
       "status": "review",
-      "reason": "Не разобрана часть публикации: Неоднозначная область действия группы в переносе",
+      "reason": "Перенос не подтверждён в Excel",
       "first_seen_at": "2026-12-09T14:18:15.403856+03:00",
       "last_examined": {
         "post_revision": "d6d35d413f3813ff2311b1820530ab0300bf5c08aac8c5fc2c2e15f7dfd2ef4d",
