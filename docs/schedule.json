@@ -2,10 +2,10 @@
   "schema_version": 1,
   "group": "ИОЗ-231",
   "updated_at": "2026-12-09T00:58:57.096546+03:00",
-  "checked_at": "2026-12-09T12:29:18.095893+03:00",
-  "excel_checked_at": "2026-12-09T12:29:18.095893+03:00",
-  "vk_checked_at": "2026-12-09T12:29:18.095893+03:00",
-  "sources_checked_at": "2026-12-09T12:29:18.095893+03:00",
+  "checked_at": "2026-12-09T14:18:15.403856+03:00",
+  "excel_checked_at": "2026-12-09T14:18:15.403856+03:00",
+  "vk_checked_at": "2026-12-09T14:18:15.403856+03:00",
+  "sources_checked_at": "2026-12-09T14:18:15.403856+03:00",
   "source": "https://cloud.mail.ru/public/TKBt/bHWaZqMQA",
   "vk": "https://vk.com/dekanat_ign",
   "semester_start": "2026-09-01",
@@ -2339,7 +2339,7 @@
       "subject": "История отечественной культуру",
       "kind": "Практика",
       "teacher": "Доц. А.Ю. Челнокова",
-      "room": "3509",
+      "room": "3213",
       "source": "base",
       "source_sheet": "4иоз",
       "source_row": 26,
@@ -2409,12 +2409,27 @@
       "group": "ИОЗ-231",
       "date": "2026-12-24",
       "weekday": 3,
+      "time": "15:40",
+      "end": "17:00",
+      "subject": "Логика и теория аргументации",
+      "kind": "Практика",
+      "teacher": "Проф. С.В. Черененькая",
+      "room": "3213",
+      "source": "base",
+      "source_sheet": "4иоз",
+      "source_row": 46,
+      "id": "15e86d845062a0"
+    },
+    {
+      "group": "ИОЗ-231",
+      "date": "2026-12-24",
+      "weekday": 3,
       "time": "17:10",
       "end": "18:30",
       "subject": "История отечественной культуры",
       "kind": "Практика",
       "teacher": "Доц. А.Ю. Челнокова",
-      "room": "3509",
+      "room": "3213",
       "source": "base",
       "source_sheet": "4иоз",
       "source_row": 48,
@@ -2542,6 +2557,21 @@
       "lesson_dates": [
         "2026-11-03",
         "2026-11-09"
+      ]
+    },
+    {
+      "post_id": 20514,
+      "post_owner": -70091881,
+      "text": "❗ #ИОЗ_231, #ИОЗ_232 — занятия доц. Челноковой и проф. Черненькой перенесены с вторника 29.12: для группы ИОЗ-231 на четверг 24.12 пройдут на V паре занятие проф. Черненькой и на VI паре занятие доц. Челноковой; для группы ИОЗ-232 во вторник 22.12 пройдут на VII паре занятие доц. Челноковой и на VIII паре занятие проф. Черненькой. Это будут зачётные занятия.",
+      "timestamp": 1796810823,
+      "edited": 0,
+      "url": "https://vk.com/wall-70091881_20514",
+      "status": "review",
+      "reason": "Не разобрана часть публикации: Неоднозначная область действия группы в переносе",
+      "lesson_dates": [
+        "2026-12-29",
+        "2026-12-24",
+        "2026-12-22"
       ]
     }
   ],
@@ -3151,6 +3181,17 @@
       ],
       "reason": "",
       "retained": false
+    },
+    {
+      "post_id": 20514,
+      "url": "https://vk.com/wall-70091881_20514",
+      "published_at": 1796810823,
+      "edited_at": 0,
+      "source_state": "active",
+      "status": "review",
+      "lesson_ids": [],
+      "reason": "Не разобрана часть публикации: Неоднозначная область действия группы в переносе",
+      "retained": false
     }
   ],
   "vk_retry_queue": [
@@ -3164,8 +3205,8 @@
       "first_seen_at": "2026-12-04T13:43:13.772686+03:00",
       "last_examined": {
         "post_revision": "c7cb77c55887f23238821b4282635c9bdf53887582e7fef3d0b6c4ca89dd9bfd",
-        "excel_revision": "8793b6bf3fae535708de39fa5bf7a42d18bc47b3e40a5605c2f57670f463e2f4",
-        "at": "2026-12-09T12:29:18.095893+03:00"
+        "excel_revision": "994119b1be865bd97e9386174710e99cd33cbdff19cd5d780997fba6b3e3f649",
+        "at": "2026-12-09T14:18:15.403856+03:00"
       }
     },
     {
@@ -3178,8 +3219,22 @@
       "first_seen_at": "2026-12-04T13:43:13.772686+03:00",
       "last_examined": {
         "post_revision": "859790ed1099a29b81b6757c51ff6b295d8098843ea7e036f021a97cd79ac7ed",
-        "excel_revision": "8793b6bf3fae535708de39fa5bf7a42d18bc47b3e40a5605c2f57670f463e2f4",
-        "at": "2026-12-09T12:29:18.095893+03:00"
+        "excel_revision": "994119b1be865bd97e9386174710e99cd33cbdff19cd5d780997fba6b3e3f649",
+        "at": "2026-12-09T14:18:15.403856+03:00"
+      }
+    },
+    {
+      "post_id": 20514,
+      "url": "https://vk.com/wall-70091881_20514",
+      "edited_at": 0,
+      "post_revision": "d6d35d413f3813ff2311b1820530ab0300bf5c08aac8c5fc2c2e15f7dfd2ef4d",
+      "status": "review",
+      "reason": "Не разобрана часть публикации: Неоднозначная область действия группы в переносе",
+      "first_seen_at": "2026-12-09T14:18:15.403856+03:00",
+      "last_examined": {
+        "post_revision": "d6d35d413f3813ff2311b1820530ab0300bf5c08aac8c5fc2c2e15f7dfd2ef4d",
+        "excel_revision": "994119b1be865bd97e9386174710e99cd33cbdff19cd5d780997fba6b3e3f649",
+        "at": "2026-12-09T14:18:15.403856+03:00"
       }
     }
   ],
@@ -3222,7 +3277,7 @@
     "vk_freshness": "fresh",
     "excel_live": true,
     "vk_verified": true,
-    "review_count": 33,
+    "review_count": 34,
     "applied_count": 3,
     "warning_count": 31,
     "error_count": 0
