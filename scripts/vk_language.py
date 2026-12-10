@@ -378,7 +378,12 @@ def parse_statement(text,header,stamp):
         before,after=re.split(r'\bвместо\b',text,maxsplit=1,flags=re.I)
         # "вместо 09.12" is source after the marker; "вместо 09.12 пройдут ..." reverses it.
         following=re.search(r'\b(?:пройд[её]т|пройдут|состоится|состоятся|будет|будут)\b',after,re.I)
-        if following and date_values(after[:following.start()],stamp):
+        secondary = re.fullmatch(r'(?P<origin>[^,;]+),\s*когда\s+(?P<other>.+)',after,re.I)
+        if (secondary and SCHEDULED.search(before) and date_values(before,stamp)
+                and date_values(secondary['origin'],stamp) and SCHEDULED.search(secondary['other'])):
+            source(secondary['origin']);destination(before)
+            flags.append('На исходную дату назначено другое занятие; требуется отдельная сверка')
+        elif following and date_values(after[:following.start()],stamp):
             source(after[:following.start()]);destination(after[following.end():])
         else:
             source(after);destination(before)
@@ -402,7 +407,7 @@ def parse_statement(text,header,stamp):
                     and (result['source_pairs'] or result['source_times'])):
                 result['source_date']=result['destination_date']
                 result['same_day_inferred']=True
-    elif re.fullmatch(r'(?:с датами (?:сессии|зач[её]тных занятий) можно ознакомиться'
+    elif re.fullmatch(r'(?:с датами (?:сессии|экзаменационной сессии|зач[её]тных занятий) можно ознакомиться'
                       r'|даты зач[её]тных занятий)\s+по ссылке в закрепл[её]нном посте[.!]?',text.strip(),re.I):
         result['type']='reference'
     elif re.fullmatch(
@@ -412,8 +417,15 @@ def parse_statement(text,header,stamp):
         text.strip(), re.I
     ):
         result['type']='reference'
+    elif re.fullmatch(r'расписание экзаменационной сессии опубликовано по ссылке в закрепл[её]нном посте[.!]?', syntax, re.I):
+        result['type']='reference'
     elif (
-        re.fullmatch(r'в расписание\s+(?:понедельников|вторников|сред|четвергов|пятниц|суббот|воскресений)'
+        re.fullmatch(r'расписание (?:понедельников|вторников|сред|четвергов|пятниц|суббот|воскресений) изменено[.!]?', syntax, re.I)
+        or re.fullmatch(r'в расписание (?:понедельников|вторников|сред|четвергов|пятниц|суббот|воскресений) внесены правки по занятиям '+NAMED_TEACHER+r'[.!]?', syntax, re.I)
+        or re.fullmatch(r'занятия\s+'+NAMED_TEACHER+r'\s+уточнены[.!]?', syntax, re.I)
+        or re.fullmatch(r'занятия по дисциплине\s+(?:'+QUOTED.pattern+r')\s+уточнены[.!]?', text.strip(), re.I)
+        or re.fullmatch(r'уточнены занятия по дисциплине\s+(?:'+QUOTED.pattern+r')(?:\s+по\s+'+RECURRING_DAYS+r')?[.!]?', text.strip(), re.I)
+        or re.fullmatch(r'в расписание\s+(?:понедельников|вторников|сред|четвергов|пятниц|суббот|воскресений)'
                      r'(?:\s+в\s+[а-яё]+(?:\s+и\s+[а-яё]+)?)?\s+внесены\s+необходимые\s+изменения'
                      r'(?:\s+на\s+'+PAIR+r'(?:\s*[-–—]\s*'+PAIR+r')?\s+пар(?:е|ах))?[.!]?',
                      syntax, re.I)

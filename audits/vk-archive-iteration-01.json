@@ -1,0 +1,44 @@
+{
+  "archive_posts": 4797,
+  "unique_posts": 4797,
+  "baseline_parser_blob": "5ba3f316ca04cc87b98cd2636a5d23b8d4bebdf8",
+  "candidate_parser_blob": "cbdd0fec0e5b681213389dcd3c465170d1366fd9",
+  "baseline_tests": 349,
+  "candidate_tests": 353,
+  "baseline_status": {
+    "recognized": 1686,
+    "review": 3111
+  },
+  "candidate_status": {
+    "recognized": 1701,
+    "review": 3096
+  },
+  "target_before": {
+    "recognized": 27,
+    "review": 20
+  },
+  "target_after": {
+    "recognized": 33,
+    "review": 14
+  },
+  "changed_post_ids": [
+    17703,
+    17987,
+    18102,
+    18129,
+    18195,
+    18625,
+    18704,
+    18776,
+    18790,
+    18889,
+    18892,
+    18914,
+    18916,
+    19036,
+    19274,
+    20509,
+    20513
+  ],
+  "limitations": "Full archive parser replay is not measured end-to-end accuracy. Reference and notice classifications are not automatic changes. Development fixtures are not a holdout. Historical Excel evidence is incomplete."
+}
