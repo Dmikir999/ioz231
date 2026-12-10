@@ -1,0 +1,35 @@
+{
+  "iteration": 9,
+  "base": "cc9722110594c1bbb4a08bf23892837f23be9374",
+  "metric": "Structural recognition on fixed heuristically selected cohort, not verified semantic accuracy or automatic application",
+  "archive_sha256": "1fd7bf7fb02115eec815cb3494e7fadec2bcf5b5848137b12664badfb6659929",
+  "selection_sha256": "2f5b878f6b7544774034700cc0f93fa9a5f92990efcaf915bf12a5a8153def68",
+  "selected": 2871,
+  "before": 1634,
+  "after": 1886,
+  "coverage": 0.6569139672587948,
+  "goal": 0.65,
+  "goal_reached_for_structural_metric": true,
+  "added": 252,
+  "lost": 0,
+  "all_archive": {
+    "total": 4797,
+    "before": 1727,
+    "after": 1981,
+    "exceptions": 0
+  },
+  "tests": {
+    "passed": 432,
+    "failed": 0,
+    "added": 18
+  },
+  "current_schedule_and_applied_changes_unchanged": true,
+  "new_fallback_review_only": true,
+  "local_candidate_blobs": {
+    "scripts/vk_language.py": "6d8377364b714d4ff5e9261e81d078120b56bda8",
+    "scripts/vk_scope.py": "8d234614653b694f2bfc68898feeb4903e36bd36",
+    "tests/test_vk_archive_iteration_09.py": "b28baa85410fee6073cc51c5dea0fc03505ec0a0",
+    "tests/fixtures/vk_archive_iteration_09.json": "33e26f2c8fe05afebacecbc6424b81a988ecdde1"
+  },
+  "note": "Checkpoint only: tested code and patch retained in conversation, not uploaded by this commit; no deployment."
+}
