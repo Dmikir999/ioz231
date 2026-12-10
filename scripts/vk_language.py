@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 from scripts.vk_contract import ParsedPost
 from scripts import domain as old
 
-from scripts.vk_scope import GROUP_ID, QUALIFIED_TAG, SCOPE_UNCLEAR, group_id, blocks, split_outside, outside_quotes
+from scripts.vk_scope import GROUP_ID, QUALIFIED_TAG, QUOTED, SCOPE_UNCLEAR, group_id, blocks, split_outside, outside_quotes
 from scripts.vk_intent import negative_scope
 
 PAIR_NUMBER={k:i for i,k in enumerate(('I','II','III','IV','V','VI','VII','VIII'),1)}
@@ -405,6 +405,27 @@ def parse_statement(text,header,stamp):
     elif re.fullmatch(r'(?:с датами (?:сессии|зач[её]тных занятий) можно ознакомиться'
                       r'|даты зач[её]тных занятий)\s+по ссылке в закрепл[её]нном посте[.!]?',text.strip(),re.I):
         result['type']='reference'
+    elif re.fullmatch(
+        r'(?:с расписанием можно ознакомиться по ссылке в закрепл[её]нном посте[.!]'
+        r'|расписание размещено по ссылке,)\s+вкладка\s+'
+        + r'(?:' + QUOTED.pattern + r')' + r'[.!]?',
+        text.strip(), re.I
+    ):
+        result['type']='reference'
+    elif (
+        re.fullmatch(r'в расписание\s+(?:понедельников|вторников|сред|четвергов|пятниц|суббот|воскресений)'
+                     r'(?:\s+в\s+[а-яё]+(?:\s+и\s+[а-яё]+)?)?\s+внесены\s+необходимые\s+изменения'
+                     r'(?:\s+на\s+'+PAIR+r'(?:\s*[-–—]\s*'+PAIR+r')?\s+пар(?:е|ах))?[.!]?',
+                     syntax, re.I)
+        or re.fullmatch(r'в расписание на следующей неделе внес[её]н ряд уточнений[.!]?',
+                        syntax, re.I)
+        or re.fullmatch(r'занятия\s+'+NAMED_TEACHER+r'\s+по\s+'+RECURRING_DAYS
+                        +r'\s+начнутся\s+позже[.!]\s+даты\s+в\s+расписании\s+уточнены[.!]?',
+                        syntax, re.I)
+    ):
+        # The post identifies the scope, but the new dates or slots are only in Excel.
+        result['type']='notice';source(text)
+        flags.append('В публикации нет деталей изменений; требуется сверка с Excel')
     elif (re.search(r'\b(?:уточнены\s+расписания|изменения\s+в\s+расписании|расписание\s+скорректировано|в расписани[еи]\b.{0,80}\bвнесены изменения|уточнены\s+даты(?:\s+и\s+время)?\s+(?:проведения\s+)?(?:обязательных\s+)?(?:занятий|лекций|семинаров))\b',text,re.I)
           and not SCHEDULED.search(syntax)):
         result['type']='notice';source(text)
