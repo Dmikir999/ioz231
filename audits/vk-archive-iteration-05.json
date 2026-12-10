@@ -1,0 +1,24 @@
+{
+  "iteration": 5,
+  "base": "ca38505ccad714768e521eaf9937c048b71a8b71",
+  "archive_posts": 4797,
+  "regression_scenarios": {
+    "baseline_passed": 2,
+    "candidate_passed": 7,
+    "total": 7
+  },
+  "branch_replica_tests": 368,
+  "local_full_candidate_tests": 390,
+  "parser_counts_unchanged": {
+    "recognized": 1725,
+    "review": 3072
+  },
+  "current_snapshot_replay": {
+    "eligible_posts": 6,
+    "applicable": 2,
+    "review": 4,
+    "unchanged": true
+  },
+  "historical_goal_not_proven": true,
+  "notes": "Independent resolver correction, tested against exact source blobs of the branch (iteration 2 plus checkpoints) and full local iteration 4. Iterations 3–4 source remains local; the archive scenarios use controlled timetable rows, not independent historical ground truth."
+}
