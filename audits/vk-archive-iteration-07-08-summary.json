@@ -1,0 +1,63 @@
+{
+  "iterations": "07–08",
+  "verified_branch_base": "a7c2d774c087db138c190adb92e162f7f56b4e85",
+  "archive_posts": 4797,
+  "tests": {
+    "passed": 414,
+    "failed": 0,
+    "added_since_iteration_06": 16,
+    "added_since_original": 65
+  },
+  "archive_replay": {
+    "before_recognized": 1725,
+    "after_recognized": 1727,
+    "exceptions": 0,
+    "changed_ids": [
+      10609,
+      19882,
+      19983,
+      19999,
+      20292,
+      20501,
+      20511
+    ],
+    "target_recognized": 34,
+    "target_total": 47
+  },
+  "text_sample": {
+    "population": 130,
+    "seed": 20261211,
+    "total": 25,
+    "manually_labeled": 22,
+    "unresolved": 3,
+    "before_exact": 18,
+    "after_exact": 22,
+    "after_independent": false
+  },
+  "current_excel_without_history": {
+    "total": 6,
+    "verified_correct": 2,
+    "review": 4,
+    "extra_effects": 0
+  },
+  "prior_historical_result": {
+    "total": 6,
+    "verified_correct": 4,
+    "unknown": 2,
+    "not_rerun_with_history_in_iteration_08": true
+  },
+  "acceptance": {
+    "passed": false,
+    "reason": "Insufficient independently corroborated historical positives; three unresolved text-sample labels; post-tuning sample is not independent."
+  },
+  "local_tested_source_blobs": {
+    "scripts/vk_context_audit.py": "942d1c3a232ee03ac14e32d6a222e3aaa981aee7",
+    "scripts/vk_language.py": "fe54238f62240a5be12d7cddf72d1489b55a35bf",
+    "scripts/vk_reconcile.py": "853bdd1a9d21f54331cdb4a30bc40bf69f009345",
+    "scripts/vk_scope.py": "0e97616fb52df51b562064204fa696b66a9a86f2",
+    "scripts/vk_source.py": "8a8f2c0da52bec9bd5c119efb3dff9f4cc919322",
+    "scripts/vk_text_benchmark.py": "bbfccab868362b2986cd517b2365434423a6a69d"
+  },
+  "source_upload_status": "The cumulative tested source and patch are saved in the conversation, not uploaded by this checkpoint. The current branch contains iterations 1, 2, 5 and audit reports.",
+  "verified_clean_replay": "Cumulative patch applied to clean original archive; all 414 tests pass. No UI, data, or deployment workflow modifications."
+}
