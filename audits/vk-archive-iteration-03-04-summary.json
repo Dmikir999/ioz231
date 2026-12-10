@@ -1,0 +1,56 @@
+{
+  "iteration": "03-04",
+  "base_branch_head": "fe7ee135b2a66e8f3b1cc6bca9ae47132934ea7c",
+  "archive_unique_posts": 4797,
+  "tests": {
+    "passed": 383,
+    "failed": 0,
+    "added": 22
+  },
+  "structural_replay": {
+    "before": 1713,
+    "after": 1725,
+    "changed_outputs": 47,
+    "target_recognized": 34,
+    "target_total": 47
+  },
+  "text_sample": {
+    "total": 20,
+    "independent_exact": 17,
+    "unresolved": 2,
+    "retest_exact": 18,
+    "retest_independent": false
+  },
+  "historical_application": {
+    "total": 6,
+    "verified_correct": 4,
+    "verified_wrong": 0,
+    "unresolved": [
+      20383,
+      20384
+    ],
+    "conservative_coverage": 0.6666666666666666,
+    "verified_effects": 7
+  },
+  "acceptance": {
+    "passed": false,
+    "minimum_verified_positive_posts": 30,
+    "target_coverage": 0.9,
+    "target_precision": 0.99,
+    "blockers": [
+      "insufficient verified positive historical posts",
+      "unresolved historical evidence"
+    ]
+  },
+  "local_candidate_git_blobs": {
+    "scripts/vk_language.py": "42cc9dddc3966b16724b125a6a2e27ed9364ecd9",
+    "scripts/vk_scope.py": "0e97616fb52df51b562064204fa696b66a9a86f2",
+    "scripts/vk_source.py": "8a8f2c0da52bec9bd5c119efb3dff9f4cc919322",
+    "scripts/vk_context_audit.py": "942d1c3a232ee03ac14e32d6a222e3aaa981aee7",
+    "scripts/vk_text_benchmark.py": "82f924d3ae6406b7a4dc1e89b6f35c817fefcb8a",
+    "tests/test_vk_archive_iteration_03.py": "f9114380ed5f77bcaa65e42c45d26e71650326eb",
+    "tests/test_vk_exact_quality.py": "13e64bd4f7d11e66d011cfc348d2f260a3a26535",
+    "tests/fixtures/vk_archive_iteration_03.json": "7f99f16b384d27bc25a26dfdb92a8da6c12da0f6"
+  },
+  "note": "This checkpoint records the local tested candidate; it does not claim that its source changes have been uploaded. Candidate patch and ZIP were saved in the conversation. Do not deploy without explicit approval."
+}
