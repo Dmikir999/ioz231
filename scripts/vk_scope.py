@@ -27,6 +27,40 @@ QUOTED = re.compile(r'«[^»]*»|“[^”]*”|"[^"]*"')
 SCOPE_UNCLEAR = 'Упоминание группы внутри текста не определяет, к какой группе относится изменение'
 
 
+# Archive-era section headings. Only accept complete labels, never guess from prose.
+EXT_ID = r'[А-ЯЁA-Z]{2,12}[ _‐‑–—−-]+\d{1,3}(?:\.\d+)?(?:кз|мв|[мзяв])?(?!\w|\.\d)'
+EXT_SUB = (r'(?:подгрупп[ауые]\s+(?:(?:№|No)\s*)?\d+(?:\s*(?:,|\bи\b)\s*\d+)*'
+           r'|\d+\s*(?:-я|-й|-ая)?\s*(?:п\s*[/\\]\s*г|подгруппа)'
+           r'|(?:КВ\s*\d+\s*(?:группа|гр\.?|гр)|\d+\s*(?:группа|гр\.?)\s*КВ)|КВ)')
+EXT_ITEM = r'#?'+EXT_ID+r'(?:\s*,?\s*(?:\(\s*'+EXT_SUB+r'\s*\)|'+EXT_SUB+r'))?'
+EXT_LIST = EXT_ITEM+r'(?:(?:\s*[,./]\s*|\s+и\s+|\s+(?=#))'+EXT_ITEM+r')*'
+EXT_TAB = r'(?:\s*\(\s*вкладк[аи]\s+[\w\s.-]+\))?'
+EXT_WHOLE = re.compile(r'^\W*(?:(?:внимание|напоминаем)\W+)?(?:групп[ауые]\s+)?(?P<tags>'+EXT_LIST+r')'+EXT_TAB+r'\s*[,!:]*\s*$',re.I)
+EXT_LEAD = re.compile(r'^\W*(?:групп[ауые]\s+)?(?P<tags>'+EXT_LIST+r')'+EXT_TAB+r'\s*,?\s*[—–:-]\s*(?P<body>\S.*)$',re.I)
+EXT_QUAL = re.compile(r'#?(?P<id>'+EXT_ID+r')(?:\s*,?\s*(?:\(\s*(?P<sub1>'+EXT_SUB+r')\s*\)|(?P<sub2>'+EXT_SUB+r')))?',re.I)
+
+
+def extended_label(line):
+    # Numbered section headings (not arbitrary numbered prose).
+    candidate=re.sub(r'^\s*\d{1,2}\.\s*(?=группа\s+)', '', line, flags=re.I)
+    m=EXT_LEAD.fullmatch(candidate) or EXT_WHOLE.fullmatch(candidate.rstrip('.'))
+    if not m:return None
+    tags=m['tags']; labels=[]
+    for t in EXT_QUAL.finditer(tags):
+        raw=t['sub1'] or t['sub2']
+        qualifier=None
+        if raw:
+            if re.search(r'\bКВ\b',raw,re.I):
+                qualifier='КВ'+(' '+re.search(r'\d+',raw)[0] if re.search(r'\d+',raw) else '')
+            else:qualifier=normalize_subgroup(raw)
+        labels.append((group_id(t['id']),qualifier))
+    if len(labels)>1 and labels[-1][1] and all(not q for _,q in labels[:-1]):
+        # The written trailing qualifier may cover the whole list or only
+        # its last member. Do not select either meaning in the new grammar.
+        return None
+    return tags,tuple(labels),m.groupdict().get('body')
+
+
 def group_id(value):
     return re.sub(r'[ _‐‑–—−-]+','-',value.upper())
 
@@ -72,7 +106,7 @@ class ScopeBlock:
                 'block':self.body,'statement':statement}
 
 
-def blocks(normalized):
+def blocks(normalized, *, extended=False):
     """Yield scoped blocks. Only structural labels can assign or change scope."""
     headings=[]
     qualifiers=()
@@ -110,8 +144,18 @@ def blocks(normalized):
             else:
                 lead=LEADING.fullmatch(line)
             if not subgroup:
-                label=lead or GROUP_LINE.fullmatch(line) or ATTENTION.fullmatch(line)
-                if not label and re.match(r'^\W*групп[ауые]\s+#?'+GROUP_ID, line, re.I):
+                extra = extended_label(line) if extended else None
+                if extra:
+                    group_text,qualifiers,extra_body=extra
+                    subheading=None
+                    uncertain=()
+                    if not extra_body:
+                        continue
+                    line=extra_body
+                    lead=None
+                    # Explicit group label is already consumed.
+                label=None if extra else lead or GROUP_LINE.fullmatch(line) or ATTENTION.fullmatch(line)
+                if not extra and not label and re.match(r'^\W*групп[ауые]\s+#?'+GROUP_ID, line, re.I):
                     # A malformed or unsupported section label must terminate
                     # the preceding group scope, even without a hashtag.
                     mentioned = tuple(group_id(m['id']) for m in QUALIFIED_TAG.finditer(line))

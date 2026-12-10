@@ -1435,17 +1435,157 @@ def relative_edit_ambiguous(post):
     return False
 
 
-def parse_post(post) -> ParsedPost:
+
+# Explicit dated compensation rows in the 2022–2023 archive. A heading
+# establishes the teacher; each subsequent row supplies its own dates and slots.
+ARCHIVE_TEACHER = (r'(?:'+RANK+r'|преп\.)\s*(?:[А-ЯЁ]\.\s*){0,2}'+NAME+
+                   r'(?:\s+[А-ЯЁ]\.\s*[А-ЯЁ]\.?)?')
+ARCHIVE_TAB = r'(?:\s*\(\s*вкладк[аи]\s+[\w\s.-]+\))?'
+APPOINTMENT_HEADER = re.compile(
+    r'(?:назначен[оыа]|добавлен[оыа]|поставлен[оыа]|проставлен[оыа])\s+'
+    r'компенсационн(?:ые|ое)\s+заняти[ея]\s+(?:у\s+)?(?P<teacher>'+ARCHIVE_TEACHER+r')'
+    +ARCHIVE_TAB+r'\s*[.:]?$',re.I)
+ARCHIVE_DAY = r'(?:'+WEEKDAY_WORD+r')'
+ARCHIVE_DATE_LIST = NUMERIC_DATE+r'(?:\s*(?:,|\bи\b)\s*'+NUMERIC_DATE+r')*'
+ARCHIVE_SLOT = PAIR+r'(?:\s*(?:[-–—]|,|\bи\b)\s*'+PAIR+r')*'
+APPOINTMENT_ROW = re.compile(
+    r'^\s*[-–—]?\s*(?:\((?P<kind>лк\.|пр\.)\)\s*)?(?:(?:в|во)\s+'+ARCHIVE_DAY+r'\s+)?'
+    r'(?P<dates>'+ARCHIVE_DATE_LIST+r')(?:\s*\(\s*'+ARCHIVE_DAY+r'\s*\))?'
+    r'\s*[.,:]?\s*(?:на\s+)?(?P<slots>'+ARCHIVE_SLOT+r')\s+пар(?:а|ы|е|ах|у)\s*'
+    r'(?:[.,]\s*|\s+)?(?P<location>(?:в\s+)?ауд\.\s*(?:'+ROOM_NUMBER+r'|кафе|коворк(?:инг)?)|(?:MS\s+)?Teams)?'
+    +ARCHIVE_TAB+r'\s*[.!]?$',re.I)
+ARCHIVE_ADDITION = re.compile(
+    r'(?:назначен[оыа]|добавлен[оыа]|поставлен[оыа]|проставлен[оыа]|доставлен[оыа])\s+'
+    r'компенсационн(?:ые|ое)\s+заняти[ея]\s+(?:у\s+)?(?P<teacher>'+ARCHIVE_TEACHER+r')\s*[:,]?\s*(?P<when>.+)',re.I)
+ARCHIVE_RECURRING = re.compile(r'\bпо\s+('+RECURRING_DAYS+r')\b(?:\s+(над|под)\s+чертой)?',re.I)
+
+
+
+ARCHIVE_WHEN = (r'(?:(?:(?:в|во)\s+)?(?:'+ARCHIVE_DAY+r'\s+)?'+ARCHIVE_DATE_LIST+
+                r'|(?:сегодня|завтра|послезавтра)(?:,?\s+'+NUMERIC_DATE+r')?'
+                r'|по\s+'+RECURRING_DAYS+r'(?:\s+(?:над|под)\s+чертой)?)')
+ARCHIVE_MODE_VALUE = r'(?P<mode>очно|(?:в\s+)?(?:MS\s+)?Teams|в\s+дистанте|в\s+дистанционном\s+формате|дистанционно|онлайн)'
+ARCHIVE_MODE_LESSON = r'(?:(?P<all>все)\s+)?(?:занятия|пары|лекции)(?:\s+(?P<teacher>'+ARCHIVE_TEACHER+r'))?'
+ARCHIVE_MODE_PRED = r'(?:пройдут|будут\s+проходить|будут|проходят|переводятся)'
+ARCHIVE_MODE_PATTERNS = tuple(re.compile(p+r'\s*[.!]?$',re.I) for p in (
+    r'(?P<when>'+ARCHIVE_WHEN+r')\s+'+ARCHIVE_MODE_LESSON+r'\s+'+ARCHIVE_MODE_PRED+r'\s+'+ARCHIVE_MODE_VALUE,
+    ARCHIVE_MODE_LESSON+r'\s+(?P<when>'+ARCHIVE_WHEN+r')\s+'+ARCHIVE_MODE_PRED+r'\s+'+ARCHIVE_MODE_VALUE,
+    r'(?P<when>'+ARCHIVE_WHEN+r')\s+'+ARCHIVE_MODE_LESSON+r'\s+'+ARCHIVE_MODE_VALUE,
+))
+
+
+def archive_review_operation(typ, *, teacher=None):
+    names=[m[1] for m in TEACHER.finditer(teacher or '')]
+    if teacher and not names:
+        m=re.fullmatch(r'преп\.\s*(?:[А-ЯЁ]\.\s*){0,2}('+NAME+r')(?:\s+[А-ЯЁ]\.\s*[А-ЯЁ]\.?)?',teacher,re.I)
+        if m:names=[m[1]]
+    return dict(type=typ,teachers=names,teacher_evidence=[teacher] if teacher else [],rooms=[],kind=None,
+                subject_evidence=[],source_date=None,source_dates=[],source_pairs=[],source_times=[],
+                destination_date=None,destination_dates=[],destination_pairs=[],destination_times=[],
+                flags=[],text_issues=[],context_needed=[])
+
+
+def archive_mode(text,stamp):
+    for pat in ARCHIVE_MODE_PATTERNS:
+        m=pat.fullmatch(text)
+        if not m:continue
+        when=m['when']; rec=ARCHIVE_RECURRING.fullmatch(when)
+        dates=date_values(when,stamp)
+        if not dates and not rec:continue
+        op=archive_review_operation('mode_change',teacher=m['teacher'])
+        op['mode']='in_person' if m['mode'].lower()=='очно' else 'remote'
+        op['mode_evidence']=m['mode']
+        op['all_day']=bool(m['all'])
+        if dates:
+            op['source_dates']=dates;op['source_date']=dates[0] if len(dates)==1 else None
+            op['flags'].extend(f for d in dates for f in weekday_conflicts(d,when,None))
+        if rec:op['recurrence']={'weekday':rec[1].lower(),'week_parity':(rec[2] or '').lower() or None}
+        op['flags'].append('Изменение формата обучения требует сверки с Excel')
+        op['text_issues']=op['flags'][:]
+        return op
+    return None
+
+def archive_appointment_row(text, header, stamp, teacher):
+    m=APPOINTMENT_ROW.fullmatch(text)
+    if not m:return None
+    days=date_values(m['dates'],stamp)
+    slots=pair_numbers(m['slots']+' пары')
+    if not days or not slots:return None
+    op=parse_statement('Назначены компенсационные занятия '+teacher+' '+m['dates']+' на '+m['slots']+' парах '+(m['location'] or ''),header,stamp)
+    # Validate the weekday written in the row, not only the normalized sentence.
+    op['flags'].extend(f for d in days for f in weekday_conflicts(d,text,shared_slot_weekdays(text,stamp,days)))
+    op['teacher_evidence']=[teacher]
+    op['teachers']=archive_review_operation('scheduled',teacher=teacher)['teachers']
+    op['kind']={'лк.':'lecture','пр.':'practice'}.get((m['kind'] or '').lower())
+    op['destination_assignments']=[{'date':day,'pairs':slots} for day in days]
+    if m['location'] and not op['rooms']:
+        op['location_evidence']=m['location']
+        if 'teams' in m['location'].lower():op['mode']='remote'
+    op['text_issues']=[f for f in op['flags'] if f not in op['context_needed']]
+    return op
+
+
+def archive_addition(text,header,stamp):
+    m=ARCHIVE_ADDITION.fullmatch(text)
+    if not m:return None
+    when=m['when']; rec=ARCHIVE_RECURRING.fullmatch(when.rstrip(' .!'))
+    if not rec and not date_values(when,stamp):return None
+    # Do not let a loosely matched addition absorb multiple distinct actions.
+    if re.search(r'\b(?:вместо|кроме|если|перен[её]с|отмен|а\s+для)\b|#|;',when,re.I):return None
+    if not rec:
+        allowed=ROOMS.sub(' ',when)
+        allowed=PAIR_RX.sub(' ',allowed)
+        allowed=old.DATE_RE.sub(' ',allowed);allowed=old.MONTH_RE.sub(' ',allowed)
+        allowed=CLOCK.sub(' ',allowed)
+        allowed=re.sub(r'\b(?:'+ARCHIVE_DAY+r'|в|во|на|и|по|пары|пару|парах)\b',' ',allowed,flags=re.I)
+        if allowed.strip(' .,:;()–—-'):return None
+    op=(parse_statement('Назначены компенсационные занятия '+m['teacher']+' '+when,header,stamp) if not rec
+        else archive_review_operation('scheduled', teacher=m['teacher']))
+    if rec:
+        op['recurrence']={'weekday':rec[1].lower(),'week_parity':(rec[2] or '').lower() or None}
+        op['flags'].append('Не указаны конкретные даты и пары повторяющихся занятий')
+    op['teacher_evidence']=[m['teacher']]
+    op['teachers']=archive_review_operation('scheduled',teacher=m['teacher'])['teachers']
+    op['text_issues']=[f for f in op['flags'] if f not in op['context_needed']]
+    return op
+
+def _parse_post(post, *, extended=False) -> ParsedPost:
     operations=[];unparsed=[]
     table = None
+    appointment = None
     def incomplete_table(pending):
         prior, _, has_rows = pending
         if not has_rows:
             unparsed.append(dict(groups=list(prior.groups), text=prior.body,
                                  reason='Заголовок таблицы без однозначно привязанных строк',
                                  evidence=prior.evidence(prior.body)))
-    for block in blocks(normalize(post.get('text',''))):
+    for block in blocks(normalize(post.get('text','')), extended=extended):
         groups,sub,header,body=list(block.groups),block.subgroup,block.header,block.body
+        if extended:
+            h=APPOINTMENT_HEADER.fullmatch(body) if not block.scope_issue else None
+            if h:
+                if appointment and not appointment[2]:
+                    prior=appointment[0]
+                    unparsed.append(dict(groups=list(prior.groups),text=prior.body,reason='Заголовок компенсаций без строк',evidence=prior.evidence(prior.body)))
+                appointment=(block,h['teacher'],False)
+                continue
+            if appointment:
+                prior,teacher,has_rows=appointment
+                # Explicit subgroup/group headings can refine the scope, but
+                # teacher inheritance is permitted only for a strict dated row.
+                try:
+                    within_scope=all(any(cohort_contains(g, member) for g in prior.groups) for member in groups)
+                    op=archive_appointment_row(body,header,post['date'],teacher) if not block.scope_issue and within_scope else None
+                except ValueError:
+                    op=None
+                if op:
+                    ev=block.evidence(body);ev['appointment_header']=prior.body
+                    operations.append(dict(op,groups=groups,subgroup=sub,text=body,evidence=ev))
+                    appointment=(prior,teacher,True)
+                    continue
+                if not has_rows:
+                    unparsed.append(dict(groups=list(prior.groups),text=prior.body,reason='Заголовок компенсаций без строк',evidence=prior.evidence(prior.body)))
+                appointment=None
         table_header = re.fullmatch(r'занятия\s+на\s+('+NUMERIC_DATE+r')\s*:', body, re.I)
         if table_header and not block.scope_issue:
             if table:
@@ -1545,7 +1685,12 @@ def parse_post(post) -> ParsedPost:
                     operations.extend(dict(op,groups=clause_groups,subgroup=op.get('subgroup') or clause_sub,
                                            text=statement,evidence=block.evidence(statement)) for op in mixed)
                     continue
-                op=parse_statement(clause,header,post['date'])
+                try:
+                    op=archive_mode(clause,post['date']) if extended and not scope_issue else None
+                    if op is None:op=parse_statement(clause,header,post['date'])
+                except ValueError:
+                    op=archive_addition(clause,header,post['date']) if extended and not scope_issue else None
+                    if op is None:raise
                 if scope_issue:
                     op['flags'].append(scope_issue)
                     op['text_issues'].append(scope_issue)
@@ -1609,6 +1754,9 @@ def parse_post(post) -> ParsedPost:
                 unparsed.append({'groups':review_groups,'text':statement,'reason':str(exc),'evidence':block.evidence(statement)})
     if table:
         incomplete_table(table)
+    if appointment and not appointment[2]:
+        prior=appointment[0]
+        unparsed.append(dict(groups=list(prior.groups),text=prior.body,reason="Заголовок компенсаций без строк",evidence=prior.evidence(prior.body)))
     # Resolve relative anchors against both possible dates. A post edited
     # after midnight may have retained its original wording or acquired it
     # in the edit. Do not select either meaning without the old revision.
@@ -1623,3 +1771,45 @@ def parse_post(post) -> ParsedPost:
     return dict(post_id=post.get('id'),operations=operations,unparsed=unparsed,
                 status='recognized' if operations and not unparsed else 'review',
                 requires_review=bool(unparsed or not operations or any(x['flags'] for x in operations)))
+
+
+ARCHIVE_BODY_GROUP = re.compile(r'#?([А-ЯЁA-Z]{2,12}[-_]\d{1,3}(?:\.\d+)?(?:кз|мв|[мзяв])?)(?!\w|\.\d)',re.I)
+
+
+def archive_operation_has_evidence(op):
+    # A dated row can explicitly name a different group than the previous
+    # section. Reject such a fallback instead of inheriting stale scope.
+    mentioned={group_id(m[1]) for m in ARCHIVE_BODY_GROUP.finditer(outside_quotes(op['text']))}
+    if mentioned - set(op['groups']):return False
+    typ=op['type']
+    if typ in ('room','room_from'):
+        return bool(op['rooms'])
+    if typ=='transfer':
+        return bool(op['source_dates'] or op['source_pairs'] or op['source_times'] or
+                    op['destination_dates'] or op['destination_pairs'] or op['destination_times'])
+    if typ=='scheduled':
+        return bool(op['destination_dates'] or op['destination_pairs'] or op['destination_times'] or op.get('recurrence'))
+    if typ=='cancel':
+        return bool(op['source_dates'] or op['source_pairs'] or op['source_times'] or op['teachers'])
+    if typ=='mode_change':
+        return bool(op.get('mode') and (op['source_dates'] or op.get('recurrence')))
+    # Notices may accompany concrete operations, but cannot establish a change alone.
+    return True
+
+
+def parse_post(post) -> ParsedPost:
+    primary = _parse_post(post)
+    if primary['status'] == 'recognized':
+        return primary
+    candidate = _parse_post(post, extended=True)
+    if (candidate['status'] != 'recognized'
+            or not any(op['type'] not in ('notice','reference','pending','withdrawal','denial','comparison_review','limited_negation') for op in candidate['operations'])
+            or not all(archive_operation_has_evidence(op) for op in candidate['operations'])):
+        return primary
+    # Expanded archive grammar is evidence-only until independently corroborated.
+    for op in candidate['operations']:
+        reason = 'Расширенный архивный формат требует сверки с Excel'
+        op['flags'].append(reason)
+        op['text_issues'].append(reason)
+    candidate['requires_review'] = True
+    return candidate
