@@ -851,6 +851,35 @@ def destination_only_subgroups(clause, stamp):
     return [(match['prefix']+' '+arm, None) for arm in arms]
 
 
+REPEATED_SAME_DAY = re.compile(
+    r'(?P<dates>'+NUMERIC_DATE+r'(?:\s*(?:,|\bи\b)\s*'+NUMERIC_DATE+r')+)'
+    r'\s*(?P<rest>\(\s*'+WEEKDAY_WORD+r'\s*\)\s+'
+    r'(?:(?:заняти[ея]|пары)\s+(?:'+NAMED_TEACHER+r'\s+)?пройд(?:ут|[её]т)'
+    r'\s*(?:'+NAMED_TEACHER+r'\s+)?|назначены\s+занятия\s+'+NAMED_TEACHER+r'\s+)'
+    r'\s*на\s+'+PAIR+r'(?:\s*[-–—]\s*'+PAIR+r')?\s+пар(?:е|ах)\s*'
+    r'\(\s*вместо\s+'+PAIR+r'(?:\s*[-–—]\s*'+PAIR+r')?'
+    r'(?:\s+пар(?:ы|ах))?\s*\)[.!]?)', re.I)
+
+
+def repeated_same_day_transfers(clause, header, stamp):
+    """Expand a shared pair contrast, never zip different date lists."""
+    match = REPEATED_SAME_DAY.fullmatch(clause)
+    if not match or len(list(TEACHER.finditer(outside_quotes(clause)))) != 1:
+        return None
+    written_dates = re.findall(NUMERIC_DATE, match['dates'])
+    days = date_values(match['dates'], stamp)
+    if len(days) != len(written_dates):
+        return None  # Repeated or conflicting date tokens stay in review.
+    operations = []
+    for token, day in zip(written_dates, days):
+        op = parse_statement(token+' '+match['rest'], header, stamp)
+        if (op['type'] != 'transfer' or op['source_date'] != day or op['destination_date'] != day
+                or not op['source_pairs'] or len(op['source_pairs']) != len(op['destination_pairs'])):
+            return None
+        operations.append(op)
+    return operations
+
+
 def expand_clause(clause, stamp):
     try:
         destinations = destination_only_subgroups(clause, stamp)
@@ -1169,7 +1198,8 @@ def parse_post(post) -> ParsedPost:
                 clause_sub=sub or inline_sub
                 if not clause_sub and re.search(r'\bподгрупп\w*\b',syntax,re.I):
                     clause_sub='неуточнённая подгруппа'
-                mixed = (lecture_transfer_with_practice(clause, header, post['date'])
+                mixed = (repeated_same_day_transfers(clause, header, post['date'])
+                         or lecture_transfer_with_practice(clause, header, post['date'])
                          or appointment_with_cancellation(clause, header, post['date'])
                          or recurring_cancellation(clause, header, post['date'])
                          or split_respective_rooms(clause, header, post['date'])
