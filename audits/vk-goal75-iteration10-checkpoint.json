@@ -1,0 +1,53 @@
+{
+  "iteration": 10,
+  "base_main": "88127fb5da3e1776dcd697bebb6a3c3d64b1215b",
+  "archive_sha256": "1fd7bf7fb02115eec815cb3494e7fadec2bcf5b5848137b12664badfb6659929",
+  "cohort_sha256": "2f5b878f6b7544774034700cc0f93fa9a5f92990efcaf915bf12a5a8153def68",
+  "archive_total": 4797,
+  "fixed_cohort": 2871,
+  "before": 1886,
+  "after": 2065,
+  "goal": 0.75,
+  "target_count": 2154,
+  "remaining": 89,
+  "goal_reached": false,
+  "gains": 179,
+  "previous_recognized_reports_changed": 0,
+  "tests": {
+    "passed": 442,
+    "failed": 0,
+    "added": 10
+  },
+  "all_new_review_only": true,
+  "current_excel_mutations": [],
+  "audit": {
+    "seed": 2026121176,
+    "stratified_sample": 90,
+    "baseline": {
+      "population": 1886,
+      "exact": 16,
+      "total": 30
+    },
+    "gains": {
+      "population": 179,
+      "exact": 26,
+      "total": 30
+    },
+    "unresolved": {
+      "population": 806,
+      "exact": 0,
+      "total": 30,
+      "irrelevant": 1
+    },
+    "weighted_estimated_exact_fraction_fixed_cohort": 0.4043887147335423,
+    "limitations": "Small sample, assistant assessment, no independent human review, no historical Excel verification."
+  },
+  "blobs": {
+    "scripts/vk_language.py": "4b3592816901b05ff1fd6d981692d96d5e52382f",
+    "scripts/vk_archive_extended.py": "213bf486986c3cfad986bccd51d746aa771e134b",
+    "tests/test_vk_archive_iteration_10.py": "3a2084ce1374dafeac9b635aba5dc03e0abcf3d9",
+    "tests/fixtures/vk_archive_iteration_10.json": "1efe9fe16303b36946eb436ac0b1f0ff03a6fce2"
+  },
+  "patch_sha256": "d1b62ddd944db7f1bab1009fc4b6dfc05424a0f9adf4113904bbb676fd304609",
+  "note": "Checkpoint only; source is preserved in conversation ZIP and patch, not uploaded with this checkpoint. No publication."
+}
