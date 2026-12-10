@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "audit_date": "2026-12-10",
+  "base_commit": "dfaedba50d1a8add3240f082cb528e2706d7873a",
+  "scope": "Repository-cached original VK posts only; not an exhaustive wall archive. No network retrieval from VK, attachments or Python parser replay in this iteration.",
+  "sources": [
+    {
+      "path": "data/posts.json",
+      "rows": 45
+    },
+    {
+      "path": "tests/vk_real_bulletins.json",
+      "rows": 22
+    },
+    {
+      "path": "tests/vk_fresh_holdout.json",
+      "rows": 12
+    },
+    {
+      "path": "tests/vk_bulk_regressions.json",
+      "rows": 22
+    },
+    {
+      "path": "tests/vk_holdout_twenty.json",
+      "rows": 20
+    }
+  ],
+  "inventory": {
+    "rows": 121,
+    "unique_post_ids": 110,
+    "duplicate_rows": 11,
+    "conflicting_text_versions": 0,
+    "explicit_target_mentions": 14,
+    "empty_text_ids": [
+      20104,
+      20105,
+      20121,
+      20204,
+      20437
+    ],
+    "earliest_utc": "2026-04-02T14:30:00.000Z",
+    "latest_utc": "2026-12-09T10:07:03.000Z"
+  },
+  "annotation_policy": "Human-readable preliminary text-only classification, not reconciliation ground truth. Concrete change evidence does not authorize timetable mutation without verified Excel context. Explicit target matching is lexical and does not measure parser recall. Existing test fixtures overlap development data and must not be treated as independent holdout.",
+  "target_annotations": [
+    {
+      "id": 19861,
+      "label": "unspecified_schedule_reference"
+    },
+    {
+      "id": 19869,
+      "label": "schedule_link_notice"
+    },
+    {
+      "id": 19962,
+      "label": "transfer",
+      "constraints": "subgroup and group-specific destination pair ranges"
+    },
+    {
+      "id": 19963,
+      "label": "schedule_link_notice"
+    },
+    {
+      "id": 19965,
+      "label": "schedule_link_notice"
+    },
+    {
+      "id": 20020,
+      "label": "subgroup_list_notice"
+    },
+    {
+      "id": 20043,
+      "label": "exam_location_reminder",
+      "constraints": "address reminder; no explicit replacement"
+    },
+    {
+      "id": 20081,
+      "label": "subgroup_list_notice"
+    },
+    {
+      "id": 20383,
+      "label": "transfer",
+      "constraints": "shared lecture"
+    },
+    {
+      "id": 20384,
+      "label": "transfer",
+      "constraints": "two separate teachers and different rooms"
+    },
+    {
+      "id": 20417,
+      "label": "room_change",
+      "constraints": "shared date header and multiple group blocks"
+    },
+    {
+      "id": 20465,
+      "label": "transfer",
+      "constraints": "separate group blocks, same dates and slot"
+    },
+    {
+      "id": 20505,
+      "label": "room_change",
+      "constraints": "explicit date and teacher"
+    },
+    {
+      "id": 20514,
+      "label": "transfer",
+      "constraints": "group-specific destination dates and teacher-specific slots"
+    }
+  ],
+  "verification": {
+    "dated_group_transfer_test_already_in_main": true,
+    "identical_test_blob": "bec914f8411e7055087e25e1c1d1dc83ad11fa89",
+    "parser_executed": false,
+    "accuracy_measured": false,
+    "production_code_changed": false
+  },
+  "next_steps": [
+    "Obtain a complete original text archive with stable post IDs and edit timestamps; keep original records and deduplicate only by ID and revision.",
+    "Build independently annotated chronological holdout excluding existing development fixtures.",
+    "Replay parser and reconciliation offline against matching historical Excel snapshots; measure precision, recall, exact operation match and false mutations separately.",
+    "Only modify parser code after reproducing a concrete error, then run full regression suite; keep UI and main unchanged."
+  ]
+}
