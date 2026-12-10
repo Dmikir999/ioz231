@@ -169,11 +169,26 @@ EXPLICIT_GROUP = re.compile(
     r'|\b(?:ИОЗ|ИЯЗ|ИСТ|ИСТОБЩ)\s+)[0-9]{3}(?![0-9])', re.I)
 
 
+# The group belongs to the admission cohort ИОЗ-23. Cohort-only labels
+# are candidates for review, never a proof that a particular lesson changed.
+TARGET_COHORT = GROUP[:-1]
+COHORT_TOKEN = re.compile(r'(?<![А-ЯЁA-Z0-9])ИОЗ[ _‐‑–—−-]*23(?![А-ЯЁA-Z0-9.]|[-–—]\d)', re.I)
+
+
 def uncertain_scope(post, periods):
     text = ' '.join(post.get('text','').split())
+    if not in_semester(post, periods):
+        return False
+    if COHORT_TOKEN.search(text):
+        parsed = parse_post(post)
+        relevant = {'room', 'room_from', 'cancel', 'transfer', 'scheduled', 'restriction',
+                    'field_replacement', 'teacher_replacement', 'subject_replacement', 'notice'}
+        if any(TARGET_COHORT in op['groups'] and op['type'] in relevant for op in parsed['operations']):
+            return True
+        if TIMETABLE_CHANGE.search(text) and any(TARGET_COHORT in item.get('groups', ()) for item in parsed['unparsed']):
+            return True
     return bool(GENERAL_SCOPE.search(text) and TIMETABLE_CHANGE.search(text)
-                and TIMETABLE_WORD.search(text) and not EXPLICIT_GROUP.search(text)
-                and in_semester(post, periods))
+                and TIMETABLE_WORD.search(text) and not EXPLICIT_GROUP.search(text))
 
 
 REVIEW_REASONS = {

@@ -7,7 +7,10 @@ TAG = re.compile(r'#(?P<id>'+GROUP_ID+r')', re.I)
 SUBGROUP_LIST = r'подгрупп[ауые]\s+(?:(?:№|No)\s*)?\d+(?:\s*(?:,|\bи\b)\s*\d+)*'
 QUALIFIER = SUBGROUP_LIST+r'|КВ'
 GROUP_ITEM = r'#?'+GROUP_ID+r'(?:\s*,?\s*(?:'+QUALIFIER+r'))?'
-GROUP_LIST = GROUP_ITEM+r'(?:\s*,\s*'+GROUP_ITEM+r')*'
+# The dean's office sometimes omits commas between explicit hashtags.
+# A missing comma is safe only when the next item begins with a hashtag.
+# Do not interpret an arbitrary sequence of bare identifiers as a list.
+GROUP_LIST = GROUP_ITEM+r'(?:(?:[ \t]*,[ \t]*|[ \t]+(?=#))'+GROUP_ITEM+r')*'
 QUALIFIED_TAG = re.compile(r'#?(?P<id>'+GROUP_ID+r')(?:\s*,?\s*(?P<sub>'+QUALIFIER+r'))?', re.I)
 INTRO = r'[^\w#«»“”"()]*(?:групп[ауые]\s+)?'
 LEADING = re.compile(r'^'+INTRO+r'(?P<tags>'+GROUP_LIST+r')\s*[—–:-]\s*(?P<body>\S.*)$', re.I)

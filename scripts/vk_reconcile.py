@@ -56,6 +56,27 @@ def teacher_matches_initials(raw, candidate):
     return known_initials.startswith(wanted_initials) and wanted[2] in forms(known[2])
 
 
+# The archive also uses surname-first initials in cancellations, e.g.
+# “занятий Черных О.Ю. не будет”. The parser preserves this full phrase.
+BARE_CANCEL_INITIALS = re.compile(
+    r'\b(?:заняти[йея]|лекци[ийя]|пар[ыу]?)\s+(?:у\s+)?'
+    r'(?P<name>[А-ЯЁ][а-яё]+(?:-[А-ЯЁ][а-яё]+)*)\s+'
+    r'(?P<initials>[А-ЯЁ]\.\s*[А-ЯЁ]\.)\s+'
+    r'(?:не\s+(?:будет|состо\w*|пройд\w*)|отмен\w*)', re.I)
+
+
+def explicit_initial_mentions(op, target):
+    evidence = []
+    for mention in op.get('teacher_evidence', []):
+        if surname(mention) == target and INITIALLED_SURNAME.search(normalized_teacher_name(mention)):
+            evidence.append(mention)
+        elif op['type'] == 'cancel':
+            match = BARE_CANCEL_INITIALS.fullmatch(mention)
+            if match and surname(match['name']) == target:
+                evidence.append(match['initials'] + ' ' + match['name'])
+    return evidence
+
+
 def target_rows(entries,op,day,wanted, *, group=old.GROUP):
     pool=[e for e in entries if e.get('group')==group and not e.get('cancelled') and e['date']==day]
     teacher_names=op['teachers']
@@ -73,8 +94,14 @@ def target_rows(entries,op,day,wanted, *, group=old.GROUP):
                          if (' ' + normalized_teacher_name(name)).endswith(suffix)}
             else:
                 target = surname(raw)
+                # The language parser retains the written rank/initials in
+                # teacher_evidence even when teachers contains only surnames.
+                # Never discard explicit initials and then select a different
+                # person with that surname (even when only one is in Excel).
+                evidence = explicit_initial_mentions(op, target)
                 names = {normalized_teacher_name(name) for name in candidates
-                         if target in forms(normalized_teacher_name(name))}
+                         if target in forms(normalized_teacher_name(name))
+                         and all(teacher_matches_initials(mention, name) for mention in evidence)}
             if len(names) != 1:
                 raise ValueError('Преподаватель не найден однозначно в Excel: ' + raw)
             identities.update(names)

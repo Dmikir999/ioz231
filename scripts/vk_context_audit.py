@@ -20,6 +20,94 @@ def effect_counts(effects):
     return Counter(tuple(sorted(effect.items())) for effect in effects)
 
 
+def exact_quality(rows, expected, unlabeled_automatic=()):
+    """Score full post application separately from exact individual effects.
+
+    A nonempty label is a verified positive, [] is a verified no-change
+    case, and None is unknown. Unknowns are visible but never earn credit.
+    An application with missing, extra or wrong effects is not a success.
+    """
+    counts = Counter()
+    details = []
+    seen = set()
+    for row in rows:
+        key = str(row['id'])
+        if key in seen or key not in expected:
+            raise ValueError('Unexpected or duplicate evaluated publication: ' + key)
+        seen.add(key)
+        target = expected[key]
+        changes = row['changes']
+        if not isinstance(changes, list) or (target is not None and not isinstance(target, list)):
+            raise ValueError('Expected lists of effects or null labels')
+        automatic = row['status'] == 'applicable' or bool(changes)
+        counts['automatic_posts'] += int(automatic)
+        if target is None:
+            counts['unknown_posts'] += 1
+            counts['unknown_automatic_posts'] += int(automatic)
+            if automatic:
+                details.append({'id': row['id'], 'issue': 'unverified_automatic'})
+            continue
+        wanted, got = effect_counts(target), effect_counts(changes)
+        matched = sum((wanted & got).values())
+        missing = sum((wanted - got).values())
+        extra = sum((got - wanted).values())
+        counts.update(expected_effects=len(target), actual_known_effects=len(changes),
+                      exact_effects=matched, missing_effects=missing, extra_effects=extra)
+        if not target:
+            counts['negative_posts'] += 1
+            counts['negative_automatic_posts'] += int(automatic)
+            if automatic:
+                details.append({'id': row['id'], 'issue': 'false_automatic_on_negative', 'extra': extra})
+            continue
+        counts['positive_posts'] += 1
+        if row['status'] == 'applicable' and not missing and not extra:
+            counts['correct_posts'] += 1
+        else:
+            counts['failed_positive_posts'] += 1
+            counts['incorrect_automatic_posts'] += int(automatic)
+            details.append({'id': row['id'], 'issue': 'incorrect_automatic' if automatic else 'not_applied',
+                            'status': row['status'], 'matched': matched, 'missing': missing, 'extra': extra})
+    if seen != set(expected):
+        raise ValueError('Missing evaluated publications: ' + ', '.join(sorted(set(expected) - seen)))
+    outside = sorted(set(unlabeled_automatic))
+    counts['unlabeled_automatic_posts'] = len(outside)
+    counts['automatic_posts'] += len(outside)
+    keys = ('positive_posts', 'correct_posts', 'failed_positive_posts', 'negative_posts',
+            'negative_automatic_posts', 'unknown_posts', 'unknown_automatic_posts',
+            'incorrect_automatic_posts', 'unlabeled_automatic_posts', 'automatic_posts',
+            'expected_effects', 'actual_known_effects', 'exact_effects', 'missing_effects', 'extra_effects')
+    def ratio(numerator, denominator):
+        return counts[numerator] / counts[denominator] if counts[denominator] else None
+    return {'counts': {key: counts[key] for key in keys},
+            'complete_change_coverage': ratio('correct_posts', 'positive_posts'),
+            'automatic_post_precision': ratio('correct_posts', 'automatic_posts'),
+            'known_effect_recall': ratio('exact_effects', 'expected_effects'),
+            'known_effect_precision': ratio('exact_effects', 'actual_known_effects'),
+            'label_coverage': (counts['positive_posts'] + counts['negative_posts']) / len(rows) if rows else None,
+            'unlabeled_automatic': outside, 'failures': details}
+
+
+
+def goal_status(quality, *, min_positive=30):
+    """Strict acceptance gate; labels must be independently sourced."""
+    if type(min_positive) is not int or min_positive < 1:
+        raise ValueError('Positive sample minimum must be a positive integer')
+    counts = quality['counts']
+    blockers = []
+    if counts['positive_posts'] < min_positive:
+        blockers.append('insufficient_verified_positive_posts')
+    if counts['unknown_posts']:
+        blockers.append('unresolved_reference_labels')
+    if counts['correct_posts'] * 100 < counts['positive_posts'] * 90:
+        blockers.append('coverage_below_90_percent')
+    if not counts['automatic_posts'] or counts['correct_posts'] * 100 < counts['automatic_posts'] * 99:
+        blockers.append('precision_below_99_percent')
+    if any(counts[key] for key in ('negative_automatic_posts', 'unknown_automatic_posts',
+                                    'incorrect_automatic_posts', 'unlabeled_automatic_posts')):
+        blockers.append('incorrect_or_unverified_automatic_changes')
+    return {'passed': not blockers, 'min_positive': min_positive, 'blockers': blockers}
+
+
 def evaluate(entries, posts, periods=None, *, previous_base=(), previous_schedule=(),
              excel_history=None, expected=None):
     latest = {}
@@ -93,6 +181,7 @@ def evaluate(entries, posts, periods=None, *, previous_base=(), previous_schedul
         report.update(verification=dict(verified),
                       unlabeled_automatic=unlabeled,
                       verified_automatic_rate=verified['correct_automatic'] / total if total else None)
+        report['exact_quality'] = exact_quality(rows, expected, unlabeled)
     return report
 
 
@@ -126,11 +215,15 @@ def main():
     parser.add_argument('--use-excel-history', action='store_true')
     parser.add_argument('--repository-history', type=Path,
                         help='Read the same Git-backed Excel evidence as the production updater')
+    parser.add_argument('--require-90', action='store_true', help='Require exact verified coverage and safety gate')
+    parser.add_argument('--min-positive', type=int, default=30, help='Minimum verified positive posts for --require-90')
     parser.add_argument('--require-over-92', action='store_true',
                         help='Require correct complete applications on strictly more than 92%% of labeled posts')
     args = parser.parse_args()
-    if args.require_over_92 and not args.expected:
-        parser.error('--require-over-92 requires --expected')
+    if (args.require_over_92 or args.require_90) and not args.expected:
+        parser.error('Acceptance gate requires --expected')
+    if args.min_positive < 1:
+        parser.error('--min-positive must be positive')
     if args.repository_history and (args.use_excel_history or args.history):
         parser.error('Choose one source of Excel history')
     base = read(args.entries)
@@ -148,7 +241,11 @@ def main():
         excel_history=timeline,
         expected=read(args.expected) if args.expected else None,
     )
+    if args.expected:
+        report['goal'] = goal_status(report['exact_quality'], min_positive=args.min_positive)
     print(json.dumps(report, ensure_ascii=False, indent=2))
+    if args.require_90 and not report['goal']['passed']:
+        raise SystemExit('90% goal not verified: ' + ', '.join(report['goal']['blockers']))
     verification = report.get('verification', {})
     if (verification.get('incorrect_automatic') or verification.get('unverified_automatic')
             or report.get('unlabeled_automatic')):
