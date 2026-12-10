@@ -347,12 +347,23 @@ def parse_statement(text,header,stamp):
         result['type']='transfer'
         m=re.search(r'\bсо?\s+(.+?)\s+на\s+(.+)',text,re.I)
         if not m:
-            only_destination = re.fullmatch(NAMED_LESSON+r'\s+перенесен[оыа]\s+на\s+(.+)', text, re.I)
-            if not only_destination:raise ValueError('Не определены части переноса')
-            destination(only_destination[1])
+            relative_origin = re.fullmatch(
+                r'сегодняшн(?:ее|яя|ие)\s+(?:компенсационн(?:ое|ая|ые)\s+)?'
+                r'(?:заняти[ея]|лекци[яи])\s+'+NAMED_TEACHER+
+                r'\s+перен[её]с[её]н[оыа]?\s+на\s+(.+)', syntax, re.I)
+            only_destination = re.fullmatch(
+                r'(?:заняти[ея]|лекци[яи]|консультаци[яи]|экзамен)\s+'+NAMED_TEACHER+
+                r'\s+перен[её]с[её]н[оыа]?\s+на\s+(.+)', syntax, re.I)
+            if relative_origin:
+                source('сегодня');destination(relative_origin[1])
+                if re.search(r'\b(?:время|ауд\.)\s+те\s+же\b|\bвремя\s+и\s+ауд\.\s+те\s+же\b', relative_origin[1], re.I):
+                    flags.append('Сохранение исходного времени и аудитории требует сверки')
+            elif only_destination:
+                destination(only_destination[1])
+            else:raise ValueError('Не определены части переноса')
         else:
             source(m[1]);destination(m[2])
-        if (not result['source_dates'] and not result['destination_dates']
+        if (m and not result['source_dates'] and not result['destination_dates']
                 and (result['source_pairs'] or result['source_times'])
                 and (result['destination_pairs'] or result['destination_times'])):
             prefix = MOVE.sub(' ', TEACHER.sub(' ', text[:m.start()]))
@@ -1091,6 +1102,72 @@ def split_parallel_room_appointments(clause, header, stamp):
     return result
 
 
+# A common date and range precede separately named teachers and rooms.
+# The text does not allocate individual pairs or subgroups. Preserve each
+# explicit association, but leave the allocation to a verified timetable.
+SHARED_ROOM_LIST = re.compile(
+    r'(?P<when>.+?)\s+занятия\s+'+SLOT_PREDICATE+r'\s+(?P<slots>'+NAMED_SLOT+r')\s*:\s*(?P<arms>.+)', re.I)
+SHARED_ROOM_ARM = re.compile(
+    r'(?P<teacher>'+NAMED_TEACHER+r')\s+'+ROOM_LOCATION+r'(?P<room>'+ROOM_NUMBER+r')[.!]?', re.I)
+
+
+def split_shared_room_list(clause, header, stamp):
+    match = SHARED_ROOM_LIST.fullmatch(clause)
+    if not match or not slot_prefix(match['when'].translate(str.maketrans('()', '  '))):
+        # "в этот четверг" is another explicit date qualifier.
+        if not match or not slot_prefix(re.sub(r'\b(?:этот|эту)\b', '', match['when'], flags=re.I)):
+            return None
+    if len(date_values(match['when'], stamp)) != 1:
+        return None
+    arms = [SHARED_ROOM_ARM.fullmatch(x.strip()) for x in match['arms'].split(',')]
+    if len(arms) < 2 or not all(arms):
+        return None
+    result = []
+    for arm in arms:
+        op = parse_statement(f"{match['when']} занятия {arm['teacher']} пройдут {match['slots']} в ауд. {arm['room']}", header, stamp)
+        if op['type'] != 'scheduled' or len(op['teachers']) != 1 or not op['destination_date']:
+            return None
+        reason = 'Общий диапазон пар: распределение занятий между преподавателями и группами требует сверки'
+        op['flags'].append(reason)
+        op['text_issues'].append(reason)
+        result.append(op)
+    return result if len({tuple(op['teachers']) for op in result}) == len(result) else None
+
+
+EXAM_MOVED_LIST = re.compile(
+    r'экзамены\s+у\s+(?P<sub>\d+)\s*п/г\s+перенесены\s*:\s*(?P<arms>.+)', re.I)
+EXAM_MOVED_ARM = re.compile(
+    r'(?P<teacher>'+NAMED_TEACHER+r')\s+будет\s+принимать\s+(?P<when>.+?)\s+с\s+'
+    r'(?P<hour>[01]?\d|2[0-3])[:.](?P<minute>[0-5]\d)\s+'+ROOM_LOCATION+
+    r'(?P<room>'+ROOM_NUMBER+r')[.!]?', re.I)
+
+
+def split_exam_moved_list(clause, header, stamp):
+    match = EXAM_MOVED_LIST.fullmatch(clause)
+    if not match:
+        return None
+    arms = [EXAM_MOVED_ARM.fullmatch(x.strip()) for x in re.split(r',\s*а\s+', match['arms'], flags=re.I)]
+    if not all(arms):
+        return None
+    result = []
+    for arm in arms:
+        if not slot_prefix(arm['when']) or len(date_values(arm['when'], stamp)) != 1:
+            return None
+        op = parse_statement(f"экзамен {arm['teacher']} пройдёт {arm['when']} с {arm['hour']}:{arm['minute']}", header, stamp)
+        if not op['destination_date'] or len(op['teachers']) != 1:
+            return None
+        op['type'] = 'transfer'
+        op['rooms'] = [arm['room']]
+        op['flags'] = [f for f in op['flags'] if f not in op['context_needed']] + [
+            'Исходная дата не указана', 'Исходный номер пары не указан',
+            'Исходная дата экзамена и принадлежность подгруппе требуют сверки']
+        op['context_needed'] = ['Исходный номер пары не указан']
+        op['text_issues'] = [f for f in op['flags'] if f not in op['context_needed']]
+        op['subgroup'] = 'подгруппа '+match['sub']
+        result.append(op)
+    return result if len({tuple(op['teachers']) for op in result}) == len(result) else None
+
+
 EXPLICIT_TRANSFER_SUBJECT = r'(?:заняти[ея]|лекци[яи]|практик[аи]|семинар)\s+'+NAMED_TEACHER
 COMMON_TRANSFER = re.compile(EXPLICIT_TRANSFER_SUBJECT+r'\s+перенесен[оыа]\s+[^#]+', re.I)
 SPECIFIC_TRANSFER = re.compile(
@@ -1251,12 +1328,22 @@ def parse_post(post) -> ParsedPost:
                          or appointment_with_cancellation(clause, header, post['date'])
                          or recurring_cancellation(clause, header, post['date'])
                          or split_respective_rooms(clause, header, post['date'])
-                         or split_parallel_room_appointments(clause, header, post['date'])) if not scope_issue else None
+                         or split_parallel_room_appointments(clause, header, post['date'])
+                         or split_shared_room_list(clause, header, post['date'])
+                         or split_exam_moved_list(clause, header, post['date'])) if not scope_issue else None
                 if mixed:
-                    operations.extend(dict(op,groups=clause_groups,subgroup=clause_sub,
+                    if any(op.get('subgroup') and clause_sub and op['subgroup'] != clause_sub for op in mixed):
+                        raise ValueError('Противоречивые метки подгруппы')
+                    operations.extend(dict(op,groups=clause_groups,subgroup=op.get('subgroup') or clause_sub,
                                            text=statement,evidence=block.evidence(statement)) for op in mixed)
                     continue
                 op=parse_statement(clause,header,post['date'])
+                if (re.match(r'сегодняшн(?:ее|яя|ие)\b', syntax, re.I)
+                        and post.get('edited')
+                        and datetime.fromtimestamp(post['edited'],old.TZ).date() != datetime.fromtimestamp(post['date'],old.TZ).date()):
+                    reason = 'Относительная дата в публикации, изменённой в другой день, требует сверки'
+                    op['flags'].append(reason)
+                    op['text_issues'].append(reason)
                 if scope_issue:
                     op['flags'].append(scope_issue)
                     op['text_issues'].append(scope_issue)

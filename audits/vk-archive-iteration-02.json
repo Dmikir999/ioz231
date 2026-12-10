@@ -1,0 +1,47 @@
+{
+  "iteration": 2,
+  "archive": {
+    "sha256": "1fd7bf7fb02115eec815cb3494e7fadec2bcf5b5848137b12664badfb6659929",
+    "posts": 4797,
+    "unique_ids": 4797
+  },
+  "baseline_tests": 353,
+  "candidate_tests": 361,
+  "baseline_parser_blob": "cbdd0fec0e5b681213389dcd3c465170d1366fd9",
+  "candidate_parser_blob": "5e9f9d1db3882c70d335ae894c3e0eac615a04b4",
+  "baseline_status": {
+    "review": 3096,
+    "recognized": 1701
+  },
+  "candidate_status": {
+    "review": 3084,
+    "recognized": 1713
+  },
+  "target_baseline": {
+    "review": 14,
+    "recognized": 33
+  },
+  "target_candidate": {
+    "review": 13,
+    "recognized": 34
+  },
+  "changed_post_ids": [
+    12088,
+    13071,
+    14059,
+    15930,
+    16215,
+    16577,
+    16620,
+    17086,
+    17419,
+    17573,
+    17860,
+    18018,
+    18140,
+    18964,
+    19233,
+    19638
+  ],
+  "limitations": "Structure status includes notices and review-only operations; historical Excel snapshots missing; not end-to-end accuracy."
+}
