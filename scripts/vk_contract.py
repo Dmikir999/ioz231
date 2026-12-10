@@ -34,6 +34,7 @@ class Operation(ScopedOperation, total=False):
     source_assignments: list[SlotAssignment]
     destination_assignments: list[SlotAssignment]
     source_time_interval: list[str]
+    teacher_with_initials: bool
     verified_single_slot_required: bool
     subject_evidence: list[str]
     field: str

@@ -209,6 +209,13 @@ def slot_prefix(text):
     return not text.strip(' \t,:—–-')
 
 
+UNTITLED_ROOM_TEACHER = re.compile(
+    r'(?:заняти[ея]|практические\s+занятия|лекци[яи])\s+'
+    r'(?P<initials>(?:[А-ЯЁ]\.\s*){1,2})(?P<surname>'+NAME+r')\s+'
+    r'пройд(?:[её]т|ут)(?:\s+на\s+'+PAIR+r'\s+пар(?:е|ах))?\s+'
+    +ROOM_LOCATION+ROOM_NUMBER+r'[.!]?', re.I)
+
+
 def parse_statement(text,header,stamp):
     flags=[]
     syntax=outside_quotes(text)
@@ -229,6 +236,12 @@ def parse_statement(text,header,stamp):
     if not names:
         bare=BARE_TEACHER.search(syntax)
         if bare:names=[bare[1]]
+    room_teacher = None
+    if not names and re.search(r'изменени[ея]\s+аудиторий', header, re.I):
+        room_teacher = UNTITLED_ROOM_TEACHER.fullmatch(syntax)
+        if room_teacher:
+            initials = re.sub(r'\s+', '', room_teacher['initials'])
+            names = [initials+' '+room_teacher['surname']]
     rooms=[]
     for m in ROOMS.finditer(syntax):
         rooms.extend(re.findall(r'\d{3,5}[А-Яа-я]?',m[1]))
@@ -240,6 +253,8 @@ def parse_statement(text,header,stamp):
         kind = 'exam'
     result=dict(teachers=names,rooms=rooms,kind=kind,source_date=None,source_pairs=[],source_times=[],destination_date=None,destination_pairs=[],destination_times=[],flags=flags)
     result['source_dates']=[];result['destination_dates']=[]
+    if room_teacher:
+        result['teacher_with_initials'] = True
     result['teacher_evidence']=[m[0] for m in TEACHER.finditer(syntax)] or (
         [bare_cancel[0]] if bare_cancel else names[:])
     subject_prefix = (r'(?:дисциплин[аеуы]|предмет[ау]?|(?:заняти[еяй]|лекци[ияй]|практик[аи])'

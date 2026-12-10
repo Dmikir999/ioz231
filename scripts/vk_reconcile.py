@@ -43,6 +43,19 @@ def subject_forms(value):
     return forms
 
 
+INITIALLED_SURNAME = re.compile(r'(?<![а-яё])((?:[а-яё]\.\s*){1,2})([а-яё]+(?:-[а-яё]+)*)$')
+
+
+def teacher_matches_initials(raw, candidate):
+    wanted = INITIALLED_SURNAME.search(normalized_teacher_name(raw))
+    known = INITIALLED_SURNAME.search(normalized_teacher_name(candidate))
+    if wanted is None or known is None:
+        return False
+    wanted_initials = re.sub(r'\W', '', wanted[1])
+    known_initials = re.sub(r'\W', '', known[1])
+    return known_initials.startswith(wanted_initials) and wanted[2] in forms(known[2])
+
+
 def target_rows(entries,op,day,wanted, *, group=old.GROUP):
     pool=[e for e in entries if e.get('group')==group and not e.get('cancelled') and e['date']==day]
     teacher_names=op['teachers']
@@ -51,7 +64,10 @@ def target_rows(entries,op,day,wanted, *, group=old.GROUP):
         candidates = {e['teacher'] for e in entries if e.get('group') == group and e.get('teacher')}
         identities = set()
         for raw in teacher_names:
-            if ' ' in raw:
+            if op.get('teacher_with_initials'):
+                names = {normalized_teacher_name(name) for name in candidates
+                         if teacher_matches_initials(raw, name)}
+            elif ' ' in raw:
                 suffix = ' ' + normalized_teacher_name(raw)
                 names = {normalized_teacher_name(name) for name in candidates
                          if (' ' + normalized_teacher_name(name)).endswith(suffix)}
