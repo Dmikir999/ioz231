@@ -209,6 +209,13 @@ def slot_prefix(text):
     return not text.strip(' \t,:—–-')
 
 
+UNTITLED_ROOM_TEACHER = re.compile(
+    r'(?:заняти[ея]|практические\s+занятия|лекци[яи])\s+'
+    r'(?P<initials>(?:[А-ЯЁ]\.\s*){1,2})(?P<surname>'+NAME+r')\s+'
+    r'пройд(?:[её]т|ут)(?:\s+на\s+'+PAIR+r'\s+пар(?:е|ах))?\s+'
+    +ROOM_LOCATION+ROOM_NUMBER+r'[.!]?', re.I)
+
+
 def parse_statement(text,header,stamp):
     flags=[]
     syntax=outside_quotes(text)
@@ -229,6 +236,12 @@ def parse_statement(text,header,stamp):
     if not names:
         bare=BARE_TEACHER.search(syntax)
         if bare:names=[bare[1]]
+    room_teacher = None
+    if not names and re.search(r'изменени[ея]\s+аудиторий', header, re.I):
+        room_teacher = UNTITLED_ROOM_TEACHER.fullmatch(syntax)
+        if room_teacher:
+            initials = re.sub(r'\s+', '', room_teacher['initials'])
+            names = [initials+' '+room_teacher['surname']]
     rooms=[]
     for m in ROOMS.finditer(syntax):
         rooms.extend(re.findall(r'\d{3,5}[А-Яа-я]?',m[1]))
@@ -240,6 +253,8 @@ def parse_statement(text,header,stamp):
         kind = 'exam'
     result=dict(teachers=names,rooms=rooms,kind=kind,source_date=None,source_pairs=[],source_times=[],destination_date=None,destination_pairs=[],destination_times=[],flags=flags)
     result['source_dates']=[];result['destination_dates']=[]
+    if room_teacher:
+        result['teacher_with_initials'] = True
     result['teacher_evidence']=[m[0] for m in TEACHER.finditer(syntax)] or (
         [bare_cancel[0]] if bare_cancel else names[:])
     subject_prefix = (r'(?:дисциплин[аеуы]|предмет[ау]?|(?:заняти[еяй]|лекци[ияй]|практик[аи])'
@@ -851,6 +866,35 @@ def destination_only_subgroups(clause, stamp):
     return [(match['prefix']+' '+arm, None) for arm in arms]
 
 
+REPEATED_SAME_DAY = re.compile(
+    r'(?P<dates>'+NUMERIC_DATE+r'(?:\s*(?:,|\bи\b)\s*'+NUMERIC_DATE+r')+)'
+    r'\s*(?P<rest>\(\s*'+WEEKDAY_WORD+r'\s*\)\s+'
+    r'(?:(?:заняти[ея]|пары)\s+(?:'+NAMED_TEACHER+r'\s+)?пройд(?:ут|[её]т)'
+    r'\s*(?:'+NAMED_TEACHER+r'\s+)?|назначены\s+занятия\s+'+NAMED_TEACHER+r'\s+)'
+    r'\s*на\s+'+PAIR+r'(?:\s*[-–—]\s*'+PAIR+r')?\s+пар(?:е|ах)\s*'
+    r'\(\s*вместо\s+'+PAIR+r'(?:\s*[-–—]\s*'+PAIR+r')?'
+    r'(?:\s+пар(?:ы|ах))?\s*\)[.!]?)', re.I)
+
+
+def repeated_same_day_transfers(clause, header, stamp):
+    """Expand a shared pair contrast, never zip different date lists."""
+    match = REPEATED_SAME_DAY.fullmatch(clause)
+    if not match or len(list(TEACHER.finditer(outside_quotes(clause)))) != 1:
+        return None
+    written_dates = re.findall(NUMERIC_DATE, match['dates'])
+    days = date_values(match['dates'], stamp)
+    if len(days) != len(written_dates):
+        return None  # Repeated or conflicting date tokens stay in review.
+    operations = []
+    for token, day in zip(written_dates, days):
+        op = parse_statement(token+' '+match['rest'], header, stamp)
+        if (op['type'] != 'transfer' or op['source_date'] != day or op['destination_date'] != day
+                or not op['source_pairs'] or len(op['source_pairs']) != len(op['destination_pairs'])):
+            return None
+        operations.append(op)
+    return operations
+
+
 def expand_clause(clause, stamp):
     try:
         destinations = destination_only_subgroups(clause, stamp)
@@ -1169,7 +1213,8 @@ def parse_post(post) -> ParsedPost:
                 clause_sub=sub or inline_sub
                 if not clause_sub and re.search(r'\bподгрупп\w*\b',syntax,re.I):
                     clause_sub='неуточнённая подгруппа'
-                mixed = (lecture_transfer_with_practice(clause, header, post['date'])
+                mixed = (repeated_same_day_transfers(clause, header, post['date'])
+                         or lecture_transfer_with_practice(clause, header, post['date'])
                          or appointment_with_cancellation(clause, header, post['date'])
                          or recurring_cancellation(clause, header, post['date'])
                          or split_respective_rooms(clause, header, post['date'])
