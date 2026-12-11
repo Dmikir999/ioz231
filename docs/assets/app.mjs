@@ -309,12 +309,12 @@ $('refresh').onclick=()=>refresh.startRefresh(window.scrollY<=1,true);
 const groupPicker=createGroupPicker({$,getGroup:()=>activeGroup,onOpen:()=>{setViewMenu(false);setSubjectStripOpen(false);},choose:async group=>{
  if(group===activeGroup&&usableSchedule(schedule,group)){saveGroup(group);return}
  if(refresh.isBusy())throw Error('Refresh in progress');
- let next=readScheduleCache(group);
+ let next=readScheduleCache(group),offline=false;
  try{
   const incoming=await fetchSchedule(group);
   if(!usableSchedule(incoming,group))throw Error('Invalid group snapshot');
   if(!next||!isOlderSchedule(incoming,next))next=incoming;
- }catch(error){if(!next)throw error}
+ }catch(error){if(!next)throw error;offline=true}
  if(!usableSchedule(next,group))throw Error('Missing group data');
  scheduleLoader.invalidate();cancelCalendarAnimations();cancelLessonMotion();clearWeekMotion();
  activeGroup=group;calendarSubject='';refreshError=offline;setSchedule(next);setGroupLabel();

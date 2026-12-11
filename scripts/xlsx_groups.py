@@ -109,11 +109,14 @@ def extract_group(blob, group, periods, *, minimum=40):
         cell = _norm(group_cell(rows,merges,rownum,col))
         if not cell:
             continue
+        # Repeated day-block table headings are not teaching entries.
+        if normalized_header(cell) in (group, 'УЧЕБНЫЕ-ГРУППЫ'):
+            continue
         if day is None or not start:
             raise ValueError(f'{group}: занятие без подтвержденного дня и времени, строка {rownum}')
         for segment in _segments(cell):
             if not TYPE_RX.search(segment):
-                warnings.append(f'Строка {rownum}: неизвестный формат занятия')
+                warnings.append(f'Строка {rownum}: неизвестный формат занятия {segment[:100]!r}')
                 continue
             items=_expand_segment(segment,day,start,end,rownum,warnings,periods,group)
             for item in items:

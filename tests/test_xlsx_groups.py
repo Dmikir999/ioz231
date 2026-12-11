@@ -13,6 +13,11 @@ class GroupExcelTests(unittest.TestCase):
             self.assertEqual(ctx.slots[5],'15:40')
             entries,ctx,_=extract_group(b'x','ИЯЗ-231',PERIODS,minimum=1)
             self.assertEqual([e['subject'] for e in entries],['Язык'])
+    def test_repeated_headers_are_not_lessons(self):
+        rows={**ROWS,12:{'D':'УЧЕБНЫЕ ГРУППЫ'},13:{'D':'ИОЗ-232'}}
+        with patch('scripts.xlsx_groups.sheet_names',return_value=['4иоз']),patch('scripts.xlsx_groups._sheet_rows',return_value=rows):
+            entries,_,_=extract_group(b'x','ИОЗ-232',PERIODS,minimum=1)
+            self.assertEqual(len(entries),1)
     def test_only_explicit_merge(self):
         self.assertEqual(group_cell(ROWS,set(),9,'D'),'')
         self.assertEqual(group_cell(ROWS,{'C9:D9'},9,'D'),ROWS[9]['C'])
