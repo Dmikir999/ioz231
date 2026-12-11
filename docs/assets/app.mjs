@@ -11,7 +11,9 @@ import { bindCalendarGestures } from './gestures.mjs';
 import { createRefresh } from './refresh.mjs';
 import { renderScheduleView } from './schedule-view.mjs';
 import { todayMoscow, date, iso, daysFrom, monday, monthFmt, capitalize, calendarLabel, compactCalendarLabel } from './domain.mjs';
-import { readScheduleCache } from './data.mjs';
+import { readScheduleCache,writeScheduleCache,fetchSchedule,usableSchedule,isOlderSchedule } from './data.mjs';
+import {DEFAULT_GROUP,readGroup,saveGroup} from './groups.mjs';
+import {createGroupPicker} from './group-picker.mjs';
 
 const $=id=>document.getElementById(id);
 const selectedStorageKey='ioz231:selectedDate';
@@ -20,6 +22,10 @@ function readSavedDate(){
  return todayMoscow();
 }
 function saveSelectedDate(){try{sessionStorage.setItem(selectedStorageKey,selected)}catch{}}
+const savedGroup=readGroup();
+let activeGroup=savedGroup||DEFAULT_GROUP;
+function setGroupLabel(){ $('activeGroup').textContent=activeGroup;document.title='Расписание '+activeGroup+' · МГПУ';$('groupToggle').setAttribute('aria-label','Сменить группу. Текущая группа: '+activeGroup); }
+setGroupLabel();
 let selected=readSavedDate(),schedule=null,expanded=false,viewMonth=selected.slice(0,7)+'-01',calendarSubject='';
 let index = indexSchedule(schedule);
 function setSchedule(value) {
@@ -171,7 +177,7 @@ function render(){
 
 let refreshError=false;
 const scheduleLoader=createScheduleLoader({
- getSchedule:()=>schedule,setSchedule,
+ getSchedule:()=>schedule,setSchedule,getGroup:()=>activeGroup,
  getRefreshError:()=>refreshError,setRefreshError:value=>{refreshError=value},
  view:createLoadView({ $, render, measureLessonHeight:()=>measureLessonHeight(), animateLessons:height=>animateLessons(height) }),
 });
@@ -289,7 +295,7 @@ function updateCalendarToday(){
  else renderCalendar();
 }
 function backgroundCheck(minAge=120000){
- if(document.hidden||navigator.onLine===false||refresh.isBusy()||scheduleLoader.isLoading()||monthTouching)return;
+ if(groupPicker.isOpen()||document.hidden||navigator.onLine===false||refresh.isBusy()||scheduleLoader.isLoading()||monthTouching)return;
  if(Date.now()-scheduleLoader.lastAttempt()>=minAge)load({background:true});
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateCalendarToday();backgroundCheck(60000)}});
@@ -300,9 +306,29 @@ setInterval(()=>{if(!document.hidden){updateCalendarToday();backgroundCheck()}},
 const initialBuild=document.querySelector('meta[name="app-build"]')?.content;
 const refresh=createRefresh({ $, load, saveSelectedDate, initialBuild });
 $('refresh').onclick=()=>refresh.startRefresh(window.scrollY<=1,true);
-const cachedSchedule=readScheduleCache();
+const groupPicker=createGroupPicker({$,getGroup:()=>activeGroup,onOpen:()=>{setViewMenu(false);setSubjectStripOpen(false);},choose:async group=>{
+ if(group===activeGroup&&usableSchedule(schedule,group)){saveGroup(group);return}
+ if(refresh.isBusy())throw Error('Refresh in progress');
+ let next=readScheduleCache(group);
+ try{
+  const incoming=await fetchSchedule(group);
+  if(!usableSchedule(incoming,group))throw Error('Invalid group snapshot');
+  if(!next||!isOlderSchedule(incoming,next))next=incoming;
+ }catch(error){if(!next)throw error}
+ if(!usableSchedule(next,group))throw Error('Missing group data');
+ scheduleLoader.invalidate();cancelCalendarAnimations();cancelLessonMotion();clearWeekMotion();
+ activeGroup=group;calendarSubject='';refreshError=false;setSchedule(next);setGroupLabel();
+ writeScheduleCache(next,group);saveGroup(group);
+ $('days').replaceChildren();$('monthScroll').replaceChildren();$('monthOverview').replaceChildren();
+ $('monthOverview').dataset.multi='false';
+ render();
+ $('refresh').disabled=false;$('refresh').removeAttribute('aria-busy');$('refreshLabel').textContent='Обновить';
+ $('refreshStatus').textContent='Выбрана группа '+group;
+}});
+const cachedSchedule=readScheduleCache(activeGroup);
 if(cachedSchedule){setSchedule(cachedSchedule);render()}
-load();
+if(!savedGroup)groupPicker.open(true);
+else load();
 
 
 // A network-first shell cache enables repeat offline visits; JSON always stays network-only.
