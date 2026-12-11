@@ -62,7 +62,7 @@ def plan_groups(root, config, source, periods, now, blob, primary_wall, *, force
                         pending['previous_excel_check'] = {'sha256':base['sha256'], 'imported_at':base['imported_at'],
                                                           'checked_at':old['excel_checked_at']}
             except (ValueError, TypeError, KeyError, OSError, IndexError) as exc:
-                LOG.warning('%s Excel import rejected: %s', group, type(exc).__name__)
+                LOG.warning('%s Excel import rejected: %s', group, str(exc) if isinstance(exc, ValueError) else type(exc).__name__)
                 errors.append('Не удалось подтвердить таблицу группы')
                 if switching or base.get('group') != group:
                     raise ValueError('No compatible group baseline') from None

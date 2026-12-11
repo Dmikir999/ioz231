@@ -36,6 +36,7 @@ jobs:
       - name: Build site
         run: python -m scripts.build_site
       - name: Install pinned browser test runner
+        id: browser_setup
         run: |
           npm install --no-save --package-lock=false playwright@1.56.1
           npx playwright install --with-deps chromium webkit
@@ -47,9 +48,9 @@ jobs:
           python -m http.server 8000 --directory _site > /tmp/ioz231-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
-          node tests/browser-smoke.mjs
+          node tests/browser-smoke.mjs && node tests/group-browser.mjs
       - name: WebKit browser regression tests
-        if: ${{ !cancelled() && (success() || failure()) }}
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         env:
           BROWSER_ENGINE: webkit
           BROWSER_SCREENSHOTS: browser-screenshots
@@ -57,7 +58,7 @@ jobs:
           python -m http.server 8000 --directory _site > /tmp/ioz231-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
-          node tests/browser-smoke.mjs
+          node tests/browser-smoke.mjs && node tests/group-browser.mjs
       - name: Upload visual evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -65,4 +66,40 @@ jobs:
           name: browser-screenshots
           path: browser-screenshots/
           if-no-files-found: warn
+          retention-days: 7
+
+  real-groups:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/group-selection'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Import real schedules from the existing sources (no deploy)
+        env:
+          VK_TOKEN: ${{ secrets.VK_TOKEN }}
+          XLSX_DIRECT_URL: ${{ secrets.XLSX_DIRECT_URL }}
+          MGPU_REQUIRE_GROUPS: '1'
+          FORCE_SNAPSHOT: '1'
+        run: python -m scripts.engine
+      - name: Validate actual snapshots
+        run: node --test tests/group-snapshots.test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-group-snapshots
+          path: |
+            docs/schedules/*.json
+            data/groups/**/*.json
+          if-no-files-found: error
           retention-days: 7

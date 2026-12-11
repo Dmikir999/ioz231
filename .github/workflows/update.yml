@@ -39,7 +39,7 @@ jobs:
       - name: Проверить JavaScript и контракт данных
         run: |
           for file in docs/assets/*.mjs; do node --check "$file" || exit 1; done
-          node --test tests/frontend.test.mjs
+          node --test tests/frontend.test.mjs tests/groups.test.mjs
 
   update:
     needs: check
@@ -83,14 +83,16 @@ jobs:
           retention-days: 90
           if-no-files-found: warn
       - name: Проверить полученные данные
-        run: node --test tests/frontend.test.mjs
+        run: node --test tests/frontend.test.mjs tests/groups.test.mjs
+      - name: Проверить снимки всех групп
+        run: node --test tests/group-snapshots.test.mjs
       - name: Сохранить согласованный снимок
         id: commit
         shell: bash
         run: |
           git config user.name "ioz231-bot"
           git config user.email "ioz231-bot@users.noreply.github.com"
-          git add docs/schedule.json data/base.json data/posts.json
+          git add docs/schedule.json data/base.json data/posts.json docs/schedules data/groups
           if ! git diff --cached --quiet; then
             git commit -m "Автообновление расписания ИОЗ-231"
             git push origin HEAD:refs/heads/main
