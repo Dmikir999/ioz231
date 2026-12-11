@@ -1,0 +1,43 @@
+name: Random VK posts rules comparator (no deploy)
+on:
+  push:
+    branches: [experiment/qwen-v9-schema-qa-20261212]
+    paths: ['.github/workflows/qwen-vk-random-offline.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/qwen-v9-schema-qa-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m unittest discover -s tests -q
+          python - <<'PY'
+          import json,hashlib,time
+          from scripts.qwen_vk_random_benchmark import FIXTURE,exact,category
+          from scripts import qwen_v8 as v8
+          cases=json.loads(FIXTURE.read_bytes())['cases']; rows=[]
+          for c in cases:
+              post={k:c[k] for k in ('id','date','edited','text')}
+              t=time.monotonic()
+              try:r=v8.infer(post,use_excel=False,use_qwen=False)
+              except Exception as e:r={'finish_reason':'review','reply':'','error':repr(e)}
+              row={'id':c['id'],'category':c['category'],'certainty':c['certainty'],'legacy_comparable':c['expected'] is not None and c['certainty']=='text_only','exact':exact(c,r),'category_correct':category(c,r),'seconds':time.monotonic()-t,'result':r}
+              rows.append(row)
+              print('RANDOM_RULES_ROW',c['id'],row['exact'],row['category_correct'],flush=True)
+          def counts(rs,key='exact'):return [sum(r[key] for r in rs),len(rs)]
+          summary={'all':counts(rows),'concrete':counts([r for r in rows if r['category']=='concrete']),'representable':counts([r for r in rows if r['category']=='concrete' and r['legacy_comparable']]),'negative':counts([r for r in rows if r['category']=='negative'],'category_correct'),'category':counts(rows,'category_correct'),'seconds':sum(r['seconds'] for r in rows)}
+          print('RANDOM_RULES_SUMMARY',json.dumps(summary),flush=True)
+          open('/tmp/random-rules.json','w').write(json.dumps({'fixture_sha256':hashlib.sha256(FIXTURE.read_bytes()).hexdigest(),'summary':summary,'rows':rows},ensure_ascii=False,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: random-rules
+          path: /tmp/random-rules.json
