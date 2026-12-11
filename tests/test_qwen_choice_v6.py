@@ -46,3 +46,26 @@ class ChoiceTests(unittest.TestCase):
         r=screen(p,a,[])
         self.assertEqual(r['operations'][0]['status'],'review')
         self.assertFalse(r['accepted_for_application'])
+
+    def test_universal_foreign_group_transfer(self):
+        p=post('#ПОБИ_241 — занятия доц. Иванова перенесены с 05.05 на 06.05 на III паре, ауд. 3205.')
+        candidates,unique,reason=plan(p)
+        self.assertEqual(reason,'universal source grammar')
+        self.assertTrue(unique)
+        op=candidates[0]['операции'][0]
+        self.assertEqual(op['группы'],['ПОБИ-241'])
+        self.assertEqual(op['старые даты'],['2025-05-05'])
+        self.assertEqual(op['новые даты'],['2025-05-06'])
+        self.assertEqual(op['старые пары'],[])
+        self.assertEqual(op['новые пары'],[3])
+    def test_status_choice_is_used(self):
+        p=post('Информационный текст без параметров.')
+        c,unique,reason=plan(p)
+        self.assertEqual(reason,'bounded status classification')
+        self.assertEqual(len(c),2)
+        self.assertFalse(unique)
+    def test_admin_route(self):
+        p=post('Информация о трудоустройстве для магистрантов')
+        c,unique,reason=plan(p)
+        self.assertTrue(unique)
+        self.assertEqual(c[0]['статус'],'нет замены')
