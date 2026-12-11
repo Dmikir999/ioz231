@@ -1,0 +1,32 @@
+name: Qwen evaluation preparation (no deploy)
+on:
+  push:
+    branches: [feature/qwen-hybrid]
+    paths:
+      - 'scripts/qwen_*.py'
+      - 'tests/test_qwen_evaluation.py'
+      - '.github/workflows/qwen-evaluation-prep.yml'
+permissions:
+  contents: read
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/feature/qwen-hybrid'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Backend regression tests
+        run: python -m unittest discover -s tests -q
+      - name: Prepare candidate sample (unlabeled, no accuracy claim)
+        run: python -m scripts.qwen_evaluation --output "$RUNNER_TEMP/qwen-labeling.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qwen-labeling-sample
+          path: ${{ runner.temp }}/qwen-labeling.json
+          retention-days: 7
+          if-no-files-found: error
