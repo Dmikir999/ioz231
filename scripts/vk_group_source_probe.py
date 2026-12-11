@@ -50,9 +50,19 @@ def main():
             groups = [g for g in TARGETS if g.casefold() in text.casefold()]
             teachers = [m.group(0) for m in TEACHER_RX.finditer(text)]
             if groups and teachers:
-                print('EXAM_ROW', json.dumps({'groups':groups, 'row':num,
-                    'teachers':teachers, 'dates':[m.group(0) for m in DATE_RX.finditer(text)],
-                    'times':[m.group(0) for m in TIME_RX.finditer(text)]}, ensure_ascii=False))
+                # Keep column-level evidence, not just flattened row text.
+                # Only cells containing an explicit group, teaching staff or
+                # a date/time/room are included; do not dump names/lists.
+                selected = {}
+                for col, value in cells.items():
+                    matches = [g for g in TARGETS if g.casefold() in value.casefold()]
+                    names = [m.group(0) for m in TEACHER_RX.finditer(value)]
+                    tokens = re.findall(r'(?<!\d)\d{1,2}[.:]\d{2}(?!\d)', value)
+                    rooms = re.findall(r'(?:ауд\.?\s*)(\d{3,5}[А-Яа-я]?)', value, re.I)
+                    if matches or names or tokens or rooms:
+                        selected[col] = {'groups':matches, 'teachers':names,
+                                         'date_time_tokens':tokens, 'rooms':rooms}
+                print('EXAM_ROW', json.dumps({'row':num, 'cells':selected}, ensure_ascii=False))
 
 if __name__ == '__main__':
     main()
