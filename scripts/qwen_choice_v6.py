@@ -218,6 +218,44 @@ def universal_candidates(post):
         if explicit or not rooms:return [a]
     return []
 
+
+def pending_candidate(post):
+    body=scope_body(post['text'])
+    if body is None:return None
+    t=lang.normalize(body).strip().rstrip('.!')
+    m=re.fullmatch(r'(?P<when>.+?)\s+'+LESSON_ID+r'\s+'+MOVE+r'[.!]\s*о\s+дате\s+переноса\s+сообщим\s+позже',t,re.I)
+    if not m:return None
+    f=inventory(post)
+    slot=slot_phrase(m['when'],post['date'],need_date=True)
+    if not slot or len(slot[0])!=1 or slot[2] or len(f['преподаватели'])!=1 or len(f['подгруппы'])>1 or len(f['виды'])>1 or len(f['предметы'])>1:return None
+    op={'тип':'ожидание переноса','группы':f['группы'],'преподаватели':f['преподаватели'],
+        'старые даты':slot[0],'старые пары':slot[1],'подгруппы':f['подгруппы']}
+    if f['виды']:op['вид']=f['виды'][0]
+    if f['предметы']:op['предмет']=f['предметы'][0]
+    a=envelope('изменение',[op])
+    return a if coverage(post,a) else None
+
+def repeated_instead(post):
+    """Split only complete dated appointment rows with their own instead-date.
+    Every fragment keeps the exact shared group header, not another row's facts."""
+    body=scope_body(post['text'])
+    if body is None or inventory(post)['подгруппы']:return None
+    text=post['text']; start=text.find(body)
+    if start<0:return None
+    prefix=text[:start]
+    # Explicit complete first row ends in (вместо DATE); next begins with a date.
+    split=re.compile(r'(?<=\))\s+(?=\d{1,2}\.\d{1,2}(?:\.\d{2,4})?\s*\()',re.I)
+    parts=split.split(body)
+    if not 2<=len(parts)<=6:return None
+    out=[]
+    for part in parts:
+        if not re.search(r'\(\s*вместо\s+\d{1,2}\.\d{1,2}(?:\.\d{2,4})?\s*\)[.!]?\s*$',part,re.I):return None
+        a=simple_instead(dict(post,text=prefix+part))
+        if not a:return None
+        out.extend(a['операции'])
+    a=envelope('изменение',out)
+    return a if coverage(post,a) else None
+
 def plan(post):
     """Return all bounded candidates and whether a text rule uniquely decides.
     No expected labels, post IDs, or model outputs are used to construct them."""
@@ -230,6 +268,8 @@ def plan(post):
         return [envelope('неуточненное изменение')],True,'explicit unspecified notice'
     a=simple_instead(post)
     if a:return [a],True,'explicit instead-date relation'
+    a=pending_candidate(post) or repeated_instead(post)
+    if a:return [a],True,'complete scoped clause grammar'
     uc=universal_candidates(post)
     if uc:return uc,len(uc)==1,'universal source grammar'
     a,clean=parser_candidate(post)
@@ -273,7 +313,7 @@ def merge(answers):
     if 'изменение' in statuses and 'неуточненное изменение' in statuses:return None
     return envelope('изменение' if ops else 'неуточненное изменение' if 'неуточненное изменение' in statuses else 'нет замены',ops)
 
-def infer(post,*,selector=choose):
+def infer(post,*,selector=choose,snapshots=()):
     """Preserve raw offsets, reject missing/mixed fragments, never write schedule."""
     post=source_post(post)
     reports=[]; selected=[]; calls=0
@@ -295,7 +335,9 @@ def infer(post,*,selector=choose):
             row['selected']=idx;selected.append(candidates[idx])
     complete=len(selected)==len(reports)
     merged=merge(selected) if complete else None
-    return {'reply':json.dumps(merged,ensure_ascii=False) if merged is not None else '',
+    from scripts.qwen_excel_v6 import screen
+    excel=screen(post,merged,snapshots) if merged is not None else {'operations':[],'accepted_for_application':False}
+    return {'excel_screen':excel,'reply':json.dumps(merged,ensure_ascii=False) if merged is not None else '',
         'finish_reason':'stop' if merged is not None else 'review','segments':reports,
         'partial_operations':[o for a in selected for o in a['операции']],
         'model_calls':calls,'accepted_for_application':False}

@@ -12,17 +12,19 @@ def main():
     p.add_argument('--shard',type=int,default=0)
     p.add_argument('--shards',type=int,default=1)
     p.add_argument('--offline',action='store_true')
+    p.add_argument('--snapshot',type=Path,action='append',default=[])
     a=p.parse_args()
     cases=json.loads(a.fixture.read_text())['cases']
     assert len({c['id'] for c in cases})==len(cases)
+    snapshots=[json.loads(path.read_text()) for path in a.snapshot]
     rows=[]
     for c in cases[a.shard::a.shards]:
         start=time.monotonic(); post=source_post(c)
-        r=infer(post,**({'selector':None} if a.offline else {}))
+        r=infer(post,snapshots=snapshots,**({'selector':None} if a.offline else {}))
         row={'id':c['id'],'status':c['expected']['статус'],'exact':safe_score(c,r),
              'oracle':any(safe_score(c,{'finish_reason':'stop','reply':json.dumps(x,ensure_ascii=False)}) for x in candidate_oracle(r)),
              'model_calls':r['model_calls'],'route':r['finish_reason'],'seconds':round(time.monotonic()-start,3),
-             'segments':r['segments'],'reply':r['reply']}
+             'segments':r['segments'],'reply':r['reply'],'excel_screen':r['excel_screen']}
         try:row['baseline_projection']=safe_score(c,{'finish_reason':'stop','reply':json.dumps(baseline(post),ensure_ascii=False)})
         except Exception:row['baseline_projection']=False
         rows.append(row)

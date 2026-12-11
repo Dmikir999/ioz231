@@ -45,11 +45,14 @@ def screen(post,answer,snapshots):
             from scripts.vk_language import TEACHER, normalize
             probe['teacher_evidence']=[m[0] for m in TEACHER.finditer(normalize(post['text']))]
             matches=target_rows(snap['entries'],probe,op['старые даты'][0],wanted,context=ctx)
-            if not matches or (wanted and (len(matches)!=len(set(wanted)) or {m['time'] for m in matches}!=set(wanted))) or (not wanted and len(matches)!=1):
+            # A room-only notice can explicitly cover every dated lesson of one named teacher.
+            # This proves existence only; multiple lessons never authorize a transfer.
+            if not matches or (wanted and (len(matches)!=len(set(wanted)) or {m['time'] for m in matches}!=set(wanted))) or (not wanted and typ!='room' and len(matches)!=1):
                 raise ValueError('source not unique per slot')
             ids={m['id'] for m in matches}
             if len(ids)!=len(matches):raise ValueError('duplicate source rows')
             row['source_row_ids']=sorted(ids)
+            row['scope_count']=len(ids)
             if typ=='room' and len(op.get('аудитории',[]))!=1:raise ValueError('room not unique')
             if typ=='transfer':
                 new=slots('новые пары'); days=op.get('новые даты',[])

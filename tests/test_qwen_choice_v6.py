@@ -69,3 +69,35 @@ class ChoiceTests(unittest.TestCase):
         c,unique,reason=plan(p)
         self.assertTrue(unique)
         self.assertEqual(c[0]['статус'],'нет замены')
+
+    def test_real_historical_excel_room(self):
+        import json
+        from pathlib import Path
+        c=next(x for x in json.loads(Path('tests/qwen_relation_development.json').read_text())['cases'] if x['post']['id']==20505)
+        snap=json.loads(Path('tests/fixtures/qwen_context_20261127.json').read_text())
+        a=envelope('изменение',[{'тип':'аудитория','группы':['ИОЗ-231'],'преподаватели':['Козловой'],'старые даты':['2026-12-08'],'аудитории':['3307']}])
+        result=screen(c['post'],a,[snap])
+        self.assertEqual(result['operations'][0]['status'],'source_exists',result)
+        self.assertEqual(set(result['operations'][0]['source_row_ids']),{'c7aa5e464b2fda','5183e6bc7b12ce'})
+        self.assertFalse(result['accepted_for_application'])
+        future=dict(snap,imported_at='2026-12-31T12:00:00+03:00')
+        self.assertEqual(screen(c['post'],a,[future])['operations'][0]['status'],'review')
+
+    def test_excel_destination_conflict(self):
+        p=post('занятия доц. Иванова перенесены')
+        snap={'group':'ИОЗ-231','imported_at':'2025-04-30T12:00:00+03:00','pairs':{'1':['09:00','10:20']},
+              'entries':[{'id':'one','source':'base','group':'ИОЗ-231','date':'2025-05-05','time':'09:00','teacher':'Доц. А.А. Иванов'},
+                         {'id':'two','source':'base','group':'ИОЗ-231','date':'2025-05-06','time':'09:00','teacher':'Доц. В.В. Петров'}]}
+        a=envelope('изменение',[{'тип':'перенос','группы':['ИОЗ-231'],'преподаватели':['Иванова'],'старые даты':['2025-05-05'],'новые даты':['2025-05-06'],'старые пары':[1],'новые пары':[1]}])
+        r=screen(p,a,[snap])
+        self.assertFalse(r['operations'][0]['destination_clear'],r)
+        self.assertEqual(r['operations'][0]['status'],'review')
+        self.assertFalse(r['accepted_for_application'])
+        clear=dict(snap,entries=snap['entries'][:1])
+        self.assertTrue(screen(p,a,[clear])['operations'][0]['destination_clear'])
+
+    def test_pending_explicit(self):
+        c,unique,reason=plan(post('#ПОБИ_241 — 05.05 занятие доц. Иванова перенесено. О дате переноса сообщим позже.'))
+        self.assertTrue(unique,reason)
+        self.assertEqual(c[0]['операции'][0]['тип'],'ожидание переноса')
+        self.assertEqual(c[0]['операции'][0]['старые даты'],['2025-05-05'])
