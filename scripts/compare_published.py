@@ -32,6 +32,8 @@ def main():
         same=matches((SITE/'index.html').read_text(encoding='utf-8'),
                      (SITE/'schedule.json').read_bytes(),
                      fetch('index.html').decode('utf-8'),fetch('schedule.json'))
+        for path in sorted((SITE/'schedules').glob('*.json')):
+            same = same and json.loads(path.read_bytes()) == json.loads(fetch('schedules/'+path.name))
     except (OSError, ValueError, UnicodeError):
         same=False
     print('Published build and data match' if same else 'Publication needed')

@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, date
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from scripts.domain import GROUP, TZ, _target
+from scripts.group_context import DEFAULT_CONTEXT
 from scripts.vk_language import date_values, parse_post
 
 OWNER=-70091881
@@ -142,9 +143,9 @@ def in_semester(post, periods):
     return any(a<=d<=b for a,b in periods for d in mentioned) or periods[0][0]-timedelta(days=30)<=stamp<=periods[-1][1]
 
 
-def active_posts(history, periods):
+def active_posts(history, periods, *, context=DEFAULT_CONTEXT):
     return [p for p in history if isinstance(p,dict) and p.get('owner_id')==OWNER
-            and (p.get('state','active')=='active' or p.get('state')=='unavailable' and p.get('retain_applied') is True) and _target(p.get('text','')) and in_semester(p,periods)]
+            and (p.get('state','active')=='active' or p.get('state')=='unavailable' and p.get('retain_applied') is True) and context.mentions(p.get('text','')) and in_semester(p,periods)]
 
 
 def has_external_content(post):
@@ -175,17 +176,17 @@ TARGET_COHORT = GROUP[:-1]
 COHORT_TOKEN = re.compile(r'(?<![А-ЯЁA-Z0-9])ИОЗ[ _‐‑–—−-]*23(?![А-ЯЁA-Z0-9.]|[-–—]\d)', re.I)
 
 
-def uncertain_scope(post, periods):
+def uncertain_scope(post, periods, *, context=DEFAULT_CONTEXT):
     text = ' '.join(post.get('text','').split())
     if not in_semester(post, periods):
         return False
-    if COHORT_TOKEN.search(text):
+    if (COHORT_TOKEN.search(text) if context.group == GROUP else re.search(r'(?<!\w)'+re.escape(context.group[:-1])+r'(?!\w)',text,re.I)):
         parsed = parse_post(post)
         relevant = {'room', 'room_from', 'cancel', 'transfer', 'scheduled', 'restriction',
                     'field_replacement', 'teacher_replacement', 'subject_replacement', 'notice'}
-        if any(TARGET_COHORT in op['groups'] and op['type'] in relevant for op in parsed['operations']):
+        if any(context.group[:-1] in op['groups'] and op['type'] in relevant for op in parsed['operations']):
             return True
-        if TIMETABLE_CHANGE.search(text) and any(TARGET_COHORT in item.get('groups', ()) for item in parsed['unparsed']):
+        if TIMETABLE_CHANGE.search(text) and any(context.group[:-1] in item.get('groups', ()) for item in parsed['unparsed']):
             return True
     return bool(GENERAL_SCOPE.search(text) and TIMETABLE_CHANGE.search(text)
                 and TIMETABLE_WORD.search(text) and not EXPLICIT_GROUP.search(text))
@@ -207,12 +208,12 @@ def post_url(post):
     return f"https://vk.com/wall{OWNER}_{post['id']}"
 
 
-def retained_links(history, periods):
-    return {post_url(p) for p in active_posts(history, periods)
+def retained_links(history, periods, *, context=DEFAULT_CONTEXT):
+    return {post_url(p) for p in active_posts(history, periods, context=context)
             if p.get('state')=='unavailable' and p.get('retain_applied') is True}
 
 
-def sync_history(previous, recent, lookup, periods, *, applied_links=()):
+def sync_history(previous, recent, lookup, periods, *, applied_links=(), context=DEFAULT_CONTEXT):
     applied_links=set(applied_links)
     known={p['id']:dict(p) for p in previous if isinstance(p,dict) and type(p.get('id')) is int and p.get('owner_id')==OWNER}
     recent=checked_items(recent)
@@ -239,9 +240,9 @@ def sync_history(previous, recent, lookup, periods, *, applied_links=()):
         if old and (post.get('edited') or 0) < max(old.get('edited') or 0,old.get('pending_edited') or 0):
             stale_warnings.append(f'Публикация VK №{ident}: старая версия проигнорирована; сохранена последняя известная правка.')
             continue
-        if not _target(post['text']):
+        if not context.mentions(post['text']):
             review_state = ('attachment_review' if has_external_content(post) and in_semester(post,periods)
-                            else 'scope_review' if uncertain_scope(post, periods) else None)
+                            else 'scope_review' if uncertain_scope(post, periods, context=context) else None)
             if review_state:
                 if old and (post_url(old) in applied_links or old.get('retain_applied') is True):
                     known[ident]={**old,'state':'unavailable','unavailable_reason':review_state,'retain_applied':True}
@@ -255,7 +256,7 @@ def sync_history(previous, recent, lookup, periods, *, applied_links=()):
     warnings=sorted(stale_warnings)
     for p in known.values():
         if p.get('state') in REVIEW_REASONS and in_semester(p,periods):
-            warnings.append(f'Публикация VK №{p["id"]}: {REVIEW_REASONS[p["state"]]}; требуется сверка.')
+            warnings.append(f'Публикация VK №{p["id"]}: {REVIEW_REASONS[p["state"]].replace(GROUP, context.group)}; требуется сверка.')
         if p.get('state')!='unavailable' or not in_semester(p,periods):
             continue
         cause={'deleted':'удалена','attachment_review':'изменена на вложение без подтверждённой группы','scope_review':'изменена на общее объявление без номера группы',
@@ -265,7 +266,7 @@ def sync_history(previous, recent, lookup, periods, *, applied_links=()):
         warnings.append(f'Публикация VK №{p["id"]}: {cause}. {action}')
     return sorted(known.values(),key=lambda p:p['id']),warnings
 
-def _explicit_other_group_revision(post):
+def _explicit_other_group_revision(post, *, context=DEFAULT_CONTEXT):
     """A complete bulletin retargeted to a different group withdraws our scope."""
     if post.get('state')!='irrelevant' or has_external_content(post):
         return False
@@ -276,11 +277,11 @@ def _explicit_other_group_revision(post):
     return bool(parsed['operations'] and not parsed['unparsed'] and all(
         op['type'] in ('room','cancel','transfer','field_replacement')
         and not op['text_issues'] and op['groups'] and not op['subgroup']
-        and all(re.fullmatch(r'[А-ЯЁA-Z]{2,}-[0-9]{3}',g) and g!=GROUP for g in op['groups'])
+        and all(re.fullmatch(r'[А-ЯЁA-Z]{2,}-[0-9]{3}',g) and g!=context.group for g in op['groups'])
         for op in parsed['operations']))
 
 
-def guard_rejected_revisions(previous, candidate, prior_links, accepted_links, periods):
+def guard_rejected_revisions(previous, candidate, prior_links, accepted_links, periods, *, context=DEFAULT_CONTEXT):
     """Retain the last version of an applied post when its revision fails proof.
 
     This does not treat the new content as authoritative or overwrite its timestamp.
@@ -296,7 +297,7 @@ def guard_rejected_revisions(previous, candidate, prior_links, accepted_links, p
         url=post_url(p)
         prior=trusted.get(url)
         if (url not in lost or not prior or p.get('state','active') not in ('active','irrelevant')
-                or _explicit_other_group_revision(p)
+                or _explicit_other_group_revision(p, context=context)
                 or all(prior.get(k)==p.get(k) for k in ('edited','text','attachments','copy_history'))):
             result.append(p)
             continue

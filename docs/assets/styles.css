@@ -1608,7 +1608,7 @@ header.schedule-header .subject-hint{width:min(268px,100%)}
 
 /* Group selection: scoped to the header and new full-screen dialog. */
 header.schedule-header{grid-template-rows:var(--header-action-height) auto auto;row-gap:0}
-header.schedule-header .group-toggle{grid-column:1;grid-row:1;justify-self:start;align-self:center;width:var(--control-hit);height:var(--control-hit);display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--surface);color:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.045),0 1px 4px rgba(0,0,0,.018);cursor:pointer}
+header.schedule-header .group-toggle{grid-column:1;grid-row:1;justify-self:start;align-self:center;width:var(--control-hit);height:var(--control-hit);display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--surface);color:var(--ink);box-shadow:var(--floating-control-shadow);cursor:pointer}
 header.schedule-header .group-toggle svg{width:22px;height:22px}
 header.schedule-header::before,header.schedule-header .view-picker,header.schedule-header #calendarSubjectToggle{grid-row:1;align-self:center}
 header.schedule-header .appname{grid-column:1/-1;grid-row:2;margin:var(--space-4) 0 0}
@@ -1641,3 +1641,7 @@ header.schedule-header .group-toggle:active{background:var(--control-pressed)}
 .group-list button:disabled{opacity:.55;cursor:wait}
 .group-status{min-height:1.4em;margin:0;text-align:center;color:var(--muted);font-size:14px;line-height:1.4}
 @media(prefers-contrast:more){header.schedule-header .group-toggle,.group-list button,.group-back,.group-search{outline:1px solid var(--ink)}}
+
+/* First launch has no empty navigation row. */
+.group-picker-top:has(.group-back[hidden]){display:none}
+@media(prefers-reduced-motion:no-preference){header.schedule-header .group-toggle{transition:transform 180ms var(--motion-ease),background-color 180ms ease}header.schedule-header .group-toggle:active{transform:scale(.94)}}

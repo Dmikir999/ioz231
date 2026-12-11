@@ -11,7 +11,7 @@ SITE = ROOT / '_site'
 
 
 def build():
-    files = sorted(p for p in DOCS.rglob('*') if p.is_file() and p.name != 'schedule.json')
+    files = sorted(p for p in DOCS.rglob('*') if p.is_file() and p.name != 'schedule.json' and p.parent != DOCS / 'schedules')
     digest = hashlib.sha256()
     for path in files:
         digest.update(str(path.relative_to(DOCS)).encode())
