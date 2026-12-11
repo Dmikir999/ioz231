@@ -32,7 +32,7 @@ jobs:
       - name: Frontend syntax and domain tests
         run: |
           for file in docs/assets/*.mjs; do node --check "$file" || exit 1; done
-          node --test tests/frontend.test.mjs tests/month-overview.test.mjs
+          node --test tests/frontend.test.mjs tests/month-overview.test.mjs tests/groups.test.mjs
       - name: Build site
         run: python -m scripts.build_site
       - name: Install pinned browser test runner
