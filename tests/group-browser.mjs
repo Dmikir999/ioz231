@@ -28,6 +28,12 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
  }
  await page.goto(url);
  const dialog=page.locator('#groupPicker');await dialog.waitFor({state:'visible'});
+ const assertOpeningFocus=async()=>{
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),'groupPickerTitle');
+  assert.equal(await page.locator('#groupPickerTitle').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
+  assert.equal(await page.locator('#groupBack').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
+ };
+ await assertOpeningFocus();
  assert.equal(await page.locator('#groupBack').isVisible(),false);
  if(capture)await page.screenshot({path:capture+'/'+name+'-group-picker.png',animations:'disabled'});
  for(const width of [320,360,390,430,768,1024,1440]){
@@ -48,6 +54,11 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
  await page.locator('#groupToggle').click();
  await dialog.waitFor({state:'visible'});
  assert.equal(await page.locator('#groupList [aria-current=true]').textContent(),groups[1]);
+ await assertOpeningFocus();
+ // A keyboard user still gets an explicit focus indicator on interactive controls.
+ await page.keyboard.press('Shift+Tab');
+ assert.equal(await page.evaluate(()=>document.activeElement?.id),'groupBack');
+ assert.notEqual(await page.locator('#groupBack').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
  await page.locator('#groupBack').click();await dialog.waitFor({state:'hidden'});
  await page.locator('#groupToggle').click();
  fail=true;await page.locator('#groupList button').nth(2).click();
