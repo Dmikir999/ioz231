@@ -26,7 +26,7 @@ jobs:
           python -m unittest discover -s tests -q
           python -c "from scripts.qwen_v9_role_qa import examples; print(len(list(examples())))"
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install 'transformers<5' huggingface_hub sentencepiece
+          pip install 'transformers<5' huggingface_hub sentencepiece protobuf
           pip freeze
       - run: python -m scripts.qwen_v9_role_qa --mode ${{ matrix.model }} --output "$RUNNER_TEMP/role-qa.json"
       - uses: actions/upload-artifact@v4
