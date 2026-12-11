@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.request import Request, build_opener, ProxyHandler
 from scripts.vk_ai import MODEL, NoRedirect
 from scripts.qwen_relations import baseline_projection
+from scripts.vk_language import pair_numbers, date_values, TEACHER, normalize
 from scripts.qwen_relation_benchmark import canonical
 
 GROUP_SLOT = re.compile(
@@ -19,29 +20,25 @@ ROOM_TAIL = re.compile(r'\s*,\s*(?:ауд\.|аудитория)\s*\d{3,5}[А-Я�
 HEADER_GROUP = re.compile(r'[А-ЯЁ]{2,12}[-_]\d{1,3}(?![\w.-])', re.I)
 
 def alternative(post):
-    """Only explicit parallel group assignments in separate paragraphs.
-    Reparse rewritten clauses for an experimental candidate, not executable evidence.
+    """Fill an explicit shared terminal room only on matching parallel rows.
+    Shadow candidate, never an executable operation.
     """
-    text = post['text']
-    blocks = re.split(r'\n\s*\n', text)
+    parsed, base = baseline_projection(post)
+    blocks = re.split(r'\n\s*\n', post['text'])
     if len(blocks) < 2:
         return None
     header = re.split(r'\s+[—–]\s+', blocks[0], maxsplit=1)
     if len(header) != 2:
         return None
     allowed = {m.upper().replace('_','-') for m in HEADER_GROUP.findall(header[0])}
-    if not allowed or len(allowed) < 2:
-        return None
+    result = json.loads(json.dumps(base))
     changed = False
-    rewritten = []
-    for i, block in enumerate(blocks):
+    for block in blocks[1:]:
         matches = list(GROUP_SLOT.finditer(block))
         if not matches:
-            rewritten.append(block if i == 0 else header[0]+' — '+block)
             continue
-        if i == 0 or changed or len(matches) < 2:
+        if changed or len(matches) < 2:
             return None
-        changed = True
         groups = [m['group'].upper().replace('_','-') for m in matches]
         if len(set(groups)) != len(groups) or not set(groups) <= allowed:
             return None
@@ -51,17 +48,26 @@ def alternative(post):
             return None
         if not all(re.fullmatch(r'\s*,\s*', block[a.end():b.start()]) for a,b in zip(matches,matches[1:])):
             return None
-        for match, group in zip(matches, groups):
-            rewritten.append('#'+group.replace('-','_')+' — '+prefix+match['slot']+tail)
-    if not changed:
-        return None
-    ops = []
-    for clause in rewritten:
-        parsed, projected = baseline_projection(dict(post, text=clause))
-        if parsed['unparsed'] or parsed['requires_review'] or not projected:
+        room = re.search(r'\d{3,5}[А-Яа-я]?',tail)[0]
+        names = [m[1] for m in TEACHER.finditer(normalize(prefix))]
+        dates = date_values(prefix,post['date'])
+        if len(names)!=1 or len(dates)!=2:
             return None
-        ops.extend(projected)
-    return ops
+        rows=[]
+        for match,group in zip(matches,groups):
+            found=[op for op in result if op['type']=='transfer' and op['groups']==[group]
+                   and op['teachers']==names and op['source_dates']==dates[:1]
+                   and op['destination_dates']==dates[1:] and op['destination_pairs']==pair_numbers(match['slot'])
+                   and not op['subgroups']]
+            if len(found)!=1 or found[0]['rooms'] not in ([],[room]):
+                return None
+            rows.append(found[0])
+        if rows[-1]['rooms']!=[room] or all(op['rooms'] for op in rows):
+            return None
+        for op in rows:
+            op['rooms']=[room]
+        changed=True
+    return result if changed else None
 
 def validate_choice(reply, choices):
     if type(reply) is not dict or set(reply) != {'choice'}:
@@ -101,7 +107,9 @@ def score(case, generate=infer):
     exact = {'A':baseline}
     if distinct: exact['B']=canonical(alt)==expected
     choice, error, elapsed = 'A', None, 0
+    model_attempted = False
     if distinct:
+        model_attempted = True
         start=time.monotonic()
         try:
             choice=generate(post, options)
@@ -114,7 +122,7 @@ def score(case, generate=infer):
     return dict(id=post['id'],baseline_exact=baseline,rule_exact=exact.get('B',baseline),
                 oracle_exact=any(exact.values()),hybrid_exact=selected,
                 improved=selected and not baseline,regressed=baseline and not selected,
-                distinct=distinct,choice=choice,error=error,seconds=elapsed,
+                distinct=distinct,choice=choice,error=error,seconds=elapsed,model_attempted=model_attempted,
                 options=options,expected=case['expected'])
 
 def main():
@@ -129,9 +137,9 @@ def main():
         rows.append(row)
         print('CHOICE',json.dumps(row,ensure_ascii=False),flush=True)
         args.output.write_text(json.dumps({'scope':'known development, limited projection; no production writes',
-            'model_called':not args.no_model,'rows':rows},ensure_ascii=False,indent=2))
+            'model_attempts':sum(r['model_attempted'] for r in rows) if not args.no_model else 0,'rows':rows},ensure_ascii=False,indent=2))
     keys=('baseline_exact','rule_exact','oracle_exact','hybrid_exact','improved','regressed','distinct')
-    print('CHOICE_SUMMARY',json.dumps({'total':len(rows),'model_enabled':not args.no_model,
+    print('CHOICE_SUMMARY',json.dumps({'total':len(rows),'model_enabled':not args.no_model,'model_attempts':sum(r['model_attempted'] for r in rows) if not args.no_model else 0,
         **{k:sum(r[k] for r in rows) for k in keys}}),flush=True)
 
 if __name__=='__main__': main()
