@@ -1,0 +1,49 @@
+{
+  "archive_sha256": "1fd7bf7fb02115eec815cb3494e7fadec2bcf5b5848137b12664badfb6659929",
+  "archive_posts": 4797,
+  "empty_text": 303,
+  "known_exposure_ids": 671,
+  "old_reserve_ids": 400,
+  "clusters": 4637,
+  "blocked_clusters": 963,
+  "method": "char 3-5gram cosine >=.82 transitive clusters; chronological bands; fixed hash-ranked selection; one post per eligible cluster; no labels or model answers used",
+  "status": "Provisional. Incomplete historical exposure registry, no independent labels, near paraphrases may remain. Full source and holdout outside public repo.",
+  "splits": {
+    "development": {
+      "selected": 400,
+      "eligible_clusters": 2894,
+      "empty": 30,
+      "edited": 75,
+      "labels_complete": 0,
+      "sha256": "9480304335900bad5f98df25d579e91a49a1ae9c1fe2e9efe4baf3c35de15cdf",
+      "years": [
+        2014,
+        2023
+      ]
+    },
+    "validation": {
+      "selected": 125,
+      "eligible_clusters": 296,
+      "empty": 12,
+      "edited": 25,
+      "labels_complete": 0,
+      "sha256": "e7f28a74f146668bd6f3c47a24936dbd713ab7ea389e0c37024a0fc240f7e7ff",
+      "years": [
+        2024,
+        2024
+      ]
+    },
+    "holdout": {
+      "selected": 400,
+      "eligible_clusters": 477,
+      "empty": 31,
+      "edited": 48,
+      "labels_complete": 0,
+      "sha256": "59c8b9f1f56865788fcd7e3cd8d073ac66dc4cd535ddb2e2234e90ac4f6388ff",
+      "years": [
+        2025,
+        2026
+      ]
+    }
+  }
+}
