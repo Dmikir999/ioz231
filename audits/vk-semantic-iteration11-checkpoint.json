@@ -1,0 +1,65 @@
+{
+  "iteration": 11,
+  "criterion": "Complete correct extraction of all explicitly written operative details; not parser status or actual Excel application",
+  "cohort": 2871,
+  "archive": 4797,
+  "structural_before": 2065,
+  "structural_after": 2065,
+  "changed_posts": 67,
+  "exceptions": 0,
+  "development_sample_repaired": [
+    12059,
+    16343,
+    13828,
+    15151,
+    18529,
+    14570,
+    18739,
+    14055,
+    20178,
+    14436,
+    12905,
+    10922
+  ],
+  "conditional_changed_sample": {
+    "seed": 2026121111,
+    "n": 20,
+    "before_expected_fields_pass": 0,
+    "after_expected_fields_pass": 20
+  },
+  "broad_sample": {
+    "seed": 2026121112,
+    "n": 30,
+    "exact": 12,
+    "partial": 10,
+    "incorrect": 3,
+    "unresolved": 4,
+    "ambiguous": 1,
+    "exact_fraction": 0.4,
+    "wilson_95": [
+      0.2459,
+      0.5768
+    ],
+    "unchanged_from_iteration10": true
+  },
+  "tests": 453,
+  "failed_tests": 0,
+  "current_snapshot": {
+    "posts": 246,
+    "entries": 164,
+    "applied": 2,
+    "review": 4,
+    "same_output": true
+  },
+  "goal75_verified": false,
+  "source_location": "Local tested ZIP in conversation. This GitHub commit contains the checkpoint only, not the source.",
+  "source_blobs": {
+    "scripts/vk_language.py": "88d585c4e3fa77b12ec8852e77e9e57433d446c3",
+    "scripts/vk_archive_extended.py": "aa684a84c151aad51b964fe1075b126a45b0355c",
+    "scripts/vk_semantic_review.py": "81731deb2a29fe28b9d87a35560145d4dab65747",
+    "scripts/vk_reconcile.py": "d470b13a4449214689c42d9a20baca28fbcaae74",
+    "tests/test_vk_semantic_iteration_11.py": "c8d144a1a406293fcf7c2c04c5353d1e0dcf4985",
+    "tests/fixtures/vk_archive_iteration_11.json": "415f3ee84d900b3b397de2c188c86bfc414e3718"
+  },
+  "limitations": "Small assistant-labeled samples; no independent human verification or historical Excel proof. Conditional sample not representative. No deployment."
+}
