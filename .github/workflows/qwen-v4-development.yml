@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/qwen_v4_benchmark.py'
       - 'scripts/qwen_evidence_v4.py'
+      - 'scripts/qwen_segmented.py'
       - 'tests/fixtures/qwen_dev50_2024.json'
       - 'tests/fixtures/qwen_library_v3.json'
       - 'tests/fixtures/qwen_v3_replay.json'
