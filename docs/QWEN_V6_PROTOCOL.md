@@ -1,0 +1,3 @@
+# V6 shadow protocol
+
+V6 candidates are generated from source evidence and the existing parser. The model can only select a supplied immutable index or review. Mixed or unsupported fragments remain incomplete. The Excel screen is read-only and requires a unique pre-publication base snapshot. It is not a release gate yet. Development and 20-post frozen smoke are not a new independent 300–500 post evaluation. Report all abstentions as exact-match failures, candidate oracle coverage separately, and no production benefit without paired independent evaluation and historical Excel application checks. No frontend or production changes.
