@@ -1,0 +1,80 @@
+name: Qwen historical RAG (no deploy)
+on:
+  push:
+    branches: [experiment/qwen-diagnostics-20261211]
+    paths:
+      - 'scripts/qwen_rag_benchmark.py'
+      - 'tests/fixtures/qwen_rag_examples.json'
+      - 'tests/qwen_relation_development.json'
+      - '.github/workflows/qwen-rag.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: qwen-rag
+  cancel-in-progress: true
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/experiment/qwen-diagnostics-20261211'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Regression tests
+        run: python -m unittest discover -s tests -q
+      - uses: actions/cache@v4
+        with:
+          path: ~/qwen-shadow-weights
+          key: qwen2.5-7b-q4km-bb5d59e-v1
+      - name: Download and verify official weights and CPU runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ~/qwen-shadow-weights "$RUNNER_TEMP/llama"
+          cd ~/qwen-shadow-weights
+          base=https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF/resolve/bb5d59e06d9551d752d08b292a50eb208b07ab1f
+          for i in 00001 00002; do
+            f=qwen2.5-7b-instruct-q4_k_m-$i-of-00002.gguf
+            if [ ! -f "$f" ]; then
+              curl --fail --location --retry 2 --max-time 480 "$base/$f" -o "$f.tmp"
+              mv "$f.tmp" "$f"
+            fi
+          done
+          printf '%s\n' \
+            'dfce12e3862a5283ccfb88221b48480e58745165de856439950d0f22590580db  qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf' \
+            '539cf93f78e887edea1c04e2d7d8cdaca9d01dae9c9025bcb8accbe29df3d72a  qwen2.5-7b-instruct-q4_k_m-00002-of-00002.gguf' | sha256sum -c -
+          cd "$RUNNER_TEMP/llama"
+          curl --fail --location --retry 2 --max-time 120 https://github.com/ggml-org/llama.cpp/releases/download/b13159/llama-b13159-bin-ubuntu-x64.tar.gz -o runtime.tgz
+          echo 'db9074474e106a968d025f20161c5b259941463a9c7085ff50207d4b07c65a8d  runtime.tgz' | sha256sum -c -
+          tar -xzf runtime.tgz
+      - name: Run bounded CPU inference on real development fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary="$(find "$RUNNER_TEMP/llama" -type f -name llama-server -print -quit)"
+          test -n "$binary"
+          export LD_LIBRARY_PATH="$(dirname "$binary")"
+          "$binary" -m "$HOME/qwen-shadow-weights/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf" --host 127.0.0.1 --port 8089 -t 4 -c 8192 -np 1 -ngl 0 > "$RUNNER_TEMP/qwen-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 90); do
+            kill -0 "$server"
+            if curl -fsS --max-time 2 http://127.0.0.1:8089/health >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS --max-time 2 http://127.0.0.1:8089/health
+          python -m scripts.qwen_rag_benchmark --output "$RUNNER_TEMP/qwen-rag-report.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qwen-rag-report
+          path: |
+            ${{ runner.temp }}/qwen-rag-report.json
+            ${{ runner.temp }}/qwen-server.log
+          if-no-files-found: warn
+          retention-days: 7
