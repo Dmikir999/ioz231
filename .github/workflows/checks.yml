@@ -123,3 +123,21 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+
+  group-evidence:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/multigroup-vk-review-20261211'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read-only group source evidence
+        env:
+          XLSX_DIRECT_URL: ${{ secrets.XLSX_DIRECT_URL }}
+        run: python -m scripts.vk_group_source_probe
