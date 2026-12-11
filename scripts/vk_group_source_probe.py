@@ -62,7 +62,20 @@ def main():
                     if matches or names or tokens or rooms:
                         selected[col] = {'groups':matches, 'teachers':names,
                                          'date_time_tokens':tokens, 'rooms':rooms}
-                print('EXAM_ROW', json.dumps({'row':num, 'cells':selected}, ensure_ascii=False))
+                # Preserve the order and grouping of dates and group labels,
+                # while masking all other words (never expose student lists).
+                def layout(value):
+                    return re.sub(r'[А-Яа-яЁёA-Za-z]+', 'x', value) if not value else re.sub(
+                        r'[А-Яа-яЁёA-Za-z]+(?:[-_]\d{3})?', lambda m: m.group(0) if re.fullmatch(
+                            r'[А-ЯЁ]{2,}[-_]\d{3}', m.group(0), re.I) else 'x', value)
+                print('EXAM_ROW', json.dumps({'row':num, 'cells':selected,
+                    'group_layout':{col:layout(value) for col,value in cells.items()
+                                    if any(g.casefold() in value.casefold() for g in TARGETS)},
+                    'subject_matches':{col:[subject for subject in ('История отечественной культуры',
+                      'Логика и теория аргументации') if subject.casefold() in value.casefold()]
+                      for col,value in cells.items() if any(subject.casefold() in value.casefold()
+                      for subject in ('История отечественной культуры','Логика и теория аргументации'))}},
+                      ensure_ascii=False))
 
 if __name__ == '__main__':
     main()
