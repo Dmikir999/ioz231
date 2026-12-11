@@ -451,7 +451,7 @@ def verify_late_calendar_transfer(entries, op, matches, destination_times, room,
 
     An explicit transfer says that the original class must not take place at
     the old date. If the matching destination is already present, preserve
-    its identity and only cancel uniquely identified stale source records.
+    its identity; never cancel a retained source without historical evidence.
     """
     snapshot = late_calendar_snapshot(evidence.timeline, evidence.announced_at)
     source, destination = op['source_date'], op['destination_date']
@@ -482,22 +482,12 @@ def verify_late_calendar_transfer(entries, op, matches, destination_times, room,
     observed_source = target_rows(snapshot, op, source, before, context=context)
     if sorted(matches, key=lambda row: row['id']) != sorted(observed_source, key=lambda row: row['id']):
         return None
-    if not matches:
-        # Exact destination present and the requested original is absent.
-        # Do not manufacture a previous slot or a historical change event.
-        return 0, 'Календарь соответствует переносу; история исходной пары не установлена'
-    if (not room or not op.get('kind') or len(matches) != len(done)
-            or len({row['time'] for row in matches}) != len(matches)
-            or (before and {row['time'] for row in matches} != set(before))
-            or any(row.get('changed') or row.get('parallel_id') or
-                   row.get('end') != context.ends.get(row['time']) or
-                   not same_lesson(row, done[0]) for row in matches)):
+    if matches:
+        # A retained original could be a separate class; the late snapshot
+        # alone cannot justify deleting or cancelling it.
         return None
-    # The announcement explicitly removes the source occurrence. Do not mark
-    # the existing destination as a moved row: that provenance is still unknown.
-    for row in matches:
-        row.update(cancelled=True, changed=True, change_url=url)
-    return len(matches), 'Исходная пара снята по объявлению; новая уже есть в Excel'
+    # Verify only the calendar state, not the historical row identity.
+    return 0, 'Календарь соответствует переносу; история исходной пары не установлена'
 
 
 def apply_transfer(entries, op, matches, source_times, destination_times, room, url, evidence, *, context=DEFAULT_CONTEXT):
@@ -582,9 +572,6 @@ def apply_transfer(entries, op, matches, source_times, destination_times, room, 
         evidence.previous_schedule,
             context=context):
         return 2, 'Появление новой пары подтверждено историей Excel; исходная снята по объявлению'
-    verified = verify_late_calendar_transfer(entries, op, matches, destination_times, room, url, evidence, context=context)
-    if verified is not None:
-        return verified
     if (
         len(matches) != len(destination_times)
         or len({e['time'] for e in matches}) != len(matches)
