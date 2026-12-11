@@ -221,17 +221,22 @@ def universal_candidates(post):
 def plan(post):
     """Return all bounded candidates and whether a text rule uniquely decides.
     No expected labels, post IDs, or model outputs are used to construct them."""
-    if lang.relative_edit_ambiguous(post) or UNSAFE.search(post['text']):
-        return [],False,'conditional or cross-dependent wording'
-    d=direct(post)
+    if lang.relative_edit_ambiguous(post):return [],False,'edited relative date'
+    d=admin_status(post) or direct(post)
     if d is not None:return [d],True,'narrow inherited rule'
+    if UNSAFE.search(post['text']):return [],False,'conditional or cross-dependent wording'
     if NOTICE.search(post['text']) and not CONCRETE.search(post['text']):
         # Scope dates in a notice are not the missing changed parameters.
         return [envelope('неуточненное изменение')],True,'explicit unspecified notice'
     a=simple_instead(post)
     if a:return [a],True,'explicit instead-date relation'
+    uc=universal_candidates(post)
+    if uc:return uc,len(uc)==1,'universal source grammar'
     a,clean=parser_candidate(post)
-    if not a:return [],False,'no complete evidence-preserving candidate'
+    if not a:
+        if not CONCRETE.search(post['text']) and not inventory(post)['пары']:
+            return [envelope('нет замены'),envelope('неуточненное изменение')],False,'bounded status classification'
+        return [],False,'no complete evidence-preserving candidate'
     op=a['операции'][0] if len(a['операции'])==1 else None
     # A dated lesson with a room and no explicit appointment/transfer predicate
     # can describe an appointment or a room-only notice. Do not invent values.
