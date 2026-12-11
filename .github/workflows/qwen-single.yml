@@ -5,6 +5,8 @@ on:
     paths:
       - 'scripts/qwen_single.py'
       - 'tests/test_qwen_single.py'
+      - 'scripts/qwen_snapshot_guard.py'
+      - 'tests/test_qwen_snapshot_guard.py'
       - 'tests/fixtures/qwen_rag_examples.json'
       - 'tests/fixtures/qwen_context_20261127.json'
       - '.github/workflows/qwen-single.yml'
