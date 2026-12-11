@@ -43,10 +43,14 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
   assert.ok(dims.buttons.every(h=>h>=44));
  }
  await page.setViewportSize({width:390,height:844});
+ await page.locator('#groupSearch').click();
+ assert.equal(await page.evaluate(()=>document.activeElement?.id),'groupSearch');
+ assert.equal(await page.locator('#groupSearch').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
  await page.locator('#groupSearch').fill('не существует');
  assert.equal(await page.locator('#groupList button').count(),0);
  assert.match(await page.locator('#groupStatus').textContent(),/не найдена/);
  await page.locator('#groupSearch').fill('232');
+ assert.equal(await page.locator('#groupSearch').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
  assert.equal(await page.locator('#groupList button').count(),1);
  await page.locator('#groupList button').click();await dialog.waitFor({state:'hidden'});
  assert.equal(await page.locator('#activeGroup').textContent(),groups[1]);
