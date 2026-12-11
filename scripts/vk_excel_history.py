@@ -9,17 +9,17 @@ from scripts.domain import GROUP
 from scripts.validation import validate_entries
 
 
-def _historical_snapshots(root):
+def _historical_snapshots(root, path='data/base.json'):
     def git(*args, input=None):
         return subprocess.check_output(
             ['git', '-C', str(root), *args], input=input, stderr=subprocess.DEVNULL, timeout=10,
         )
 
-    commits = git('log', '--first-parent', '-n', '64', '--format=%H', 'HEAD', '--', 'data/base.json').splitlines()
+    commits = git('log', '--first-parent', '-n', '64', '--format=%H', 'HEAD', '--', path).splitlines()
     # Read a few blobs per process. Stop fetching once the evidence chain ends.
     for offset in range(0, len(commits), 8):
         batch = commits[offset:offset + 8]
-        queries = b''.join(commit + b':data/base.json\n' for commit in batch)
+        queries = b''.join(commit + b':' + path.encode() + b'\n' for commit in batch)
         stream = BytesIO(git('cat-file', '--batch', input=queries))
         for _ in batch:
             header = stream.readline().split()
@@ -34,18 +34,18 @@ def _historical_snapshots(root):
             yield json.loads(blob)
 
 
-def load_excel_history(root, current, periods):
-    if not (root / '.git').exists() or current.get('group') != GROUP:
+def load_excel_history(root, current, periods, *, group=GROUP, path='data/base.json'):
+    if not (root / '.git').exists() or current.get('group') != group:
         return []
 
     def observation(snapshot):
-        if (snapshot.get('group') != GROUP or snapshot.get('semester') != current['semester']
+        if (snapshot.get('group') != group or snapshot.get('semester') != current['semester']
                 or snapshot.get('warnings') or snapshot.get('source') != current['semester']['source']):
             raise ValueError('Несовместимая версия Excel')
         stamp = datetime.fromisoformat(snapshot['imported_at'])
         if stamp.utcoffset() is None:
             raise ValueError('Не указан часовой пояс')
-        rows = validate_entries(snapshot['entries'], periods)
+        rows = validate_entries(snapshot['entries'], periods, group=group)
         if any(row.get('source') != 'base' or row.get('changed') or row.get('cancelled') for row in rows):
             raise ValueError('В снимке нет исходного расписания Excel')
         return stamp.timestamp(), rows
@@ -54,7 +54,7 @@ def load_excel_history(root, current, periods):
     try:
         timeline.append(observation(current))
         previous_check = current.get('previous_excel_check', {})
-        for snapshot in _historical_snapshots(root):
+        for snapshot in (_historical_snapshots(root) if path == 'data/base.json' else _historical_snapshots(root, path)):
             stamp, rows = observation(snapshot)
             later_stamp, later_rows = timeline[-1]
             if stamp == later_stamp and rows == later_rows:

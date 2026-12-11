@@ -7,6 +7,7 @@ import re
 from datetime import date
 from scripts.vk_contract import Operation, OperationReport, PostReport
 from scripts import domain as old
+from scripts.group_context import DEFAULT_CONTEXT
 from scripts.vk_language import parse_post, normalize, ROOMS, TEACHER
 from scripts.teacher_identity import forms, surname
 
@@ -15,10 +16,11 @@ ENDS={start:end for start,end in old.PAIR_TIMES.values()}
 CONTEXT_FLAGS={'Исходный номер пары не указан',
                'Не указано, является ли занятие новым или перенесённым',
                'Указано только оставшееся занятие; отменяемые пары нужно сверить'}
-def slots(op,prefix, *, grid=SLOTS):
+def slots(op,prefix, *, grid=None, context=DEFAULT_CONTEXT):
+    grid = context.slots if grid is None else grid
     nums=op[prefix+'_pairs'];times=op[prefix+'_times']
     if any(n not in grid for n in nums):
-        raise ValueError('Номер пары не подтверждён сеткой времени ИОЗ-231')
+        raise ValueError('Номер пары не подтверждён сеткой времени '+context.group)
     mapped=[grid[n] for n in nums]
     if mapped and times and set(mapped)!=set(times):
         raise ValueError('Номер пары и время противоречат друг другу')
@@ -77,7 +79,8 @@ def explicit_initial_mentions(op, target):
     return evidence
 
 
-def target_rows(entries,op,day,wanted, *, group=old.GROUP):
+def target_rows(entries,op,day,wanted, *, group=None, context=DEFAULT_CONTEXT):
+    group = context.group if group is None else group
     pool=[e for e in entries if e.get('group')==group and not e.get('cancelled') and e['date']==day]
     teacher_names=op['teachers']
     if teacher_names:
@@ -132,7 +135,7 @@ def same_lesson(left,right):
     return all(identity) and identity==lesson_identity(right)
 
 
-def verify_reflected_transfer(done,op,source,destination,a,b,url,previous_base,previous_schedule):
+def verify_reflected_transfer(done,op,source,destination,a,b,url,previous_base,previous_schedule, *, context=DEFAULT_CONTEXT):
     """A current destination alone cannot prove that an original lesson moved.
 
     Accept either the same previously published, explicitly attributed record,
@@ -167,20 +170,20 @@ def verify_reflected_transfer(done,op,source,destination,a,b,url,previous_base,p
         return True
     if not previous_base:
         return False
-    old_source=target_rows(previous_base,op,source,a)
+    old_source=target_rows(previous_base,op,source,a, context=context)
     if len(old_source)!=len(a) or {e['time'] for e in old_source}!=set(a):
         return False
     if any(e.get('parallel_id') for e in old_source):
         return False
     # No independent lesson may have occupied the destination previously.
-    if any(p.get('group')==old.GROUP and not p.get('cancelled')
+    if any(p.get('group')==context.group and not p.get('cancelled')
            and p.get('date')==destination and p.get('time') in b
            for p in previous_base):
         return False
     return all(same_lesson(p,e) for p,e in zip(sorted(old_source,key=lambda x:x['time']),ordered))
 
 
-def verify_excel_transition(done, op, source, destination, a, b, url, timeline, announced_at, *, after_announcement=False):
+def verify_excel_transition(done, op, source, destination, a, b, url, timeline, announced_at, *, after_announcement=False, context=DEFAULT_CONTEXT):
     """Find the transition into the Excel state still observed at the destination."""
     if not timeline or not a:
         return False
@@ -189,7 +192,7 @@ def verify_excel_transition(done, op, source, destination, a, b, url, timeline, 
     ordered = sorted(done, key=lambda row: row['time'])
     for stamp, rows in reversed(timeline):
         # A later reversion or a disputed destination breaks the evidence chain.
-        destination_rows = [row for row in rows if row.get('group') == old.GROUP
+        destination_rows = [row for row in rows if row.get('group') == context.group
                             and not row.get('cancelled') and row['date'] == destination
                             and row['time'] in b]
         destination_rows.sort(key=lambda row: row['time'])
@@ -199,17 +202,17 @@ def verify_excel_transition(done, op, source, destination, a, b, url, timeline, 
             for row, current in zip(destination_rows, ordered)
         )
         if after_announcement and reflected:
-            scoped = target_rows(rows, op, destination, [])
+            scoped = target_rows(rows, op, destination, [], context=context)
             reflected = len(scoped) == len(destination_rows) and all(row in scoped for row in destination_rows)
-        if reflected and not target_rows(rows, op, source, a):
+        if reflected and not target_rows(rows, op, source, a, context=context):
             newer_stamp = stamp
             continue
         if newer_stamp is None:
             return False
         if op.get('explicit_group_transfer') and not after_announcement and not destination_rows:
-            old_slot = [row for row in rows if row.get('group') == old.GROUP and not row.get('cancelled')
+            old_slot = [row for row in rows if row.get('group') == context.group and not row.get('cancelled')
                         and row['date'] == source and row['time'] in a]
-            if not old_slot and not target_rows(rows, op, source, []) and not target_rows(rows, op, destination, []):
+            if not old_slot and not target_rows(rows, op, source, [], context=context) and not target_rows(rows, op, destination, [], context=context):
                 # Consecutive snapshots can record the same empty intermediate
                 # state. A conflicting occupant breaks the chain below.
                 if not announced_at - 6 * 3600 <= stamp < newer_stamp:
@@ -225,24 +228,24 @@ def verify_excel_transition(done, op, source, destination, a, b, url, timeline, 
             return False
         if not announced_at - day <= stamp < newer_stamp <= announced_at + day:
             return False
-        return verify_reflected_transfer(done, op, source, destination, a, b, url, rows, ())
+        return verify_reflected_transfer(done, op, source, destination, a, b, url, rows, (), context=context)
     return False
 
 
 def reconcile_retained_source(entries, matches, op, destination, times, room, url, timeline,
-                              announced_at, previous_schedule):
+                              announced_at, previous_schedule, *, context=DEFAULT_CONTEXT):
     """An Excel edit can add the replacement before removing the original row."""
     if (len(matches) != 1 or not op.get('kind') or not room or not times
             or (len(times) > 1 and len(op['groups']) < 2)):
         return False
     original = matches[0]
-    source_times = slots(op, 'source')
+    source_times = slots(op, 'source', context=context)
     destination_text = re.search(r'\bсо?\s+.+?\s+на\s+(.+)', op['text'], re.I)
     if (not destination_text or not ROOMS.search(destination_text[1])
             or (source_times and source_times != [original['time']])
             or original.get('changed') or original.get('parallel_id') or original['date'] == destination):
         return False
-    candidates = target_rows(entries, op, destination, times)
+    candidates = target_rows(entries, op, destination, times, context=context)
     if len(candidates) != 1:
         return False
     replacement = candidates[0]
@@ -250,7 +253,7 @@ def reconcile_retained_source(entries, matches, op, destination, times, room, ur
             or replacement.get('room') != room or not same_lesson(original, replacement)):
         return False
     def at(rows, day, time):
-        return [row for row in rows if row.get('group') == old.GROUP
+        return [row for row in rows if row.get('group') == context.group
                 and row['date'] == day and row['time'] == time and not row.get('cancelled')]
 
     def unique_match(rows, reference):
@@ -275,11 +278,11 @@ def reconcile_retained_source(entries, matches, op, destination, times, room, ur
             return False
         first_present = None
         for stamp, rows in reversed(timeline):
-            source = target_rows(rows, op, original['date'], source_times)
+            source = target_rows(rows, op, original['date'], source_times, context=context)
             if not unique_match(source, original) or source[0]['time'] != original['time']:
                 return False
             target = at(rows, destination, replacement['time'])
-            scoped = target_rows(rows, op, destination, times)
+            scoped = target_rows(rows, op, destination, times, context=context)
             if unique_match(target, replacement) and target == scoped:
                 first_present = stamp
                 continue
@@ -296,11 +299,11 @@ def reconcile_retained_source(entries, matches, op, destination, times, room, ur
     return True
 
 
-def replace_slot_field(entries, op, times, url, previous_base, previous_schedule):
-    if op['groups'] != [old.GROUP] or len(times) != 1 or not op['source_date']:
+def replace_slot_field(entries, op, times, url, previous_base, previous_schedule, *, context=DEFAULT_CONTEXT):
+    if op['groups'] != [context.group] or len(times) != 1 or not op['source_date']:
         raise ValueError('Для замены нужны точные группа, дата и одна пара')
     def at_slot(rows):
-        return [row for row in rows if row.get('group') == old.GROUP and not row.get('cancelled')
+        return [row for row in rows if row.get('group') == context.group and not row.get('cancelled')
                 and row['date'] == op['source_date'] and row['time'] == times[0]]
     matches = at_slot(entries)
     if len(matches) != 1 or matches[0].get('parallel_id'):
@@ -308,12 +311,12 @@ def replace_slot_field(entries, op, times, url, previous_base, previous_schedule
     row = matches[0]
     field = op['field']
     if field=='room' and any(op.get(key) for key in ('teachers','subject_evidence','kind')):
-        if row not in target_rows(entries,op,op['source_date'],times):
+        if row not in target_rows(entries,op,op['source_date'],times, context=context):
             raise ValueError('Указанные преподаватель или дисциплина не совпадают с парой в Excel')
     before, after = op['old_value'], op['new_value']
     if field == 'teacher':
         catalogue = {record.get('teacher', '') for records in (entries, previous_base, previous_schedule)
-                     for record in records if record.get('group') == old.GROUP}
+                     for record in records if record.get('group') == context.group}
         catalogue.update(record['previous_teacher'] for record in at_slot(previous_schedule)
                          if record.get('change_url') == url and record.get('previous_teacher')
                          and record.get('id') == row.get('id') and record.get('changed') is True)
@@ -337,7 +340,7 @@ def replace_slot_field(entries, op, times, url, previous_base, previous_schedule
         before, after = identity(before), identity(after)
     if op.get('replacement_room'):
         courses = {(r['subject'], r['kind']) for r in entries
-                   if r.get('group') == old.GROUP and r.get('teacher') == after and not r.get('cancelled')
+                   if r.get('group') == context.group and r.get('teacher') == after and not r.get('cancelled')
                    and not r.get('changed')}
         if not row.get('subject') or not row.get('kind') or courses != {(row['subject'], row['kind'])}:
             raise ValueError('Дисциплина и вид занятия нового преподавателя не подтверждены однозначно')
@@ -368,10 +371,10 @@ def replace_slot_field(entries, op, times, url, previous_base, previous_schedule
     return 1, 'Замена подтверждена для указанной пары'
 
 
-def confirm_scheduled_lesson(entries, op, destination, times, room, url):
+def confirm_scheduled_lesson(entries, op, destination, times, room, url, *, context=DEFAULT_CONTEXT):
     if not times or not destination or not op['teachers']:
         raise ValueError('Нельзя однозначно подтвердить занятие')
-    matches = target_rows(entries, op, destination, times)
+    matches = target_rows(entries, op, destination, times, context=context)
     if (
         not matches
         or len(matches) != len(times)
@@ -399,19 +402,19 @@ class TransferEvidence:
     announced_at: int | float | None
 
 
-def inferred_source_times(op, rows, expected_count):
-    historic = target_rows(rows, op, op['source_date'], [])
+def inferred_source_times(op, rows, expected_count, *, context=DEFAULT_CONTEXT):
+    historic = target_rows(rows, op, op['source_date'], [], context=context)
     times = sorted({row['time'] for row in historic})
-    if (len(times) == len(historic) == expected_count and all(t in ENDS for t in times)
+    if (len(times) == len(historic) == expected_count and all(t in context.ends for t in times)
             and len({lesson_identity(row) for row in historic}) == 1
             and not any(row.get('parallel_id') for row in historic)):
         return times
     return []
 
 
-def prior_transfer_times(op, destination_times, evidence, url):
+def prior_transfer_times(op, destination_times, evidence, url, *, context=DEFAULT_CONTEXT):
     if evidence.previous_base:
-        times = inferred_source_times(op, evidence.previous_base, len(destination_times))
+        times = inferred_source_times(op, evidence.previous_base, len(destination_times), context=context)
         if times:
             return times
     # The source can already be gone from the last import. Search back only
@@ -419,21 +422,21 @@ def prior_transfer_times(op, destination_times, evidence, url):
     for stamp, rows in reversed(evidence.timeline):
         if evidence.announced_at is None or stamp < evidence.announced_at - 86400:
             break
-        if target_rows(rows, op, op['source_date'], []):
-            return inferred_source_times(op, rows, len(destination_times))
+        if target_rows(rows, op, op['source_date'], [], context=context):
+            return inferred_source_times(op, rows, len(destination_times), context=context)
     prior = sorted((r for r in evidence.previous_schedule
                     if r.get('change_url') == url and r.get('changed') and not r.get('cancelled')
-                    and r.get('group') == old.GROUP and r.get('previous_date') == op['source_date']
+                    and r.get('group') == context.group and r.get('previous_date') == op['source_date']
                     and r.get('date') == op['destination_date'] and r.get('time') in destination_times),
                    key=lambda r: r['time'])
     if [r['time'] for r in prior] == destination_times:
         times = [r.get('previous_time') for r in prior]
-        if all(t in ENDS for t in times) and times == sorted(set(times)):
+        if all(t in context.ends for t in times) and times == sorted(set(times)):
             return times
     return []
 
 
-def apply_transfer(entries, op, matches, source_times, destination_times, room, url, evidence):
+def apply_transfer(entries, op, matches, source_times, destination_times, room, url, evidence, *, context=DEFAULT_CONTEXT):
     source, destination = op['source_date'], op['destination_date']
     if not destination_times or not destination:
         raise ValueError('Не указано новое время')
@@ -446,10 +449,10 @@ def apply_transfer(entries, op, matches, source_times, destination_times, room, 
         # Infer omitted original slots only from a verified historical Excel
         # snapshot, never from the destination alone.
         if not source_times and op['teachers']:
-            source_times = prior_transfer_times(op, destination_times, evidence, url)
+            source_times = prior_transfer_times(op, destination_times, evidence, url, context=context)
         if not source_times or len(source_times) != len(destination_times) or not op['teachers']:
             raise ValueError('Исходное занятие не найдено')
-        done = target_rows(entries, op, destination, destination_times)
+        done = target_rows(entries, op, destination, destination_times, context=context)
         if (
             len(done) != len(destination_times)
             or {e['time'] for e in done} != set(destination_times)
@@ -474,7 +477,7 @@ def apply_transfer(entries, op, matches, source_times, destination_times, room, 
             url,
             evidence.previous_base,
             evidence.previous_schedule,
-        )
+            context=context)
         if not confirmed and evidence.announced_at is not None:
             confirmed = verify_excel_transition(
                 done,
@@ -486,7 +489,7 @@ def apply_transfer(entries, op, matches, source_times, destination_times, room, 
                 url,
                 evidence.timeline,
                 evidence.announced_at,
-            )
+            context=context)
         if not confirmed:
             raise ValueError(
                 'Занятие на новой дате найдено, но его связь с исходной парой не подтверждена историей Excel или календаря'
@@ -507,7 +510,7 @@ def apply_transfer(entries, op, matches, source_times, destination_times, room, 
         evidence.timeline,
         evidence.announced_at,
         evidence.previous_schedule,
-    ):
+            context=context):
         return 2, 'Появление новой пары подтверждено историей Excel; исходная снята по объявлению'
     if (
         len(matches) != len(destination_times)
@@ -549,7 +552,7 @@ def apply_transfer(entries, op, matches, source_times, destination_times, room, 
             date=destination,
             weekday=date.fromisoformat(destination).weekday(),
             time=t,
-            end=ENDS.get(t, ''),
+            end=context.ends.get(t, ''),
             changed=True,
             change_url=url,
         )
@@ -558,12 +561,12 @@ def apply_transfer(entries, op, matches, source_times, destination_times, room, 
     return len(matches), 'Исходные пары однозначно найдены по преподавателю, дате и числу занятий'
 
 
-def apply_room_or_cancellation(matches, op, a, room, url):
+def apply_room_or_cancellation(matches, op, a, room, url, *, context=DEFAULT_CONTEXT):
     typ = op['type']
     if not matches or (a and {e['time'] for e in matches} != set(a)):
         raise ValueError('Не найдены все исходные занятия')
     if typ == 'cancel' and op.get('verified_single_slot_required'):
-        if len(matches) != 1 or matches[0]['time'] not in ENDS:
+        if len(matches) != 1 or matches[0]['time'] not in context.ends:
             raise ValueError('В составной отмене не подтверждена ровно одна пара преподавателя по Excel')
     if (
         typ in ('room', 'cancel')
@@ -602,36 +605,36 @@ def apply_room_or_cancellation(matches, op, a, room, url):
     return len(matches), 'Подтверждено расписанием Excel'
 
 
-def confirm_undated_slots(entries, op, url, timeline, announced_at):
+def confirm_undated_slots(entries, op, url, timeline, announced_at, *, context=DEFAULT_CONTEXT):
     """Use observed Excel slots only when a dated bulletin has no destination time."""
     source, destination = op['source_date'], op['destination_date']
-    if (source == destination or not source or not destination or op['groups'] != [old.GROUP]
+    if (source == destination or not source or not destination or op['groups'] != [context.group]
             or len(op['teachers']) != 1 or op['rooms'] or announced_at is None
-            or target_rows(entries, op, source, [])):
+            or target_rows(entries, op, source, [], context=context)):
         raise ValueError('Новый номер пары не указан')
-    done = sorted(target_rows(entries, op, destination, []), key=lambda r: r['time'])
+    done = sorted(target_rows(entries, op, destination, [], context=context), key=lambda r: r['time'])
     times = [r['time'] for r in done]
     if (not times or times != sorted(set(times)) or any(
-            t not in ENDS or r.get('end') != ENDS[t] or r.get('parallel_id') or r.get('changed')
+            t not in context.ends or r.get('end') != context.ends[t] or r.get('parallel_id') or r.get('changed')
             for t, r in zip(times, done)) or any(
                 r not in done and r['date'] == destination and r['time'] in times
-                and r.get('group') == old.GROUP and not r.get('cancelled') for r in entries)):
+                and r.get('group') == context.group and not r.get('cancelled') for r in entries)):
         raise ValueError('Новые пары не подтверждены однозначно')
     if not timeline or timeline[-1][0] < announced_at:
         raise ValueError('Новый номер пары не указан и нет истории Excel после объявления')
     for stamp, rows in reversed(timeline):
         if stamp < announced_at - 86400:
             break
-        if not target_rows(rows, op, source, []):
+        if not target_rows(rows, op, source, [], context=context):
             continue
         if stamp > announced_at:
             break
-        prior_times = inferred_source_times(op, rows, len(times))
-        explicit = slots(op, 'source')
+        prior_times = inferred_source_times(op, rows, len(times), context=context)
+        explicit = slots(op, 'source', context=context)
         if not prior_times or (explicit and explicit != prior_times):
             break
         if verify_excel_transition(done, op, source, destination, prior_times, times, url, timeline, announced_at,
-                                   after_announcement=True):
+                                   after_announcement=True, context=context):
             for row, prior in zip(done, prior_times):
                 row.update(previous_date=source, previous_time=prior, changed=True, change_url=url)
             return len(done), 'Новые часы подтверждены переходом между снимками Excel'
@@ -640,12 +643,11 @@ def confirm_undated_slots(entries, op, url, timeline, announced_at):
 
 
 def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),previous_schedule=(),
-                      excel_history=(),announced_at=None):
-    # Excel rows do not carry a verified regular/compensatory identity.
-    # Never change an ordinary row merely because the teacher and slot match.
+                      excel_history=(),announced_at=None, context=DEFAULT_CONTEXT):
+    # Do not mutate an ordinary lesson when the bulletin identifies compensation.
     if op.get('compensatory') or re.search(r'\b(?:компенсационн\w+|восстановительн\w+)\s+(?:заняти\w+|лекци\w+|пар[аы]|практик\w+|семинар\w+)', op.get('text',''), re.I):
         raise ValueError('Компенсационное занятие требует отдельного подтверждения в Excel')
-    if op.get('subgroup') or 'ИОЗ-231' not in op.get('groups',[]):
+    if op.get('subgroup') or context.group not in op.get('groups',[]):
         raise ValueError('Не подтверждена принадлежность подгруппе')
     date_only_transfer = (op['type'] == 'transfer' and op.get('destination_date')
                           and not (op['destination_pairs'] or op['destination_times']))
@@ -669,21 +671,21 @@ def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),pr
         if d and periods and not any(a<=date.fromisoformat(d)<=b for a,b in periods):
             raise ValueError('Дата вне учебного периода')
     if date_only_transfer:
-        return confirm_undated_slots(entries, op, url, excel_history, announced_at)
-    source_grid = SLOTS
-    source_ends = ENDS
-    if 4 in op['source_pairs'] and typ in ('field_replacement', 'room', 'cancel'):
+        return confirm_undated_slots(entries, op, url, excel_history, announced_at, context=context)
+    source_grid = context.slots
+    source_ends = context.ends
+    if context.group == DEFAULT_CONTEXT.group and 4 in op['source_pairs'] and typ in ('field_replacement', 'room', 'cancel'):
         # The 4иоз sheet lists 14:20–15:30 immediately before V on every weekday.
         # Require that interval on the actual date, since other cohorts start IV at 14:10.
-        early = [r for r in entries if r.get('group') == old.GROUP and r['date'] == source
+        early = [r for r in entries if r.get('group') == context.group and r['date'] == source
                  and not r.get('cancelled') and r.get('time') in ('14:10', '14:20')]
         if early and all((r['time'], r.get('end')) == ('14:20', '15:30') for r in early):
-            source_grid = {**SLOTS, 4: '14:20'}
-            source_ends = {**ENDS, '14:20': '15:30'}
-    a=slots(op,'source',grid=source_grid);b=slots(op,'destination')
+            source_grid = {**context.slots, 4: '14:20'}
+            source_ends = {**context.ends, '14:20': '15:30'}
+    a=slots(op,'source',grid=source_grid, context=context);b=slots(op,'destination', context=context)
     interval=op.get('source_time_interval')
     if interval and (typ!='cancel' or a!=[interval[0]] or source_ends.get(a[0])!=interval[1]):
-        raise ValueError('Границы отмены не подтверждены сеткой времени ИОЗ-231')
+        raise ValueError('Границы отмены не подтверждены сеткой времени '+context.group)
 
     if typ == 'field_replacement':
         if any(time not in source_ends for time in a):
@@ -692,15 +694,15 @@ def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),pr
             if not a or a != sorted(set(a)):
                 raise ValueError('Не определены пары совместной замены')
             for time in a:
-                replace_slot_field(entries, op, [time], url, previous_base, previous_schedule)
+                replace_slot_field(entries, op, [time], url, previous_base, previous_schedule, context=context)
             return len(a), 'Для каждой указанной пары подтверждены преподаватель и аудитория'
-        return replace_slot_field(entries, op, a, url, previous_base, previous_schedule)
+        return replace_slot_field(entries, op, a, url, previous_base, previous_schedule, context=context)
     if typ=='transfer' and (a!=sorted(set(a)) or b!=sorted(set(b))):
         raise ValueError('Порядок исходных или новых пар неоднозначен')
     if typ=='transfer' and source==destination and a and set(a)==set(b):raise ValueError('Исходные и новые пары совпадают')
-    if typ=='transfer' and any(t not in ENDS for t in b):raise ValueError('Новое время не подтверждено сеткой пар ИОЗ-231')
+    if typ=='transfer' and any(t not in context.ends for t in b):raise ValueError('Новое время не подтверждено сеткой пар '+context.group)
     if typ=='transfer' and not op['teachers']:raise ValueError('Не указан преподаватель изменения')
-    subject_room = typ == 'room' and op['groups'] == [old.GROUP] and len(op.get('subject_evidence', [])) == 1
+    subject_room = typ == 'room' and op['groups'] == [context.group] and len(op.get('subject_evidence', [])) == 1
     if subject_room and not a and not op['teachers']:
         # A missing slot is safe only for an unqualified room assignment.
         subject_room = bool(re.fullmatch(
@@ -716,37 +718,41 @@ def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),pr
     # Only confirm an exact existing row here; this branch cannot change it.
     if (typ == 'scheduled' and op['destination_times'] and not op['destination_pairs']
             and not op['rooms'] and not a):
-        return confirm_scheduled_lesson(entries, op, destination, b, None, url)
-    if any(t not in source_ends for t in a) or any(t not in ENDS for t in b):raise ValueError('Время не подтверждено сеткой пар ИОЗ-231')
+        return confirm_scheduled_lesson(entries, op, destination, b, None, url, context=context)
+    if any(t not in source_ends for t in a) or any(t not in context.ends for t in b):raise ValueError('Время не подтверждено сеткой пар '+context.group)
     room=op['rooms'][0] if op['rooms'] else None
     if typ == 'scheduled':
-        return confirm_scheduled_lesson(entries, op, destination, b, room, url)
+        return confirm_scheduled_lesson(entries, op, destination, b, room, url, context=context)
     if not source:raise ValueError('Исходная дата отсутствует')
-    matches=target_rows(entries,op,source,a)
+    matches=target_rows(entries,op,source,a, context=context)
     if typ == 'transfer':
         evidence = TransferEvidence(previous_base, previous_schedule, excel_history, announced_at)
-        return apply_transfer(entries, op, matches, a, b, room, url, evidence)
-    return apply_room_or_cancellation(matches, op, a, room, url)
+        return apply_transfer(entries, op, matches, a, b, room, url, evidence, context=context)
+    return apply_room_or_cancellation(matches, op, a, room, url, context=context)
 
 
-def shared_slot_choices(entries, neighbor, op):
+def shared_slot_choices(entries, neighbor, op, *, context=DEFAULT_CONTEXT):
     """Enumerate both allocations of two explicitly announced practice slots."""
-    peer_group = 'ИОЗ-232'
+    if (context.group not in ('ИОЗ-231', 'ИОЗ-232')
+            or any(context.pairs.get(n) != interval for n,interval in DEFAULT_CONTEXT.pairs.items())
+            or any(n not in DEFAULT_CONTEXT.pairs for n in op['source_pairs'] + op['destination_pairs'])):
+        return None
+    peer_group = 'ИОЗ-232' if context.group == 'ИОЗ-231' else 'ИОЗ-231'
     pairs = op['destination_pairs']
     if (op['type'] != 'transfer' or op.get('kind') != 'practice' or op.get('subgroup')
-            or set(op['groups']) != {old.GROUP, peer_group}
+            or set(op['groups']) != {context.group, peer_group}
             or len(op['teachers']) != 1 or len(op['rooms']) != 1
             or len(op['source_dates']) != 1 or len(op['destination_dates']) != 1
             or op['source_date'] == op['destination_date'] or op['destination_times']
-            or len(pairs) != 2 or pairs != sorted(set(pairs)) or any(p not in SLOTS for p in pairs)):
+            or len(pairs) != 2 or pairs != sorted(set(pairs)) or any(p not in context.slots for p in pairs)):
         return None
-    cohorts = ((old.GROUP, entries), (peer_group, neighbor))
-    sources = [target_rows(rows, op, op['source_date'], slots(op, 'source'), group=group)
+    cohorts = ((context.group, entries), (peer_group, neighbor))
+    sources = [target_rows(rows, op, op['source_date'], slots(op, 'source', context=context), group=group, context=context)
                for group, rows in cohorts]
     if all(not source for source in sources):
         # Both originals disappeared. The two official, complementary destination
         # records establish allocation only. apply_transfer still verifies provenance.
-        landed = [target_rows(rows, op, op['destination_date'], [SLOTS[p] for p in pairs], group=group)
+        landed = [target_rows(rows, op, op['destination_date'], [context.slots[p] for p in pairs], group=group, context=context)
                   for group, rows in cohorts]
         if any(len(found) != 1 for found in landed):
             return None
@@ -755,7 +761,7 @@ def shared_slot_choices(entries, neighbor, op):
                 or any(r.get('room') != op['rooms'][0] or r.get('parallel_id') or r.get('changed')
                        for r in (ours, theirs))):
             return None
-        return [(p, q) for p in pairs for q in pairs if SLOTS[p] == ours['time'] and SLOTS[q] == theirs['time']]
+        return [(p, q) for p in pairs for q in pairs if context.slots[p] == ours['time'] and context.slots[q] == theirs['time']]
     if any(len(source) != 1 for source in sources):
         return None
     origins = [source[0] for source in sources]
@@ -768,7 +774,7 @@ def shared_slot_choices(entries, neighbor, op):
         allowed = set()
         for pair in pairs:
             occupants = [r for r in rows if r.get('group') == group and r['date'] == op['destination_date']
-                         and r['time'] == SLOTS[pair] and not r.get('cancelled')]
+                         and r['time'] == context.slots[pair] and not r.get('cancelled')]
             if not occupants or (len(occupants) == 1 and same_lesson(occupants[0], original)
                                  and occupants[0].get('room') == op['rooms'][0]
                                  and not occupants[0].get('parallel_id') and not occupants[0].get('changed')):
@@ -778,7 +784,7 @@ def shared_slot_choices(entries, neighbor, op):
             if ours in permitted[0] and theirs in permitted[1]]
 
 
-def assign_shared_transfers(entries, neighbor, operations):
+def assign_shared_transfers(entries, neighbor, operations, *, context=DEFAULT_CONTEXT):
     # Two groups and two slots allow at most two separate practicals per group.
     # Work against one snapshot before any clause changes the candidate calendar.
     if len(operations) not in (1, 2):
@@ -786,7 +792,7 @@ def assign_shared_transfers(entries, neighbor, operations):
     if len({op.get('destination_date') for op in operations}) != 1:
         return operations
     try:
-        choices = [shared_slot_choices(entries, neighbor, op) for op in operations]
+        choices = [shared_slot_choices(entries, neighbor, op, context=context) for op in operations]
     except ValueError:
         return operations
     if not all(choices):
@@ -804,12 +810,12 @@ def assign_shared_transfers(entries, neighbor, operations):
         pair, = projected
         # A matching class elsewhere in the range could be the actual destination.
         alternatives = target_rows(entries, op, op['destination_date'],
-                                   [SLOTS[p] for p in op['destination_pairs'] if p != pair])
+                                   [context.slots[p] for p in op['destination_pairs'] if p != pair], context=context)
         if alternatives:
             return operations
         # Keep the allocation visible even if the transfer itself still needs an older snapshot.
         when = date.fromisoformat(op['destination_date']).strftime('%d.%m')
-        detail = (f"Для ИОЗ-231 подходит занятие {op['teachers'][0]} {when} в {SLOTS[pair]}, "
+        detail = (f"Для {context.group} подходит занятие {op['teachers'][0]} {when} в {context.slots[pair]}, "
                   f"ауд. {op['rooms'][0]}")
         result.append(dict(op, destination_pairs=[pair], allocation_detail=detail))
     return result
@@ -835,26 +841,28 @@ def expand_explicit_cancellation(op):
 
 
 def reconcile(entries, post, periods=None, *, previous_base=(), previous_schedule=(),
-              excel_history=(), neighbor=()) -> tuple[list, PostReport]:
+              excel_history=(), neighbor=(), context=DEFAULT_CONTEXT) -> tuple[list, PostReport]:
     """Atomic per-post, never applies data to disk; no hypothetical group remapping."""
     # The cache only contains relevant public bulletins. Refuse attachments,
     # missing identity, unparsed group scope and partial publications.
     # Explicit target references must not be lost by malformed group headers.
+    if any(row.get('group') != context.group for row in entries):
+        raise ValueError('Смешанные данные групп')
     text=normalize(post.get('text',''))
-    mentions_target=old._target(text)
+    mentions_target=context.mentions(text)
     if post.get('attachments') or post.get('copy_history'):
         return copy.deepcopy(entries),{'status':'review' if mentions_target else 'irrelevant','reason':'Вложение требует проверки','operations':[]}
     if post.get('owner_id')!=-70091881 or not isinstance(post.get('id'),int) or not post.get('date'):
         return copy.deepcopy(entries),{'status':'review','reason':'Некорректный источник публикации','operations':[]}
     parsed=parse_post(post)
     def includes_group(groups):
-        return any(g == old.GROUP or g.startswith(old.GROUP + '.') for g in groups)
+        return any(g == context.group or g.startswith(context.group + '.') for g in groups)
     target=[op for op in parsed['operations'] if includes_group(op['groups'])]
     # Never promote course-wide labels, partial subgroup IDs, or a target
     # mentioned only in unparsed prose to the exact group.
     if not target:
-        status='review' if old._target(post.get('text','')) else 'irrelevant'
-        return copy.deepcopy(entries),{'status':status,'reason':'Нет однозначной операции для ИОЗ-231','operations':[]}
+        status='review' if context.mentions(post.get('text','')) else 'irrelevant'
+        return copy.deepcopy(entries),{'status':status,'reason':f'Нет однозначной операции для {context.group}','operations':[]}
     trial = copy.deepcopy(entries)
     report: list[OperationReport] = []
     unresolved=[x['reason'] for x in parsed['unparsed'] if not x.get('groups') or includes_group(x['groups'])]
@@ -865,14 +873,14 @@ def reconcile(entries, post, periods=None, *, previous_base=(), previous_schedul
     if not target:
         return trial,{'status':'irrelevant','reason':'Указана ссылка, а не изменение занятия','operations':[]}
     if neighbor:
-        target = assign_shared_transfers(entries, neighbor, target)
+        target = assign_shared_transfers(entries, neighbor, target, context=context)
     failed=False
     url=f"https://vk.com/wall{post.get('owner_id','')}_{post['id']}"
     announced_at=max(post['date'],post.get('edited') or 0)
     for op in (item for original in target for item in expand_explicit_cancellation(original)):
         try:
             n,reason=resolve_operation(trial,op,url,periods,previous_base=previous_base,previous_schedule=previous_schedule,
-                                       excel_history=excel_history,announced_at=announced_at)
+                                       excel_history=excel_history,announced_at=announced_at, context=context)
             report.append({'type':op['type'],'status':'applicable' if n else 'confirmed','affected':n,'reason':reason})
         except ValueError as exc:
             failed = True

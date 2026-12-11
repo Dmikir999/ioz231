@@ -1,11 +1,13 @@
 import { date, iso } from './domain.mjs';
-const scheduleCacheKey='ioz231:lastValidSchedule:v1';
+import {DEFAULT_GROUP,groupInfo} from './groups.mjs';
+const cacheKey=group=>group===DEFAULT_GROUP?'ioz231:lastValidSchedule:v1':'mgpu:lastValidSchedule:v1:'+group;
 function validDate(s){if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=date(s);return Number.isFinite(d.getTime())&&iso(d)===s}
 function validTime(s){return typeof s==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s)}
 function validStamp(s){return typeof s==='string'&&Number.isFinite(Date.parse(s))&&/(?:Z|[+-]\d{2}:\d{2})$/.test(s)&&Date.parse(s)<=Date.now()+300000}
 function fullCheckTime(value){return validStamp(value?.sources_checked_at)?value.sources_checked_at:null}
-function usableSchedule(value){
- if(!value||(value.schema_version!==undefined&&value.schema_version!==1)||value.group!=='ИОЗ-231'||value.status!=='ok'||!Array.isArray(value.entries)||!value.entries.length)return false;
+function usableSchedule(value,group=DEFAULT_GROUP){
+ if(!groupInfo(group))return false;
+ if(!value||(value.schema_version!==undefined&&value.schema_version!==1)||value.group!==group||value.status!=='ok'||!Array.isArray(value.entries)||!value.entries.length)return false;
  if(!validDate(value.semester_start)||!validDate(value.semester_end)||value.semester_start>value.semester_end)return false;
  if(!Array.isArray(value.periods)||!value.periods.length||!value.periods.every((p,i)=>Array.isArray(p)&&p.length===2&&p.every(validDate)&&p[0]<=p[1]&&(!i||value.periods[i-1][1]<p[0])))return false;
  if(value.periods[0][0]!==value.semester_start||value.periods.at(-1)[1]!==value.semester_end)return false;
@@ -15,7 +17,7 @@ function usableSchedule(value){
  const ids=new Set();
  const byDay=new Map();
  return value.entries.every(e=>{
-  if(!e||e.group!=='ИОЗ-231'||!validDate(e.date)||!value.periods.some(([a,b])=>a<=e.date&&e.date<=b)||!validTime(e.time)||!(e.end===''||validTime(e.end)&&e.end>e.time)||typeof e.subject!=='string'||!e.subject.trim()||typeof e.id!=='string'||!e.id||ids.has(e.id))return false;
+  if(!e||e.group!==group||!validDate(e.date)||!value.periods.some(([a,b])=>a<=e.date&&e.date<=b)||!validTime(e.time)||!(e.end===''||validTime(e.end)&&e.end>e.time)||typeof e.subject!=='string'||!e.subject.trim()||typeof e.id!=='string'||!e.id||ids.has(e.id))return false;
   if(['kind','teacher','room','parallel_id','previous_room','previous_time','previous_date','change_url'].some(k=>e[k]!=null&&typeof e[k]!=='string'))return false;
   if(e.previous_date&&!validDate(e.previous_date)||e.previous_time&&!validTime(e.previous_time)||e.cancelled!=null&&typeof e.cancelled!=='boolean')return false;
   if(!e.cancelled&&e.end){
@@ -26,14 +28,15 @@ function usableSchedule(value){
   ids.add(e.id);return true;
  });
 }
-function readScheduleCache(){try{const value=JSON.parse(localStorage.getItem(scheduleCacheKey)||'null');return usableSchedule(value)?value:null}catch{return null}}
-function writeScheduleCache(value){try{localStorage.setItem(scheduleCacheKey,JSON.stringify(value))}catch{}}
-async function fetchSchedule(){
+function readScheduleCache(group=DEFAULT_GROUP){try{if(!groupInfo(group))return null;const value=JSON.parse(localStorage.getItem(cacheKey(group))||'null');return usableSchedule(value,group)?value:null}catch{return null}}
+function writeScheduleCache(value,group=DEFAULT_GROUP){if(!usableSchedule(value,group))return;try{localStorage.setItem(cacheKey(group),JSON.stringify(value))}catch{}}
+async function fetchSchedule(group=DEFAULT_GROUP){
+ const info=groupInfo(group);if(!info)throw Error('Unknown group');
  const embedded=document.getElementById('embedded-data');
- if(location.protocol==='file:'&&embedded)return JSON.parse(embedded.textContent);
+ if(group===DEFAULT_GROUP&&location.protocol==='file:'&&embedded)return JSON.parse(embedded.textContent);
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
  try{
-  const response=await fetch('./schedule.json?v='+Date.now(),{cache:'no-store',signal:controller.signal});
+  const response=await fetch(info.path+'?v='+Date.now(),{cache:'no-store',signal:controller.signal});
   if(!response.ok)throw Error('HTTP '+response.status);
   return await response.json();
  }finally{clearTimeout(timeout)}

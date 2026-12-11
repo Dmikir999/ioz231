@@ -3,6 +3,7 @@ from hashlib import sha256
 import json
 
 from scripts.domain import ANY_GROUP_RE, _target, clean_vk_text
+from scripts.group_context import DEFAULT_CONTEXT
 from scripts.vk_source import OWNER, has_external_content, post_url
 
 
@@ -15,7 +16,7 @@ def post_revision(post):
     return fingerprint([post['id'],post.get('edited',0),post.get('text','')])
 
 
-def retry_queue(previous, active, notices, entries, now, *, verified, registry=(), prior_posts=(), neighbor=()):
+def retry_queue(previous, active, notices, entries, now, *, verified, registry=(), prior_posts=(), neighbor=(), context=DEFAULT_CONTEXT):
     """Track evidence revisions; repeated identical checks do not churn the snapshot.
 
     Healthy replays retry the entire active text history in original order.
@@ -25,7 +26,7 @@ def retry_queue(previous, active, notices, entries, now, *, verified, registry=(
            and type(row.get('post_id')) is int}
     jobs={p['id']:p for p in active if p.get('owner_id')==OWNER
           and type(p.get('id')) is int and p.get('state','active')=='active'
-          and _target(p.get('text','')) and not has_external_content(p)}
+          and context.mentions(p.get('text','')) and not has_external_content(p)}
     deferred={p['id']:p for p in active if p.get('owner_id')==OWNER
               and type(p.get('id')) is int and p.get('state')=='unavailable'
               and (p.get('unavailable_reason')=='unverified_revision' and p.get('pending_edited')
@@ -50,7 +51,7 @@ def retry_queue(previous, active, notices, entries, now, *, verified, registry=(
         before=prior.get(pid,{})
         revision=post_revision(p)
         evidence_revision = excel
-        if verified and neighbor and '232' in ANY_GROUP_RE.findall(clean_vk_text(p.get('text', ''))):
+        if verified and neighbor and {'231', '232'}.issubset(ANY_GROUP_RE.findall(clean_vk_text(p.get('text', '')))):
             if shared_excel is None:
                 shared_excel = fingerprint([excel, neighbor])
             evidence_revision = shared_excel

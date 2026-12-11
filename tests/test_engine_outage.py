@@ -54,3 +54,25 @@ class EngineOutageTests(unittest.TestCase):
                 self.assertTrue(recovered['source_live'])
                 self.assertTrue(recovered['vk_ok'])
                 self.assertEqual(recovered['errors'],[])
+
+    def test_primary_layout_failure_still_shares_verified_workbook(self):
+        from datetime import date, datetime
+        config=json.loads((engine.ROOT/'semester.json').read_text())
+        periods=[tuple(map(date.fromisoformat,p)) for p in config['periods']]
+        workbook=[]
+        def fetch(source,validate):
+            validate(b'fixture')
+            return b'fixture'
+        with patch.object(engine,'fetch_mail_xlsx',side_effect=fetch), patch.object(engine,'parse_xlsx',side_effect=ValueError('broken primary layout')), patch('scripts.xlsx_groups.extract_group',return_value=([],None,'sheet')):
+            result=engine.read_excel({},config,config['source'],periods,True,datetime.now(engine.TZ),workbook=workbook)
+        self.assertFalse(result.live)
+        self.assertIsNone(result.pending)
+        self.assertEqual(workbook,[b'fixture'])
+
+    def test_primary_history_failure_retains_valid_wall_transport(self):
+        from datetime import date
+        periods=[(date(2026,11,1),date(2026,12,30))]
+        with patch.object(engine,'fetch_vk_posts',return_value=[]), patch.object(engine,'sync_history',side_effect=ValueError('bad primary history')):
+            wall=engine.read_vk([],periods,[])
+        self.assertFalse(wall.checked)
+        self.assertTrue(wall.transport_checked)

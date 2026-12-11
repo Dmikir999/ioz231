@@ -53,5 +53,14 @@ class PublicationPolicyTests(unittest.TestCase):
                     self.assertEqual(verifier.main(),1)
                 with patch.object(verifier,'fetch',side_effect=[index.encode(),b'invalid']):
                     self.assertEqual(verifier.main(),1)
+                # A matching main schedule is not sufficient after group selection.
                 with patch.object(verifier,'fetch',side_effect=[index.encode(),b'{"a":1}']):
+                    self.assertEqual(verifier.main(),1)
+                (site/'schedules').mkdir()
+                (site/'schedules'/'ioz232.json').write_text('{"group":"ИОЗ-232"}')
+                (site/'schedules'/'iyaz231.json').write_text('{"group":"ИЯЗ-231"}')
+                other=[(site/'schedules'/name).read_bytes() for name in ('ioz232.json','iyaz231.json')]
+                with patch.object(verifier,'fetch',side_effect=[index.encode(),b'{"a":1}',other[0],b'{}']):
+                    self.assertEqual(verifier.main(),1)
+                with patch.object(verifier,'fetch',side_effect=[index.encode(),b'{"a":1}',*other]):
                     self.assertEqual(verifier.main(),0)

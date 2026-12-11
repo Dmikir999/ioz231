@@ -29,7 +29,7 @@ def write_observation(path, *, started, revision, previous, semester, excel, wal
     record = dict(schema=1, started=started.isoformat(), revision=revision, originals=raw,
                   wall_checked=wall.checked, excel_live=excel.live, code_tree=os.getenv('VK_CODE_TREE', ''),
                   trigger=os.getenv('GITHUB_EVENT_NAME', 'local'), attempt=int(os.getenv('GITHUB_RUN_ATTEMPT', '1')))
-    record['inputs'] = dict(previous=asdict(previous), config=semester.config, switching=semester.switching,
+    record['inputs'] = dict(previous=dict(base=previous.base, posts=previous.posts, schedule=previous.schedule), config=semester.config, switching=semester.switching,
                             excel=asdict(excel), wall=[public_original(p) for p in wall.originals],
                             looked_up=[public_original(p) for p in wall.looked_up], timeline=timeline)
     record['schedule'] = result

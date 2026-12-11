@@ -27,7 +27,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   const context=await browser.newContext({...devices['iPhone 13'],userAgent:'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36',reducedMotion:'reduce'});
   await context.addInitScript(d=>{
    if(!sessionStorage.getItem('ioz231:selectedDate'))sessionStorage.setItem('ioz231:selectedDate',d);
-   localStorage.setItem('mgpu-install-opt-out-v1','1');
+   localStorage.setItem('mgpu:selectedGroup:v1','ИОЗ-231');localStorage.setItem('mgpu-install-opt-out-v1','1');
    localStorage.setItem('ioz231:subjectFilterCoachSeen:v1','1');
   },day);
   const page=await context.newPage();
@@ -85,10 +85,10 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
     const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
     const title=document.querySelector('header .appname'),group=document.querySelector('header .group'),range=document.createRange();range.selectNodeContents(title);
     const capsule=getComputedStyle(document.querySelector('header.schedule-header'),'::before');
-    return {title:rect('header .appname'),titleText:range.getBoundingClientRect().right,titleLines:range.getClientRects().length,group:rect('header .group'),view:rect('#viewToggle'),filter:rect('#calendarSubjectToggle'),header:rect('header'),calendar:rect('.calendar-section'),titleSize:parseFloat(getComputedStyle(title).fontSize),groupSize:parseFloat(getComputedStyle(group).fontSize),groupWeight:getComputedStyle(group).fontWeight,capsule:{width:parseFloat(capsule.width),height:parseFloat(capsule.height),pointerEvents:capsule.pointerEvents},width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth};
+    return {switcher:rect('#groupToggle'),title:rect('header .appname'),titleText:range.getBoundingClientRect().right,titleLines:range.getClientRects().length,group:rect('header .group'),view:rect('#viewToggle'),filter:rect('#calendarSubjectToggle'),header:rect('header'),calendar:rect('.calendar-section'),titleSize:parseFloat(getComputedStyle(title).fontSize),groupSize:parseFloat(getComputedStyle(group).fontSize),groupWeight:getComputedStyle(group).fontWeight,capsule:{width:parseFloat(capsule.width),height:parseFloat(capsule.height),pointerEvents:capsule.pointerEvents},width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth};
    });
-   assert.ok(bounds.titleText<=bounds.view.left-2&&bounds.titleLines===1&&bounds.group.top>=bounds.title.bottom-1&&bounds.group.top<=bounds.title.bottom+1&&Math.abs(bounds.group.left-bounds.title.left)<=1&&bounds.group.right<=bounds.view.left&&bounds.filter.right<=bounds.header.right+1&&bounds.group.bottom<=bounds.calendar.top+1,`Header collision at ${width}px`);
-   assert.ok(Math.abs(bounds.view.top-bounds.filter.top)<=1&&Math.abs(bounds.view.right-bounds.filter.left)<=1&&Math.abs((bounds.view.top+bounds.view.bottom)/2-(bounds.title.top+bounds.group.bottom)/2)<=1,`Header action alignment at ${width}px`);
+   assert.ok(bounds.titleText<=bounds.header.right+1&&bounds.titleLines===1&&bounds.group.top>=bounds.title.bottom-1&&bounds.group.top<=bounds.title.bottom+1&&Math.abs(bounds.group.left-bounds.title.left)<=1&&bounds.group.right<=bounds.header.right&&bounds.filter.right<=bounds.header.right+1&&bounds.group.bottom<=bounds.calendar.top+1,`Header collision at ${width}px`);
+   assert.ok(Math.abs(bounds.view.top-bounds.filter.top)<=1&&Math.abs(bounds.view.right-bounds.filter.left)<=1&&Math.abs(bounds.switcher.top-bounds.view.top)<=1&&bounds.switcher.width>=43.5&&bounds.switcher.height>=43.5&&bounds.title.top>=bounds.switcher.bottom+15,`Header action alignment at ${width}px`);
    assert.ok(Math.abs(bounds.capsule.width-88)<=1&&Math.abs(bounds.capsule.height-44)<=1&&bounds.capsule.pointerEvents==='none',`Shared capsule at ${width}px`);
    assert.ok(bounds.titleSize>=27.9&&bounds.titleSize<=34.1&&(width<375||Math.abs(bounds.titleSize-34)<=.1)&&Math.abs(bounds.groupSize-14)<=.1&&bounds.groupWeight==='400',`Header typography at ${width}px`);
    assert.ok(bounds.scrollWidth<=bounds.width+1,`Horizontal overflow at ${width}px`);
@@ -96,7 +96,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
     const rect=s=>document.querySelector(s).getBoundingClientRect();
     const style=s=>getComputedStyle(document.querySelector(s));
     const days=[...document.querySelectorAll('#days .day')].map(e=>e.getBoundingClientRect().width);
-    const targets=['#viewToggle','#calendarSubjectToggle','#monthToggle','#prev','#today','#next'].map(s=>({w:rect(s).width,h:rect(s).height,right:rect(s).right}));
+    const targets=['#groupToggle','#viewToggle','#calendarSubjectToggle','#monthToggle','#prev','#today','#next'].map(s=>({w:rect(s).width,h:rect(s).height,right:rect(s).right}));
     const navSelectors=['#monthToggle','#prev','#today','#next'];
     const surfaces=navSelectors.map(s=>{const p=getComputedStyle(document.querySelector(s),'::before');return {height:parseFloat(p.height),width:parseFloat(p.width)}});
     const navBounds=navSelectors.map(rect);
@@ -417,7 +417,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
     json:{...fixture,...incoming,checked_at:new Date().toISOString()}
    }));
    const incomingPage=await incomingContext.newPage();
-   await incomingPage.goto(url);
+   await incomingContext.addInitScript(()=>localStorage.setItem('mgpu:selectedGroup:v1','ИОЗ-231'));await incomingPage.goto(url);
    const badges=incomingPage.locator('#lessons a.change-badge');
    await badges.first().waitFor();
    assert.equal(await badges.count(),2);
@@ -436,7 +436,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    }));
    const sourcePage=await sourceContext.newPage();
    async function loadSourceState(){
-    await sourcePage.goto(url);
+    await sourceContext.addInitScript(()=>localStorage.setItem('mgpu:selectedGroup:v1','ИОЗ-231'));await sourcePage.goto(url);
     await sourcePage.locator('.lesson').first().waitFor();
    }
    const tableCheck=sourcePage.locator('#tableSource .source-check'),vkCheck=sourcePage.locator('#vkSource .source-check');
@@ -474,7 +474,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   }finally{await sourceContext.close()}
   const nativeContext=await browser.newContext({...devices['iPhone 13'],serviceWorkers:'block'});
   try{
-   await nativeContext.addInitScript(d=>{sessionStorage.setItem('ioz231:selectedDate',d);localStorage.setItem('mgpu-install-opt-out-v1','1');localStorage.setItem('ioz231:subjectFilterCoachSeen:v1','1');},day);
+   await nativeContext.addInitScript(d=>{sessionStorage.setItem('ioz231:selectedDate',d);localStorage.setItem('mgpu:selectedGroup:v1','ИОЗ-231');localStorage.setItem('mgpu-install-opt-out-v1','1');localStorage.setItem('ioz231:subjectFilterCoachSeen:v1','1');},day);
    const p=await nativeContext.newPage();await p.goto(url);await p.locator('.lesson').first().waitFor();
    const mode=p.locator('#nativeViewPicker'),subject=p.locator('#nativeSubjectPicker');
    const nativeViewport=p.viewportSize();

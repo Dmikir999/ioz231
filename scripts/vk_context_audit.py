@@ -6,6 +6,16 @@ from datetime import date, datetime
 from pathlib import Path
 
 from scripts import domain
+# The CI comparator copies this evaluator into the pre-multigroup baseline.
+# Keep the metric itself identical; only adapt the legacy call signatures.
+try:
+    from scripts.group_context import DEFAULT_CONTEXT, GroupContext, GROUP_SPECS
+except ModuleNotFoundError as exc:
+    if exc.name != 'scripts.group_context':
+        raise
+    DEFAULT_CONTEXT = None
+    GroupContext = None
+    GROUP_SPECS = {}
 from scripts.validation import validate_entries
 from scripts.vk_language import parse_post
 from scripts.vk_production import apply_verified_changes
@@ -109,21 +119,26 @@ def goal_status(quality, *, min_positive=30):
 
 
 def evaluate(entries, posts, periods=None, *, previous_base=(), previous_schedule=(),
-             excel_history=None, expected=None):
+             excel_history=None, expected=None, context=DEFAULT_CONTEXT, neighbor=()):
     latest = {}
     for post in posts:
         key = post.get('owner_id'), post['id']
         if key not in latest or post.get('edited', 0) >= latest[key].get('edited', 0):
             latest[key] = post
-    eligible = active_posts(latest.values(), periods) if periods else latest.values()
+    context_options = {'context': context} if context is not None else {}
+    if context is None and neighbor:
+        raise ValueError('Legacy baseline cannot evaluate peer allocations')
+    eligible = active_posts(latest.values(), periods, **context_options) if periods else latest.values()
     journal, outcomes = [], {}
     history_options = {'excel_history': excel_history} if excel_history is not None else {}
+    if neighbor:
+        history_options['neighbor'] = neighbor
     schedule, notices, applied = apply_verified_changes(
         entries, eligible, periods, previous_base=previous_base,
-        previous_schedule=previous_schedule, journal=journal, outcomes=outcomes, **history_options,
+        previous_schedule=previous_schedule, journal=journal, outcomes=outcomes, **context_options, **history_options,
     )
     if periods:
-        validate_entries(schedule, periods)
+        validate_entries(schedule, periods, **({'group':context.group} if context is not None else {}))
     applied = set(applied)
     notices_by_url = {notice['url']: notice['reason'] for notice in notices}
     groups = {row['id']: row['group'] for row in schedule}
@@ -140,7 +155,7 @@ def evaluate(entries, posts, periods=None, *, previous_base=(), previous_schedul
     for post in sorted(latest.values(), key=lambda post: (post['date'], post['id'])):
         post_id = str(post['id'])
         if fixture_ids is None:
-            if not domain._target(post.get('text', '')):
+            if not (context.mentions(post.get('text', '')) if context is not None else domain._target(post.get('text', ''))):
                 continue
         elif post_id not in fixture_ids:
             continue
@@ -211,6 +226,7 @@ def main():
     parser.add_argument('posts', type=Path)
     parser.add_argument('--expected', type=Path)
     parser.add_argument('--previous-schedule', type=Path)
+    parser.add_argument('--neighbor', type=Path, help='Independently verified peer Excel snapshot for shared-group allocations')
     parser.add_argument('--history', type=Path, nargs='*', default=[])
     parser.add_argument('--use-excel-history', action='store_true')
     parser.add_argument('--repository-history', type=Path,
@@ -229,10 +245,27 @@ def main():
     base = read(args.entries)
     posts = read(args.posts)
     periods = [tuple(map(date.fromisoformat, pair)) for pair in base['semester']['periods']]
-    previous_schedule = read(args.previous_schedule)['entries'] if args.previous_schedule else ()
+    group=base['group']
+    if posts.get('group',group) != group:
+        parser.error('Different groups in Excel and VK snapshots')
+    if group != domain.GROUP and GroupContext is None:
+        parser.error('Legacy baseline supports only '+domain.GROUP)
+    context=DEFAULT_CONTEXT if group==domain.GROUP else GroupContext(group,{int(n):tuple(v) for n,v in base['pairs'].items()})
+    previous=read(args.previous_schedule) if args.previous_schedule else {}
+    if previous.get('group',group) != group:
+        parser.error('Previous schedule belongs to a different group')
+    previous_schedule=previous.get('entries',())
+    neighbor=()
+    if args.neighbor:
+        peer=read(args.neighbor)
+        if {peer.get('group'),group} != {'ИОЗ-231','ИОЗ-232'} or peer.get('semester')!=base['semester'] or peer.get('warnings') or peer.get('sha256')!=base.get('sha256'):
+            parser.error('Peer must be a verified snapshot of the same workbook and semester')
+        neighbor=validate_entries(peer['entries'],periods,group=peer['group'])
     if args.repository_history:
         from scripts.vk_excel_history import load_excel_history
-        timeline = load_excel_history(args.repository_history, base, periods)
+        path='data/base.json' if group==domain.GROUP else 'data/groups/'+GROUP_SPECS[group]['slug']+'/base.json'
+        timeline = (load_excel_history(args.repository_history, base, periods, group=group, path=path)
+                    if context is not None else load_excel_history(args.repository_history, base, periods))
     else:
         timeline = excel_versions(base, args.history) if args.use_excel_history else None
     report = evaluate(
@@ -240,6 +273,7 @@ def main():
         previous_schedule=previous_schedule,
         excel_history=timeline,
         expected=read(args.expected) if args.expected else None,
+        context=context, neighbor=neighbor,
     )
     if args.expected:
         report['goal'] = goal_status(report['exact_quality'], min_positive=args.min_positive)

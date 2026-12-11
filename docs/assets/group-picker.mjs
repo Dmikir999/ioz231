@@ -1,0 +1,32 @@
+import {matchingGroups} from './groups.mjs';
+const NS='http://www.w3.org/2000/svg';
+export function createGroupPicker({$,getGroup,choose,onOpen=()=>{}}){
+ const dialog=$('groupPicker'),back=$('groupBack'),search=$('groupSearch'),list=$('groupList'),status=$('groupStatus'),toggle=$('groupToggle');
+ let required=false,busy=false;
+ function render(){
+  list.replaceChildren();
+  for(const group of matchingGroups(search.value)){
+   const button=document.createElement('button');button.type='button';button.dataset.group=group.id;button.disabled=busy;
+   const label=document.createElement('span');label.textContent=group.id;
+   const selected=!required&&getGroup()===group.id;
+   if(selected)button.setAttribute('aria-current','true');
+   const svg=document.createElementNS(NS,'svg');for(const [k,v] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(k,v);
+   const path=document.createElementNS(NS,'path');path.setAttribute('d',selected?'m5 12 4 4 10-10':'m9 4 8 8-8 8');svg.append(path);button.append(label,svg);list.append(button);
+  }
+  if(!list.children.length&&!busy)status.textContent='Группа не найдена';
+ }
+ function close(){if(!busy&&!required)dialog.close()}
+ function open(first=false){if(dialog.open)return;required=first;back.hidden=first;search.value='';status.textContent='';onOpen();render();dialog.showModal();toggle.setAttribute('aria-expanded','true');(first?$('groupPickerTitle'):back).focus({preventScroll:true})}
+ dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
+ dialog.addEventListener('close',()=>{toggle.setAttribute('aria-expanded','false');toggle.focus({preventScroll:true})});
+ toggle.addEventListener('click',()=>open());back.addEventListener('click',close);
+ search.addEventListener('input',()=>{status.textContent='';render()});
+ list.addEventListener('click',async event=>{
+  const id=event.target.closest('button[data-group]')?.dataset.group;if(!id||busy)return;
+  busy=true;search.disabled=true;back.disabled=true;status.textContent='Загрузка расписания…';dialog.setAttribute('aria-busy','true');render();
+  try{await choose(id);required=false;dialog.close()}
+  catch{status.textContent='Расписание этой группы пока недоступно. Попробуйте ещё раз или выберите другую группу.'}
+  finally{dialog.removeAttribute('aria-busy');busy=false;search.disabled=false;back.disabled=false;render();if(dialog.open)list.querySelector('button[data-group="'+id+'"]')?.focus({preventScroll:true})}
+ });
+ return {open,isOpen:()=>dialog.open};
+}
