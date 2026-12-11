@@ -1650,3 +1650,24 @@ header.schedule-header .group-toggle:active{background:var(--control-pressed)}
 #groupPickerTitle:focus,#groupSearch:focus{outline:none}
 /* Keep keyboard focus on the rounded field, not the inner text rectangle. */
 @media(hover:hover) and (pointer:fine){.group-search:has(#groupSearch:focus-visible){box-shadow:var(--floating-control-shadow),inset 0 0 0 2px var(--control-outline)}}
+
+/* Desktop: anchor menus to the fixed-height control row, not the auto-sized
+   absolute grid area (which can resolve percentages differently in WebKit). */
+@media(min-width:851px){
+ :root{--schedule-shell-width:960px}
+ header.schedule-header{max-width:var(--schedule-shell-width)}
+ header.schedule-header :is(.calendar-subject-strip,.subject-hint){
+  grid-column:auto;grid-row:auto;
+  top:calc(var(--header-action-height) + 6px);
+  right:var(--page-gutter);
+ }
+ /* The navigation row shares the timetable's container and horizontal inset.
+    Keep the centered form at its original width and vertical rhythm. */
+ .group-picker-inner{width:min(100%,var(--schedule-shell-width))}
+ .group-picker-inner > :not(.group-picker-top){
+  width:min(100%,calc(540px - var(--page-gutter) - var(--page-gutter)));
+  align-self:center;
+ }
+ .group-picker-top{position:relative;top:calc(var(--refresh-top) - max(var(--space-5),env(safe-area-inset-top)))}
+ .group-back{width:var(--control-hit);height:var(--control-hit)}
+}
