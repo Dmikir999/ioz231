@@ -35,6 +35,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
  };
  await assertOpeningFocus();
  assert.equal(await page.locator('#groupBack').isVisible(),false);
+ assert.equal(await page.locator('.group-selected-label').count(),0);
  if(capture)await page.screenshot({path:capture+'/'+name+'-group-picker.png',animations:'disabled'});
  for(const width of [320,360,390,430,768,1024,1440]){
   await page.setViewportSize({width,height:844});
@@ -57,7 +58,11 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
  assert.equal(await page.evaluate(()=>localStorage.getItem('mgpu:selectedGroup:v1')),groups[1]);
  await page.locator('#groupToggle').click();
  await dialog.waitFor({state:'visible'});
- assert.equal(await page.locator('#groupList [aria-current=true]').textContent(),groups[1]);
+ const selected=page.locator('#groupList [aria-current=true]');
+ assert.equal(await selected.getAttribute('data-group'),groups[1]);
+ assert.equal(await selected.locator('.group-selected-label').textContent(),'Выбрано');
+ assert.equal(await selected.locator('svg').count(),0);
+ assert.equal(await page.locator('#groupList button:not([aria-current=true]) svg').count(),2);
  await assertOpeningFocus();
  // A keyboard user still gets an explicit focus indicator on interactive controls.
  await page.keyboard.press('Shift+Tab');

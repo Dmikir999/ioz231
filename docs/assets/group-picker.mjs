@@ -9,9 +9,14 @@ export function createGroupPicker({$,getGroup,choose,onOpen=()=>{}}){
    const button=document.createElement('button');button.type='button';button.dataset.group=group.id;button.disabled=busy;
    const label=document.createElement('span');label.textContent=group.id;
    const selected=!required&&getGroup()===group.id;
-   if(selected)button.setAttribute('aria-current','true');
+   button.append(label);
+   if(selected){
+    button.setAttribute('aria-current','true');
+    const marker=document.createElement('span');marker.className='group-selected-label';marker.textContent='Выбрано';marker.setAttribute('aria-hidden','true');
+    button.append(marker);list.append(button);continue;
+   }
    const svg=document.createElementNS(NS,'svg');for(const [k,v] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(k,v);
-   const path=document.createElementNS(NS,'path');path.setAttribute('d',selected?'m5 12 4 4 10-10':'m9 4 8 8-8 8');svg.append(path);button.append(label,svg);list.append(button);
+   const path=document.createElementNS(NS,'path');path.setAttribute('d','m9 4 8 8-8 8');svg.append(path);button.append(svg);list.append(button);
   }
   if(!list.children.length&&!busy)status.textContent='Группа не найдена';
  }
