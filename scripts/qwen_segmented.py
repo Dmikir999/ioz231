@@ -40,7 +40,10 @@ def partition(text):
     explicit=list(re.finditer(r'(?i)(?<!\w)группа[ \t]+'+GROUP,text))
     if any(not any(m.start()<=x.start()<m.end() for m in matches) for x in explicit):return None
     preamble=text[:matches[0].start()]
-    if not PREAMBLE.fullmatch(TAG.sub('',preamble)):return None
+    header=TAG.sub('',preamble)
+    # Workbook-tab pointers are metadata, not scope or lesson facts.
+    header=re.sub(r'\(\s*вкладка\s+[\w .-]{1,24}\s*\)', '', header, flags=re.I)
+    if not PREAMBLE.fullmatch(header):return None
     sections=[]
     for i,m in enumerate(matches):
         end=matches[i+1].start() if i+1<len(matches) else len(text)
