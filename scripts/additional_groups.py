@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import hashlib
 import logging
+from dataclasses import replace
 from datetime import datetime
 from scripts.domain import TZ
 from scripts.group_context import GroupContext, GROUP_SPECS
-from scripts.import_plan import ExcelCheck, WallCheck, PreviousSnapshots, Semester, requires_fallback, outage_plan, verified_plan
+from scripts.import_plan import ExcelCheck, WallCheck, PreviousSnapshots, Semester, requires_fallback, outage_plan, verified_plan, compatible_schedule
 from scripts.storage import read_json
 from scripts.validation import validate_entries, check_import_size
 from scripts.vk_source import active_posts, in_semester, sync_history, fetch_known_posts
@@ -36,6 +37,7 @@ def plan_groups(root, config, source, periods, now, blob, primary_wall, *, force
         return [found[i] for i in ids if i in found]
     for group, slug in GROUP_PATHS.items():
         paths = paths_for(root, slug)
+        previous = semester = excel = wall = None
         try:
             base = read_json(paths['base'], {}, strict=True)
             posts = read_json(paths['posts'], {'group':group, 'items':[]}, strict=True)
@@ -75,7 +77,8 @@ def plan_groups(root, config, source, periods, now, blob, primary_wall, *, force
             history, relevant, warnings, wall_errors = known, active_posts(known, periods, context=context), [], []
             checked, ok, pending_history = False, False, None
             try:
-                if not primary_wall.checked:
+                transport_ok = primary_wall.checked if primary_wall.transport_checked is None else primary_wall.transport_checked
+                if not transport_ok:
                     raise ValueError('Shared wall unavailable')
                 history, warnings = sync_history(known, primary_wall.originals, lookup, periods,
                                                 applied_links=previous.applied_links(switching), context=context)
@@ -109,6 +112,14 @@ def plan_groups(root, config, source, periods, now, blob, primary_wall, *, force
         except (ValueError, TypeError, KeyError, OSError, RuntimeError, IndexError) as exc:
             failures.append(group)
             LOG.warning('%s: previous files preserved (%s)', group, type(exc).__name__)
+            if not required and previous is not None and semester is not None and excel is not None and wall is not None and compatible_schedule(semester, old, context=context):
+                try:
+                    fallback = outage_plan(previous, semester,
+                                           replace(excel, live=False, pending=None, errors=excel.errors+['Источник Excel: ошибка проверки расписания группы']),
+                                           replace(wall, ok=False, checked=False, pending=None), now, force)
+                    result.extend((paths[name],value) for name,value in fallback)
+                except (ValueError, KeyError, TypeError, OSError):
+                    LOG.warning('%s: сохранён исходный файл без изменений', group)
     if failures and required:
         raise RuntimeError('Unverified groups: '+', '.join(failures))
     return result

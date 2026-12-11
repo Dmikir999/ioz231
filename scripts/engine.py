@@ -7,6 +7,7 @@ import os
 import re
 from datetime import datetime, date, timezone, timedelta
 from functools import lru_cache
+from dataclasses import replace
 from pathlib import Path
 
 from scripts.xlsx_reader import parse_xlsx
@@ -16,11 +17,11 @@ from scripts.legacy_vk import detect_change, apply_changes, apply_numbered_trans
 from scripts.validation import validate_entries, check_import_size, check_times
 from scripts.storage import read_json, write_json, write_snapshots
 from scripts.import_plan import (ExcelCheck, WallCheck, PreviousSnapshots, Semester,
-                                 requires_fallback, outage_plan, verified_plan)
+                                 requires_fallback, outage_plan, verified_plan, compatible_schedule)
 from scripts.diagnostics import diagnostics
 from scripts.vk_source import (
     fetch_vk_history as fetch_vk_posts, fetch_known_posts, sync_history,
-    active_posts, retained_links, in_semester, guard_rejected_revisions,
+    active_posts, retained_links, in_semester, guard_rejected_revisions, checked_items,
 )
 from scripts.vk_excel_history import load_excel_history
 from scripts.vk_retry import retry_queue
@@ -61,7 +62,7 @@ def read_excel(base, config, source, periods, switching, now, *, workbook=None):
     try:
         # Recovery checks each candidate before returning the accepted workbook.
         @lru_cache(maxsize=1)
-        def validate(blob):
+        def validate_primary(blob):
             neighbor = []
             live,parse_warnings=parse_xlsx(blob, config['sheet'], periods, layout=config.get('layout'),
                                            neighbor_entries=neighbor)
@@ -71,10 +72,26 @@ def read_excel(base, config, source, periods, switching, now, *, workbook=None):
             if switching and parse_warnings:
                 raise ValueError('Проверьте новую таблицу: ' + '; '.join(parse_warnings[:3]))
             return live,parse_warnings,neighbor
+        def validate(blob):
+            try:
+                return validate_primary(blob)
+            except (ValueError, KeyError, TypeError, IndexError):
+                if workbook is None:
+                    raise
+                # A valid workbook may change just the primary group's layout.
+                from scripts.additional_groups import GROUP_PATHS
+                from scripts.xlsx_groups import extract_group
+                for group in GROUP_PATHS:
+                    try:
+                        extract_group(blob, group, periods)
+                        return None
+                    except (ValueError, KeyError, TypeError, IndexError):
+                        continue
+                raise
         blob=fetch_mail_xlsx(source,validate=validate)
-        live,parse_warnings,neighbor=validate(blob)
         if workbook is not None:
             workbook.append(blob)
+        live,parse_warnings,neighbor=validate_primary(blob)
         entries=live;warnings.extend(parse_warnings);source_live=True
         checksum=hashlib.sha256(blob).hexdigest()
         # Save a GROUP-ONLY cached version, never the entire XLSX of other students.
@@ -84,7 +101,7 @@ def read_excel(base, config, source, periods, switching, now, *, workbook=None):
             pending_base=new_base
             LOG.info('Updated source XLSX from Cloud Mail: %d lessons',len(entries))
     except Exception as exc:
-        if switching:
+        if switching and workbook is None:
             raise RuntimeError('Семестр не подключён. Сохранена предыдущая публикация: ' + str(exc)) from exc
         errors.append('Источник Excel: '+str(exc))
         if not entries:LOG.error('No verified baseline and Mail unavailable: %s',exc)
@@ -99,6 +116,7 @@ def read_vk(known, periods, prior_links):
     history=known
     vk_ok=False
     wall_checked=False
+    transport_checked=False
     originals=[]
     looked_up=[]
     def lookup(ids):
@@ -107,7 +125,10 @@ def read_vk(known, periods, prior_links):
         return found
     try:
         since=int(datetime.combine(periods[0][0]-timedelta(days=30), datetime.min.time(), tzinfo=TZ).timestamp())
-        originals=fetch_vk_posts(since=since)
+        originals=checked_items(fetch_vk_posts(since=since))
+        if len({p['id'] for p in originals}) != len(originals):
+            raise ValueError('Повторяющиеся публикации VK')
+        transport_checked=True
         history, history_warnings=sync_history(known, originals, lookup, periods, applied_links=prior_links)
         relevant=active_posts(history, periods)
         warnings.extend(history_warnings)
@@ -124,7 +145,7 @@ def read_vk(known, periods, prior_links):
                         'История VK изменилась или неполна', 'Разрыв страниц VK',
                         'Стена VK изменилась во время проверки',
                         'Превышен предел восстановления истории VK') else 'transport_or_validation_failure')
-    return WallCheck(history, relevant, vk_ok, wall_checked, pending_history, warnings, errors, originals, looked_up)
+    return WallCheck(history, relevant, vk_ok, wall_checked, pending_history, warnings, errors, originals, looked_up, transport_checked)
 
 
 def run(*, include_groups=False, require_groups=False):
@@ -152,11 +173,32 @@ def run(*, include_groups=False, require_groups=False):
     semester = Semester(config, source, periods, switching)
     force = os.getenv('FORCE_SNAPSHOT') == '1'
     timeline = []
-    if requires_fallback(semester, old, excel, wall):
-        files = outage_plan(previous, semester, excel, wall, now, force)
-    else:
-        timeline = load_excel_history(ROOT, pending_base or base, periods) if wall.relevant and not switching else []
-        files = verified_plan(previous, semester, excel, wall, timeline, lambda: datetime.now(TZ), force)
+    primary_failed = False
+    try:
+        if include_groups and switching and not excel.live:
+            raise RuntimeError('Не подтверждён новый семестр ИОЗ-231')
+        if requires_fallback(semester, old, excel, wall):
+            files = outage_plan(previous, semester, excel, wall, now, force)
+        else:
+            timeline = load_excel_history(ROOT, pending_base or base, periods) if wall.relevant and not switching else []
+            files = verified_plan(previous, semester, excel, wall, timeline, lambda: datetime.now(TZ), force)
+        if require_groups:
+            candidate = dict(files).get('schedule', old)
+            if not (excel.live and wall.checked and candidate.get('source_live') and candidate.get('vk_ok')):
+                raise RuntimeError('Не подтверждены оба источника ИОЗ-231')
+    except (ValueError, KeyError, TypeError, IndexError, OSError, RuntimeError, SystemExit) as exc:
+        if not include_groups or require_groups:
+            raise
+        primary_failed = True
+        LOG.warning('ИОЗ-231: обработка остановлена, продолжаем проверку других групп (%s)', type(exc).__name__)
+        files = []
+        if compatible_schedule(semester, old):
+            try:
+                files = outage_plan(previous, semester,
+                                    replace(excel, live=False, pending=None, errors=excel.errors+['Источник Excel: ошибка проверки ИОЗ-231']),
+                                    replace(wall, ok=False, checked=False, pending=None), now, force)
+            except (ValueError, KeyError, TypeError):
+                LOG.warning('ИОЗ-231: сохранён исходный файл без изменений')
 
     paths = {'base': DATA/'base.json', 'posts': DATA/'posts.json', 'schedule': DOCS/'schedule.json'}
     staged = [(paths[name], value) for name, value in files]
@@ -165,7 +207,7 @@ def run(*, include_groups=False, require_groups=False):
         staged.extend(plan_groups(ROOT, config, source, periods, now, workbook[0] if workbook else None,
                                   wall, force=force, required=require_groups, primary_entries=excel.entries if excel.live and not excel.warnings else ()))
     write_snapshots(staged)
-    if path := os.getenv('VK_OBSERVATION_PATH'):
+    if not primary_failed and (path := os.getenv('VK_OBSERVATION_PATH')):
         from scripts.vk_observation import write_observation
         try:
             write_observation(path, started=now, revision=os.environ.get('VK_IMPORT_REVISION', ''),

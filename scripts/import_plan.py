@@ -72,6 +72,7 @@ class WallCheck:
     errors: list
     originals: tuple | list = ()
     looked_up: tuple | list = ()
+    transport_checked: bool | None = None
 
 
 def compatible_schedule(semester, old, *, context=DEFAULT_CONTEXT):

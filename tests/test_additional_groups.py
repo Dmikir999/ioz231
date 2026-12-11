@@ -75,3 +75,29 @@ class AdditionalGroupsTests(unittest.TestCase):
             result,notices,links=apply_verified_changes(base,[bulletin],PERIODS,context=mismatch)
             self.assertEqual(result,base)
             self.assertFalse(links)
+
+    def test_primary_history_failure_does_not_block_independent_groups(self):
+        wall=WallCheck([],[],False,False,None,[],[],[post('#ИОЗ-232 — сегодня занятие доц. Нидерман на VII паре пройдёт в ауд. 3509.')],[],True)
+        with tempfile.TemporaryDirectory() as d, patch('scripts.additional_groups.extract_group',side_effect=extract):
+            files=plan_groups(Path(d),CONFIG,SOURCE,PERIODS,NOW,b'workbook',wall,required=True,force=True)
+            data={p.name:v for p,v in files if p.parent.name=='schedules'}
+            self.assertEqual(data['ioz232.json']['entries'][0]['room'],'3509')
+            self.assertEqual(data['iyaz231.json']['entries'][0]['room'],'3406')
+
+    def test_one_group_import_failure_preserves_its_snapshot_without_blocking_peer(self):
+        wall=WallCheck([],[],True,True,None,[],[],[],[])
+        def one_group(blob,group,periods):
+            if group=='ИОЗ-232':raise ValueError('broken column')
+            return extract(blob,group,periods)
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            with patch('scripts.additional_groups.extract_group',side_effect=extract):
+                write_snapshots(plan_groups(root,CONFIG,SOURCE,PERIODS,NOW,b'workbook',wall,required=True,force=True))
+            with patch('scripts.additional_groups.extract_group',side_effect=one_group):
+                files=plan_groups(root,CONFIG,SOURCE,PERIODS,NOW,b'workbook',wall,force=True)
+                write_snapshots(files)
+            first=read_json(root/'docs'/'schedules'/'ioz232.json',{})
+            second=read_json(root/'docs'/'schedules'/'iyaz231.json',{})
+            self.assertFalse(first['source_live'])
+            self.assertTrue(second['source_live'])
+            self.assertEqual(first['entries'],[row('ИОЗ-232')])
