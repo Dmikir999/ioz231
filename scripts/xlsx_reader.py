@@ -140,6 +140,61 @@ DEFAULT_LAYOUT = {
 }
 
 
+def parallel_electives(row_lessons, neighbor_content, day, start, end, rowno,
+                       warnings, periods, sheet, elective_pairs, *, group=GROUP,
+                       identify=None):
+    """Complete only explicitly configured alternatives in the same Excel row.
+
+    Both dates, times and lesson kinds must agree. Parse the borrowed cell for
+    the target group, respecting explicit group restrictions. Existing lesson
+    IDs are preserved; callers may supply their normal ID transformation.
+    """
+    def key(entry):
+        return (entry['date'], entry['time'], entry['end'], entry['kind'],
+                entry['subject'].casefold())
+
+    anchors = {}
+    existing = {}
+    for entry in row_lessons:
+        k = key(entry)
+        if k in existing:
+            raise ValueError('Неоднозначное занятие по выбору в строке Excel')
+        existing[k] = entry
+        alternative = elective_pairs.get(k[-1])
+        if alternative:
+            anchors[(*k[:-1], alternative)] = entry
+    additions = []
+    matched = set()
+    if not anchors:
+        return additions
+    for segment in _segments(neighbor_content):
+        title = TYPE_RX.split(segment, maxsplit=1)[0].strip(' ,.;')
+        if title.casefold() not in elective_pairs.values():
+            continue
+        for other in _expand_segment(segment, day, start, end, rowno,
+                                     warnings, periods, group):
+            k = key(other)
+            first = anchors.get(k)
+            if first is None:
+                continue
+            if k in matched:
+                raise ValueError('Повтор параллельного занятия в соседней колонке Excel')
+            matched.add(k)
+            other['source_sheet'] = sheet
+            if identify is not None:
+                other['id'] = identify(other)
+            current = existing.get(k)
+            if current is not None:
+                if any(current.get(field) != other.get(field)
+                       for field in ('teacher', 'room', 'id')):
+                    raise ValueError('Противоречивые данные параллельного занятия')
+                other = current
+            else:
+                additions.append(other)
+            other['parallel_id'] = first['parallel_id'] = first['id']
+    return additions
+
+
 def parse_xlsx(blob:bytes, sheet, periods, layout=None, *, neighbor_entries=None):
     layout={**DEFAULT_LAYOUT, **(layout or {})}
     header=layout['header_row']
@@ -190,20 +245,9 @@ def parse_xlsx(blob:bytes, sheet, periods, layout=None, *, neighbor_entries=None
                 item['source_sheet'] = sheet
             row_lessons.extend(items)
         lessons.extend(row_lessons)
-        # Only this confirmed elective is shared with the neighbouring column.
-        shared = {(e['date'], e['kind'], elective_pairs[e['subject'].casefold()]): e for e in row_lessons
-                  if e['subject'].casefold() in elective_pairs}
-        if shared:
-            for seg in _segments(row.get(neighbor_col, '')):
-                title = TYPE_RX.split(seg, maxsplit=1)[0].strip(' ,.;')
-                if title.casefold() not in elective_pairs.values():
-                    continue
-                for other in _expand_segment(seg, day, start, end, rowno, warnings, periods):
-                    first = shared.get((other['date'], other['kind'], title.casefold()))
-                    if first:
-                        other['source_sheet'] = sheet
-                        other['parallel_id'] = first['parallel_id'] = first['id']
-                        lessons.append(other)
+        lessons.extend(parallel_electives(
+            row_lessons, row.get(neighbor_col, ''), day, start, end, rowno,
+            warnings, periods, sheet, elective_pairs))
     unique={}
     for e in lessons:
         # An identical lesson can be repeated in the XLSX only because of technical overlap;
