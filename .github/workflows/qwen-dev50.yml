@@ -1,0 +1,82 @@
+name: Qwen paired 50-case development (no deploy)
+on:
+  push:
+    branches: [experiment/qwen-diagnostics-20261211]
+    paths:
+      - 'scripts/qwen_dev50.py'
+      - 'scripts/qwen_semantic_v2.py'
+      - 'tests/fixtures/qwen_dev50_2024.json'
+      - 'tests/fixtures/qwen_library_v2.json'
+      - '.github/workflows/qwen-dev50.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: qwen-dev50
+  cancel-in-progress: true
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/experiment/qwen-diagnostics-20261211'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        mode: [fixed, rag]
+        shard: [0, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Regression tests
+        run: python -m unittest discover -s tests -q
+      - uses: actions/cache@v4
+        with:
+          path: ~/qwen35-weights
+          key: qwen35-4b-q4km-217002fa-v1
+      - name: Download and verify official weights and CPU runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ~/qwen35-weights "$RUNNER_TEMP/llama"
+          cd ~/qwen35-weights
+          f=Qwen3.5-4B-Q4_K_M.gguf
+          if [ ! -f "$f" ]; then
+            curl --fail --location --retry 2 --max-time 480 "https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d97/$f" -o "$f.tmp"
+            mv "$f.tmp" "$f"
+          fi
+          echo "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14  $f" | sha256sum -c -
+          cd "$RUNNER_TEMP/llama"
+          curl --fail --location --retry 2 --max-time 120 https://github.com/ggml-org/llama.cpp/releases/download/b13159/llama-b13159-bin-ubuntu-x64.tar.gz -o runtime.tgz
+          echo 'db9074474e106a968d025f20161c5b259941463a9c7085ff50207d4b07c65a8d  runtime.tgz' | sha256sum -c -
+          tar -xzf runtime.tgz
+      - name: Run bounded CPU inference on real development fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary="$(find "$RUNNER_TEMP/llama" -type f -name llama-server -print -quit)"
+          test -n "$binary"
+          export LD_LIBRARY_PATH="$(dirname "$binary")"
+          "$binary" -m "$HOME/qwen35-weights/Qwen3.5-4B-Q4_K_M.gguf" --host 127.0.0.1 --port 8089 -t 4 -c 8192 -np 1 -ngl 0 > "$RUNNER_TEMP/qwen-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 90); do
+            kill -0 "$server"
+            if curl -fsS --max-time 2 http://127.0.0.1:8089/health >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS --max-time 2 http://127.0.0.1:8089/health
+          python -m scripts.qwen_dev50 --mode ${{ matrix.mode }} --shard ${{ matrix.shard }} --output "$RUNNER_TEMP/qwen-dev50-report.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qwen-dev50-${{ matrix.mode }}-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/qwen-dev50-report.json
+            ${{ runner.temp }}/qwen-server.log
+          if-no-files-found: warn
+          retention-days: 7
