@@ -79,7 +79,7 @@ def extract_group(blob, group, periods, *, minimum=40):
     day_col, = day_cols
     time_col, = time_cols
     last_time_row = max(n for n,row in rows.items() if n>header and TIME_RX.search(_norm(row.get(time_col,''))))
-    warnings = []; entries = []; slots = {}; day = None; start = end = ''
+    warnings = []; entries = []; slots = {}; observed_times = set(); day = None; start = end = ''
     for rownum,row in sorted(rows.items()):
         if rownum<=header:
             continue
@@ -95,13 +95,15 @@ def extract_group(blob, group, periods, *, minimum=40):
             start,end = f'{sh:02d}:{sm:02d}',f'{eh:02d}:{em:02d}'
             if start>=end:
                 raise ValueError('Некорректный интервал пары')
+            observed_times.add(text)
             label = PAIR_LABEL.fullmatch(text[:match.start()].strip())
             number = None
             if label:
                 token=label[1].upper()
                 number=ROMAN.get(token,int(token) if token.isdigit() else None)
-            elif sheet.casefold()=='4иоз' and group.startswith('ИОЗ-'):
-                # The original importer already verifies this teaching grid.
+            else:
+                # Recognize the university's existing confirmed pair grid only
+                # by exact start AND end times, never by row position.
                 number=next((n for n,interval in DEFAULT_CONTEXT.pairs.items() if interval==(start,end)),None)
             if number:
                 if number in slots and slots[number]!=(start,end):
@@ -131,6 +133,8 @@ def extract_group(blob, group, periods, *, minimum=40):
     if warnings:
         raise ValueError(f'{group}: '+ '; '.join(warnings[:5]))
     entries=validate_entries(entries,periods,group=group)
+    import logging
+    logging.getLogger('ioz231').info('%s: исходные интервалы %s; подтверждённые пары %s', group, sorted(observed_times), slots)
     if not slots:
         raise ValueError(f'{group}: не подтверждена сетка номеров пар')
     if len(entries)<minimum:

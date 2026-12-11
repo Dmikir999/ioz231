@@ -25,6 +25,11 @@ class GroupExcelTests(unittest.TestCase):
         rows={**ROWS,9:{**ROWS[9],'D':'_____________ директор ИГН В.В. Кириллов'}}
         with patch('scripts.xlsx_groups.sheet_names',return_value=['4иоз']),patch('scripts.xlsx_groups._sheet_rows',return_value=rows):
             with self.assertRaises(ValueError):extract_group(b'x','ИОЗ-232',PERIODS,minimum=1)
+    def test_unlabelled_known_pair_intervals(self):
+        rows={n:{**row, 'B':row['B'].split(' ',1)[1]} if 'B' in row else row for n,row in ROWS.items()}
+        with patch('scripts.xlsx_groups.sheet_names',return_value=['4ияз']),patch('scripts.xlsx_groups._sheet_rows',return_value=rows):
+            _,context,_=extract_group(b'x','ИЯЗ-231',PERIODS,minimum=1)
+            self.assertEqual(context.slots,{5:'15:40',6:'17:10'})
     def test_only_explicit_merge(self):
         self.assertEqual(group_cell(ROWS,set(),9,'D'),'')
         self.assertEqual(group_cell(ROWS,{'C9:D9'},9,'D'),ROWS[9]['C'])
