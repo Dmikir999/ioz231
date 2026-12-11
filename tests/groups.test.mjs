@@ -4,6 +4,7 @@ import {GROUPS,readGroup,saveGroup,matchingGroups} from '../docs/assets/groups.m
 import {usableSchedule} from '../docs/assets/data.mjs';
 import {createScheduleLoader} from '../docs/assets/schedule-loader.mjs';
 import fs from 'node:fs';
+import {execFileSync} from 'node:child_process';
 const original=JSON.parse(fs.readFileSync(new URL('../docs/schedule.json',import.meta.url),'utf8'));
 function snapshot(group){return {...original,group,entries:original.entries.map(e=>({...e,group}))}}
 test('group validation rejects mixed snapshots',()=>{
@@ -22,4 +23,9 @@ test('obsolete response cannot replace another group',async()=>{
  const loader=createScheduleLoader({view,getGroup:()=>group,getSchedule:()=>value,setSchedule:v=>value=v,getRefreshError:()=>error,setRefreshError:v=>error=v,request:id=>id==='ИОЗ-231'?new Promise(r=>resolveOld=r):Promise.resolve(snapshot(id))});
  const old=loader.load();loader.invalidate();group='ИОЗ-232';assert.equal(await loader.load(),true);
  resolveOld(snapshot('ИОЗ-231'));assert.equal(await old,false);assert.equal(value.group,'ИОЗ-232');assert.equal(error,false);
+});
+
+test('frontend and backend group registries match',()=>{
+ const backend=JSON.parse(execFileSync('python3',['-c','import json;from scripts.group_context import GROUP_SPECS;print(json.dumps(GROUP_SPECS))'],{encoding:'utf8'}));
+ assert.deepEqual(GROUPS.map(g=>({id:g.id,path:g.path})),Object.entries(backend).map(([id,spec])=>({id,path:id==='ИОЗ-231'?'./schedule.json':'./schedules/'+spec.slug+'.json'})));
 });

@@ -6,25 +6,30 @@ const groups=['ИОЗ-231','ИОЗ-232','ИЯЗ-231'];
 const slugs=['schedule.json','schedules/ioz232.json','schedules/iyaz231.json'];
 const url='http://127.0.0.1:8000/';
 const requested=process.env.BROWSER_ENGINE;
+const real=process.env.REAL_GROUPS==='1';
+const snapshots=real?slugs.map(path=>JSON.parse(fs.readFileSync(new URL('../docs/'+path,import.meta.url),'utf8'))):[];
+const capture=process.env.BROWSER_SCREENSHOTS;
+if(capture)fs.mkdirSync(capture,{recursive:true});
 for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n])=>!requested||requested===n)){
  const browser=await engine.launch();
  try{
  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
  await ctx.addInitScript(()=>{localStorage.setItem('mgpu-install-opt-out-v1','1');localStorage.setItem('ioz231:subjectFilterCoachSeen:v1','1')});
  const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
- let fail=false;
+ let fail=false,offline=false;
  // Synthetic responses deliberately isolate frontend behavior from network and real-data tests.
  for(let i=0;i<groups.length;i++){
   const group=groups[i];
   await ctx.route('**/'+slugs[i]+'?*',route=>{
-   if(fail&&i===2)return route.fulfill({status:503,body:'unavailable'});
-   const data={...fixture,group,entries:fixture.entries.map(e=>({...e,group,subject:group+' '+e.subject}))};
+   if(offline||fail&&i===2)return route.fulfill({status:503,body:'unavailable'});
+   const data=real?snapshots[i]:{...fixture,group,entries:fixture.entries.map(e=>({...e,group,subject:group+' '+e.subject}))};
    return route.fulfill({json:data});
   });
  }
  await page.goto(url);
  const dialog=page.locator('#groupPicker');await dialog.waitFor({state:'visible'});
  assert.equal(await page.locator('#groupBack').isVisible(),false);
+ if(capture)await page.screenshot({path:capture+'/'+name+'-group-picker.png',animations:'disabled'});
  for(const width of [320,360,390,430,768,1024,1440]){
   await page.setViewportSize({width,height:844});
   const dims=await dialog.evaluate(el=>({scroll:el.scrollWidth,width:el.clientWidth,buttons:[...el.querySelectorAll('#groupList button')].map(b=>b.getBoundingClientRect().height)}));
@@ -55,7 +60,14 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
  assert.equal(await dialog.isVisible(),false);
  await page.locator('#groupToggle').click();await page.locator('#groupList button').first().click();await dialog.waitFor({state:'hidden'});
  assert.equal(await page.locator('#activeGroup').textContent(),groups[0]);
+ // Cached switching must succeed when the source becomes unavailable.
+ offline=true;await page.locator('#groupToggle').click();await page.locator('#groupList button').nth(1).click();await dialog.waitFor({state:'hidden'});
+ assert.equal(await page.locator('#activeGroup').textContent(),groups[1]);
+ assert.match(await page.locator('#banner').textContent(),/последняя сохранённая версия/);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('mgpu:selectedGroup:v1')),groups[1]);
+ if(capture)await page.screenshot({path:capture+'/'+name+'-cached-group.png',animations:'disabled'});
  assert.deepEqual(errors,[]);
+ console.log(name+' group switching passed ('+(real?'real':'synthetic')+' snapshots)');
  await ctx.close();
  }finally{await browser.close()}
 }

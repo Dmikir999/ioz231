@@ -7,7 +7,9 @@ on:
       - 'docs/index.html'
       - 'docs/sw.js'
       - 'docs/mgpu-install.js'
-      - 'tests/browser-smoke.mjs'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'semester.json'
       - 'scripts/build_site.py'
       - '.github/workflows/checks.yml'
   pull_request:
@@ -95,6 +97,21 @@ jobs:
         run: python -m scripts.engine
       - name: Validate actual snapshots
         run: node --test tests/group-snapshots.test.mjs
+      - name: Build with actual group snapshots
+        run: python -m scripts.build_site
+      - name: Install browser test runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+      - name: Test actual schedules and cached offline switching
+        env:
+          REAL_GROUPS: '1'
+          BROWSER_SCREENSHOTS: real-group-screenshots
+        run: |
+          python -m http.server 8000 --directory _site > /tmp/real-groups-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          node tests/group-browser.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: verified-group-snapshots
@@ -103,3 +120,54 @@ jobs:
             data/groups/**/*.json
           if-no-files-found: error
           retention-days: 7
+
+  seed-verified-groups:
+    # One-time bootstrap only, after both real-source and regression gates.
+    # No production writes, no secrets, no force push, no fork execution.
+    needs: [checks, real-groups]
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/group-selection'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Check whether bootstrap is required
+        id: seed
+        run: |
+          if [ -f docs/schedules/ioz232.json ] && [ -f docs/schedules/iyaz231.json ] && [ -f data/groups/ioz232/base.json ] && [ -f data/groups/iyaz231/base.json ] && [ -f data/groups/ioz232/posts.json ] && [ -f data/groups/iyaz231/posts.json ]; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.seed.outputs.needed == 'true'
+        with:
+          name: verified-group-snapshots
+          path: verified-input
+      - uses: actions/setup-node@v4
+        if: steps.seed.outputs.needed == 'true'
+        with:
+          node-version: '22'
+      - name: Validate and commit only the six verified snapshot files
+        if: steps.seed.outputs.needed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=(docs/schedules/ioz232.json docs/schedules/iyaz231.json data/groups/ioz232/base.json data/groups/ioz232/posts.json data/groups/iyaz231/base.json data/groups/iyaz231/posts.json)
+          for file in "${files[@]}"; do
+            test -f "verified-input/$file"
+            test ! -L "verified-input/$file"
+            mkdir -p "$(dirname "$file")"
+            cp -- "verified-input/$file" "$file"
+          done
+          node --test tests/group-snapshots.test.mjs
+          git add -- "${files[@]}"
+          git config user.name "ioz231-bot"
+          git config user.email "ioz231-bot@users.noreply.github.com"
+          if ! git diff --cached --quiet; then
+            git commit -m "Seed verified schedules for ИОЗ-232 and ИЯЗ-231"
+            git push origin HEAD:refs/heads/feature/group-selection
+          fi

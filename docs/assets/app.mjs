@@ -314,6 +314,7 @@ const groupPicker=createGroupPicker({$,getGroup:()=>activeGroup,onOpen:()=>{setV
   const incoming=await fetchSchedule(group);
   if(!usableSchedule(incoming,group))throw Error('Invalid group snapshot');
   if(!next||!isOlderSchedule(incoming,next))next=incoming;
+  else offline=true;
  }catch(error){if(!next)throw error;offline=true}
  if(!usableSchedule(next,group))throw Error('Missing group data');
  scheduleLoader.invalidate();cancelCalendarAnimations();cancelLessonMotion();clearWeekMotion();

@@ -39,7 +39,7 @@ jobs:
       - name: Проверить JavaScript и контракт данных
         run: |
           for file in docs/assets/*.mjs; do node --check "$file" || exit 1; done
-          node --test tests/frontend.test.mjs tests/groups.test.mjs
+          node --test tests/frontend.test.mjs tests/groups.test.mjs tests/group-snapshots.test.mjs
 
   update:
     needs: check

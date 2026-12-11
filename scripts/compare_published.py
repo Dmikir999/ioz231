@@ -5,6 +5,7 @@ import re
 import sys
 from urllib.request import Request, urlopen
 from time import time
+from scripts.group_context import GROUP_SPECS
 
 SITE=Path(__file__).resolve().parent.parent/'_site'
 PUBLIC='https://dmikir999.github.io/ioz231/'
@@ -32,8 +33,11 @@ def main():
         same=matches((SITE/'index.html').read_text(encoding='utf-8'),
                      (SITE/'schedule.json').read_bytes(),
                      fetch('index.html').decode('utf-8'),fetch('schedule.json'))
-        for path in sorted((SITE/'schedules').glob('*.json')):
-            same = same and json.loads(path.read_bytes()) == json.loads(fetch('schedules/'+path.name))
+        for group, spec in GROUP_SPECS.items():
+            if group == 'ИОЗ-231':
+                continue
+            relative = 'schedules/'+spec['slug']+'.json'
+            same = same and json.loads((SITE/relative).read_bytes()) == json.loads(fetch(relative))
     except (OSError, ValueError, UnicodeError):
         same=False
     print('Published build and data match' if same else 'Publication needed')
