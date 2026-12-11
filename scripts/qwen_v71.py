@@ -183,7 +183,7 @@ def explicit_multi(post,a):
         # date and slot roles rather than requiring a single date.
         a1,a2=m.groups()
         ds1=lang.date_values(a1,post['date']);ds2=lang.date_values(a2,post['date'])
-        return (set(ds1)==set(o['старые даты']) and set(ds2)==set(o['новые даты']) and len(ds2)==1 and
+        return (set(ds1)==set(o['старые даты']) and set(ds2)==set(o['новые даты']) and (len(ds2)==1 or (not o.get('старые пары') and not o.get('новые пары') and not o.get('аудитории'))) and
                 set(lang.pair_numbers(lang.normalize(a1)))==set(o.get('старые пары',[])) and
                 set(lang.pair_numbers(lang.normalize(a2)))==set(o.get('новые пары',[])) and len(o.get('преподаватели',[]))==1)
     except (ValueError,TypeError,KeyError):return False
@@ -201,6 +201,38 @@ def baseline_candidate(post,raw,a):
     explicit=explicit and not any(re.search(r'противореч|условн|неясн|подгрупп|преподавател.*не',f,re.I) for f in flags)
     return a,clean or explicit
 
+
+def group_room_header(post,base):
+    """Recognize only a single explicitly dated group-wide room notice.
+    This is a semantic interpretation, not permission to move every class."""
+    if not base or base['статус']!='изменение' or len(base['операции'])!=1:return None
+    o=base['операции'][0]
+    if o['тип']!='аудитория' or len(o.get('группы',[]))!=1 or o.get('преподаватели') or len(o.get('старые даты',[]))!=1 or len(o.get('аудитории',[]))!=1:return None
+    if o.get('старые пары') or o.get('подгруппы') or o.get('новые даты'):return None
+    body=post['text'].strip()
+    m=re.fullmatch(r'^[^\w#]*изменение\s+аудиторий\s+на\s+(?P<day>[^:\n]+):\s*(?P<group>#'+v6.GROUP+r')\s*[-—–]\s*занятия\s+(?:пройдут\s+)?в\s+ауд\.\s*(?P<room>\d{3,5}[А-Яа-я]?)\s*[.!]?',body,re.I)
+    if not m:return None
+    try:
+        if lang.date_values(m['day'],post['date'])!=o['старые даты'] or group(m['group'])!=group(o['группы'][0]) or m['room']!=o['аудитории'][0]:return None
+        return base if covered(post,base) else None
+    except (ValueError,TypeError,KeyError):return None
+
+def same_sequence_transfer(post,base):
+    """Preserve explicit source/destination groups and sequence as a constraint.
+    No source pair numbers inferred. Actual mapping still needs Excel."""
+    if not base or len(base['операции'])!=1:return None
+    o=base['операции'][0]
+    if o['тип']!='перенос' or len(o.get('старые даты',[]))!=1 or len(o.get('новые даты',[]))!=1 or len(o.get('преподаватели',[]))!=1:return None
+    if not re.search(r'\bв\s+той\s+же\s+последовательности\b',post['text'],re.I):return None
+    # Match the complete source and destination arms, including the plural subgroup header.
+    m=re.fullmatch(r'[^\w#]*#'+v6.GROUP+r'\s*,\s*подгрупп[ыа]\s+\d+(?:\s*(?:,|и)\s*\d+)*\s*[-—–]\s*(?P<lesson>.+?)\s+перен[её]с\w*\s+со?\s+(?P<src>.+?)\s+на\s+(?P<dst>.+?)\s+в\s+той\s+же\s+последовательности\s*(?:,\s*(?P<room>ауд\.\s*\d{3,5}[А-Яа-я]?))?\s*[.!]?',post['text'].strip(),re.I)
+    if not m or not re.fullmatch(v6.LESSON_ID,lang.normalize(m['lesson']),re.I):return None
+    try:
+        src=v6.slot_phrase(m['src'],post['date'],need_date=True);dst=v6.slot_phrase(m['dst']+(' '+m['room'] if m['room'] else ''),post['date'],need_date=True)
+        if not src or not dst or src[0]!=o['старые даты'] or dst[0]!=o['новые даты'] or src[1]!=o.get('старые пары',[]) or dst[1]!=o.get('новые пары',[]) or dst[2]!=o.get('аудитории',[]):return None
+        return base if covered(post,base) else None
+    except (ValueError,TypeError,KeyError):return None
+
 def candidates(post,raw,base):
     a=admin(post)
     if a and a['статус']=='нет замены':return [a],0,'explicit status'
@@ -215,6 +247,8 @@ def candidates(post,raw,base):
         if safe:trusted.append(k)
     separated=split_destinations(post)
     if separated:return [separated],0,'explicit destination mapping'
+    explicit=group_room_header(post,base) or same_sequence_transfer(post,base)
+    if explicit:return [explicit],0,'explicit scoped interpretation; application still requires Excel'
     b,safe=baseline_candidate(post,raw,base)
     add(b,safe,'baseline')
     try:
@@ -316,13 +350,13 @@ def request(post,prompt,payload,schema,mode,library,limit):
     try:return json.loads(meta['raw']),meta
     except (ValueError,TypeError):return None,meta
 
-def choose(post,pool,reports,mode,library):
+def choose(post,pool,reports,mode,library,context=None):
     order=list(range(len(pool)))
     if mode=='reverse' or (mode in ('improved','thinking') and int(hashlib.sha256(str(post.get('id',post['text'])).encode()).hexdigest(),16)%2):order.reverse()
     ids=[str(i+1) for i in range(len(order))]
     schema={'type':'object','required':['choice'],'additionalProperties':False,'properties':{'choice':{'type':'string','enum':['review',*ids]}}}
     payload={'published':datetime.fromtimestamp(post['date'],TZ).date().isoformat(),'text':post['text'],
-             'choices':{i:{'answer':pool[j],'excel':reports[j]} for i,j in zip(ids,order)}}
+             'choices':{i:{'answer':pool[j],'excel':reports[j]} for i,j in zip(ids,order)},'excel_context':context or {'status':'unknown','rows':[]}}
     a,meta=request(post,OLD_PROMPT if mode in ('legacy','reverse') else CHOICE_PROMPT,payload,schema,mode,library,96)
     meta['order']=order
     if type(a) is not dict or set(a)!={'choice'} or a['choice'] not in ids:return None,meta
@@ -394,6 +428,9 @@ def relate(post,mode,library,context=None):
         return r,meta
     except (ValueError,TypeError,KeyError) as e:meta['validation_error']=str(e);return None,meta
 
+def literal_constraints(post):
+    return [m.group() for m in SCOPE.finditer(outside_quotes(post['text']))]
+
 def infer(post,*,library=(),snapshots=(),mode='improved',offline=False,choice_fn=choose,relation_fn=relate):
     post=v6.source_post(post)
     raw,base=baseline_info(post)
@@ -403,13 +440,13 @@ def infer(post,*,library=(),snapshots=(),mode='improved',offline=False,choice_fn
     reports=[screen(post,a,snapshots) for a in pool]
     context=excel_context(post,snapshots)
     result={'baseline_raw':raw,'baseline_projection':base,'candidates':pool,'candidate_excel':reports,
-            'segments':semantic_parts(post),'excel_context':context,'reason':reason,'model_calls':0,'model_meta':{},'rich':None,'accepted_for_application':False}
+            'segments':semantic_parts(post),'excel_context':context,'explicit_constraints':literal_constraints(post),'reason':reason,'model_calls':0,'model_meta':{},'rich':None,'accepted_for_application':False}
     selected=None
     if idx is not None:selected=pool[idx];result['route']='deterministic'
     elif len(pool)>1 and not offline:
         result['model_calls']+=1
         try:
-            i,meta=choice_fn(post,pool,reports,mode,library);result['model_meta']['choice']=meta
+            i,meta=choice_fn(post,pool,reports,mode,library,context);result['model_meta']['choice']=meta
             if type(i) is int and 0<=i<len(pool):selected=pool[i];result['route']='choice'
         except Exception as e:result['model_meta']['choice_error']=type(e).__name__
     # When all supplied interpretations are insufficient, use IDs, not

@@ -13,12 +13,17 @@ def main():
     p.add_argument('--mode',choices=['offline','legacy','reverse','improved','thinking','v6'],required=True)
     p.add_argument('--shards',type=int,default=1);p.add_argument('--shard',type=int,default=0)
     p.add_argument('--snapshot',type=Path,action='append',default=[])
+    p.add_argument('--library',type=Path,help='Optional expanded development library; do not use on its own evaluation IDs')
     a=p.parse_args()
     cases=json.loads(a.fixture.read_text())['cases']
     # Previous archive labels are development-only; never add evaluation cases.
     library=json.loads(Path('tests/fixtures/qwen_library_v3.json').read_text())['examples']
     library+= [c for c in json.loads(Path('tests/fixtures/qwen_dev50_2024.json').read_text())['cases'] if not c.get('unsupported')]
-    library=list({x['id']:x for x in library if x['id'] not in {c['id'] for c in cases}}.values())
+    if a.library:library=json.loads(a.library.read_text())['examples']
+    from scripts.qwen_v71 import valid
+    excluded={c['id'] for c in cases}
+    library=list({x['id']:x for x in library if x['id'] not in excluded and valid(x,x['expected'])}.values())
+    print('V71_LIBRARY',json.dumps({'used':len(library),'expanded':bool(a.library),'excluded_eval_ids':len(excluded)},ensure_ascii=False),flush=True)
     snapshots=[json.loads(path.read_text()) for path in a.snapshot]
     rows=[]
     for c in cases[a.shard::a.shards]:

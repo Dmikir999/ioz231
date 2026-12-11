@@ -41,7 +41,7 @@ class V7Tests(unittest.TestCase):
     def test_excel_before_model_and_relations_fallback(self):
         post=p('#ИОЗ_231 — 05.05 занятия доц. Иванова пройдут на V паре, ауд. 3205.')
         seen=[]
-        def choice(post,pool,reports,mode,library):
+        def choice(post,pool,reports,mode,library,context):
             self.assertEqual(len(pool),len(reports));seen.append(True);return None,{}
         def rel(*args):return None,{}
         r=infer(post,choice_fn=choice,relation_fn=rel)
@@ -87,3 +87,22 @@ class V7Tests(unittest.TestCase):
         wrong={'статус':'изменение','операции':[dict(a,аудитории=['3305']),dict(b,аудитории=['3205'])]}
         self.assertEqual(field_counts(case,json.dumps(wrong))['room']['tp'],0)
         self.assertEqual(field_counts(case,json.dumps(case['expected']))['room']['tp'],2)
+
+    def test_previously_correct_offline_preserved(self):
+        from pathlib import Path
+        from scripts.qwen_v4_benchmark import safe_score
+        ids={18867,18535,20235,20044,20279,18822,18669,18510,18991,18828,19757,19682,19272,18668,19619,19683,19212,19993,19939,19077,19083,18856,19323,20374,20515,20508,20236,19617,19890,19800,19103,19467,19338,18864,20393,19136,19219,20182,19151}
+        cases=[c for name in ('qwen_v62_new40.json','qwen_v7_new30.json') for c in json.loads((Path('tests/fixtures')/name).read_text())['cases'] if c['id'] in ids]
+        self.assertEqual(len(cases),39)
+        for c in cases:
+            with self.subTest(id=c['id']):self.assertTrue(safe_score(c,infer(c,offline=True)))
+    def test_recovered_live_regressions_and_sequence(self):
+        from pathlib import Path
+        from scripts.qwen_v4_benchmark import safe_score
+        cases={c['id']:c for c in json.loads(Path('tests/fixtures/qwen_v7_new30.json').read_text())['cases']}
+        for i in (19911,20088,20021):
+            with self.subTest(id=i):
+                r=infer(cases[i],offline=True)
+                self.assertTrue(safe_score(cases[i],r),r)
+                self.assertFalse(r['accepted_for_application'])
+        self.assertIn('в той же последовательности',infer(cases[20021],offline=True)['explicit_constraints'])
