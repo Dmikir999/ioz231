@@ -43,3 +43,16 @@ class NarrowTests(unittest.TestCase):
                 self.assertEqual(r['model_calls'],1)
             r=v8.infer(c,use_qwen=True,ask_fn=lambda *args:(1,{}))
             self.assertEqual(json.loads(r['reply']),b)
+
+    def test_role_question_preserves_all_facts(self):
+        a=v71.env('изменение',[{'тип':'назначение','группы':['ИОЗ-231'],'новые даты':['2026-12-01'],'новые пары':[1],'аудитории':['3301'],'преподаватели':['Иванова']}])
+        b=v71.env('изменение',[{'тип':'аудитория','группы':['ИОЗ-231'],'старые даты':['2026-12-01'],'старые пары':[1],'аудитории':['3301'],'преподаватели':['Иванова']}])
+        self.assertEqual(v8.make_question([a,b])['field'],'роль занятия')
+        b['операции'][0]['старые пары']=[2]
+        self.assertIsNone(v8.make_question([a,b]))
+    def test_local_scope_question(self):
+        a=v71.env('изменение',[{'тип':'назначение','преподаватели':['Иванова'],'аудитории':['3301']},{'тип':'назначение','преподаватели':['Петрова'],'аудитории':[]}])
+        b=json.loads(json.dumps(a));b['операции'][0]['аудитории']=[];b['операции'][1]['аудитории']=['3301']
+        self.assertEqual(v8.question([a,b])['field'],'аудитории')
+        b['операции'][1]['аудитории']=['3302']
+        self.assertIsNone(v8.question([a,b]))
