@@ -1616,7 +1616,7 @@ header.schedule-header .group{grid-column:1/-1;grid-row:3;margin:0}
 header.schedule-header .calendar-subject-strip,header.schedule-header .subject-hint{grid-row:1;top:calc(100% + 6px)}
 header.schedule-header .group-toggle:active{background:var(--control-pressed)}
 @media(hover:hover) and (pointer:fine){header.schedule-header .group-toggle:hover{background:var(--control-hover)}}
-.group-toggle:focus-visible,.group-picker :is(button,input):focus-visible{outline:2px solid var(--focus-ink);outline-offset:2px}
+.group-toggle:focus-visible,.group-picker button:focus-visible{outline:2px solid var(--focus-ink);outline-offset:2px}
 .group-picker:not([open]),.group-picker [hidden]{display:none!important}
 .group-picker{position:fixed;inset:0;width:100%;max-width:none;height:100%;max-height:none;height:100dvh;margin:0;border:0;border-radius:0;padding:0;background:var(--app-bg);color:var(--ink);box-sizing:border-box;overflow:auto;overscroll-behavior:contain}
 .group-picker::backdrop{background:var(--app-bg)}
@@ -1645,3 +1645,8 @@ header.schedule-header .group-toggle:active{background:var(--control-pressed)}
 /* First launch has no empty navigation row. */
 .group-picker-top:has(.group-back[hidden]){display:none}
 @media(prefers-reduced-motion:no-preference){header.schedule-header .group-toggle{transition:transform 180ms var(--motion-ease),background-color 180ms ease}header.schedule-header .group-toggle:active{transform:scale(.94)}}
+
+/* The dialog heading is a programmatic reading anchor, not an interactive control. */
+#groupPickerTitle:focus,#groupSearch:focus{outline:none}
+/* Keep keyboard focus on the rounded field, not the inner text rectangle. */
+@media(hover:hover) and (pointer:fine){.group-search:has(#groupSearch:focus-visible){box-shadow:var(--floating-control-shadow),inset 0 0 0 2px var(--control-outline)}}

@@ -16,7 +16,7 @@ export function createGroupPicker({$,getGroup,choose,onOpen=()=>{}}){
   if(!list.children.length&&!busy)status.textContent='Группа не найдена';
  }
  function close(){if(!busy&&!required)dialog.close()}
- function open(first=false){if(dialog.open)return;required=first;back.hidden=first;search.value='';status.textContent='';onOpen();render();dialog.showModal();toggle.setAttribute('aria-expanded','true');(first?$('groupPickerTitle'):back).focus({preventScroll:true})}
+ function open(first=false){if(dialog.open)return;required=first;back.hidden=first;search.value='';status.textContent='';onOpen();render();dialog.showModal();toggle.setAttribute('aria-expanded','true');$('groupPickerTitle').focus({preventScroll:true})}
  dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
  dialog.addEventListener('close',()=>{toggle.setAttribute('aria-expanded','false');toggle.focus({preventScroll:true})});
  toggle.addEventListener('click',()=>open());back.addEventListener('click',close);
