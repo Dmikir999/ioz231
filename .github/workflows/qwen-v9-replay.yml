@@ -2,7 +2,7 @@ name: V9 evidence alignment replay (no deploy)
 on:
   push:
     branches: [experiment/qwen-v9-schema-qa-20261212]
-    paths: ['.github/workflows/qwen-v9-replay.yml','scripts/qwen_v9_alignment.py','tests/test_qwen_v9_alignment.py']
+    paths: ['.github/workflows/qwen-v9-replay.yml','scripts/qwen_v9_alignment.py','tests/test_qwen_v9_alignment.py','scripts/qwen_v9_rich_eval.py','tests/test_qwen_v9_rich_eval.py']
   workflow_dispatch:
 permissions:
   contents: read
