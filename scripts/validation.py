@@ -3,7 +3,7 @@ import re
 from datetime import date
 from scripts.domain import GROUP
 
-def validate_entries(entries, periods):
+def validate_entries(entries, periods, *, group=GROUP):
     """Reject malformed or conflicting rows without losing valid parallel lessons."""
     if not isinstance(entries, list) or not entries:
         raise ValueError('Расписание не содержит занятий')
@@ -12,7 +12,7 @@ def validate_entries(entries, periods):
     def valid_time(value):
         return isinstance(value, str) and re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d', value)
     for row in entries:
-        if not isinstance(row, dict) or row.get('group') != GROUP:
+        if not isinstance(row, dict) or row.get('group') != group:
             raise ValueError('Некорректная группа занятия')
         try:
             day = date.fromisoformat(row['date'])
