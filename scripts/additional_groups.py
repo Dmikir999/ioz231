@@ -5,7 +5,7 @@ import hashlib
 import logging
 from datetime import datetime
 from scripts.domain import TZ
-from scripts.group_context import GroupContext
+from scripts.group_context import GroupContext, GROUP_SPECS
 from scripts.import_plan import ExcelCheck, WallCheck, PreviousSnapshots, Semester, requires_fallback, outage_plan, verified_plan
 from scripts.storage import read_json
 from scripts.validation import validate_entries, check_import_size
@@ -14,7 +14,7 @@ from scripts.vk_excel_history import load_excel_history
 from scripts.xlsx_groups import extract_group
 
 LOG = logging.getLogger('ioz231')
-GROUP_PATHS = {'ИОЗ-232': 'ioz232', 'ИЯЗ-231': 'iyaz231'}
+GROUP_PATHS = {group:spec['slug'] for group,spec in GROUP_SPECS.items() if group != 'ИОЗ-231'}
 
 def paths_for(root, slug):
     return {'base': root/'data'/'groups'/slug/'base.json',

@@ -6,6 +6,13 @@ import re
 
 from scripts import domain
 
+# One authoritative backend registry; pair IV is verified by the teaching sheet.
+GROUP_SPECS = {
+    'ИОЗ-231': {'slug':'ioz231','sheet':'4иоз','fourth':('14:20','15:30')},
+    'ИОЗ-232': {'slug':'ioz232','sheet':'4иоз','fourth':('14:20','15:30')},
+    'ИЯЗ-231': {'slug':'iyaz231','sheet':'4ияз','fourth':('14:10','15:30')},
+}
+
 def group_pattern(group):
     prefix, number = group.split('-')
     if prefix == 'ИОЗ':

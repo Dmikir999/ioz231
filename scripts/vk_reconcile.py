@@ -20,7 +20,7 @@ def slots(op,prefix, *, grid=None, context=DEFAULT_CONTEXT):
     grid = context.slots if grid is None else grid
     nums=op[prefix+'_pairs'];times=op[prefix+'_times']
     if any(n not in grid for n in nums):
-        raise ValueError('Номер пары не подтверждён сеткой времени ИОЗ-231')
+        raise ValueError('Номер пары не подтверждён сеткой времени '+context.group)
     mapped=[grid[n] for n in nums]
     if mapped and times and set(mapped)!=set(times):
         raise ValueError('Номер пары и время противоречат друг другу')
@@ -685,7 +685,7 @@ def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),pr
     a=slots(op,'source',grid=source_grid, context=context);b=slots(op,'destination', context=context)
     interval=op.get('source_time_interval')
     if interval and (typ!='cancel' or a!=[interval[0]] or source_ends.get(a[0])!=interval[1]):
-        raise ValueError('Границы отмены не подтверждены сеткой времени ИОЗ-231')
+        raise ValueError('Границы отмены не подтверждены сеткой времени '+context.group)
 
     if typ == 'field_replacement':
         if any(time not in source_ends for time in a):
@@ -700,7 +700,7 @@ def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),pr
     if typ=='transfer' and (a!=sorted(set(a)) or b!=sorted(set(b))):
         raise ValueError('Порядок исходных или новых пар неоднозначен')
     if typ=='transfer' and source==destination and a and set(a)==set(b):raise ValueError('Исходные и новые пары совпадают')
-    if typ=='transfer' and any(t not in context.ends for t in b):raise ValueError('Новое время не подтверждено сеткой пар ИОЗ-231')
+    if typ=='transfer' and any(t not in context.ends for t in b):raise ValueError('Новое время не подтверждено сеткой пар '+context.group)
     if typ=='transfer' and not op['teachers']:raise ValueError('Не указан преподаватель изменения')
     subject_room = typ == 'room' and op['groups'] == [context.group] and len(op.get('subject_evidence', [])) == 1
     if subject_room and not a and not op['teachers']:
@@ -719,7 +719,7 @@ def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),pr
     if (typ == 'scheduled' and op['destination_times'] and not op['destination_pairs']
             and not op['rooms'] and not a):
         return confirm_scheduled_lesson(entries, op, destination, b, None, url, context=context)
-    if any(t not in source_ends for t in a) or any(t not in context.ends for t in b):raise ValueError('Время не подтверждено сеткой пар ИОЗ-231')
+    if any(t not in source_ends for t in a) or any(t not in context.ends for t in b):raise ValueError('Время не подтверждено сеткой пар '+context.group)
     room=op['rooms'][0] if op['rooms'] else None
     if typ == 'scheduled':
         return confirm_scheduled_lesson(entries, op, destination, b, room, url, context=context)
@@ -733,7 +733,9 @@ def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),pr
 
 def shared_slot_choices(entries, neighbor, op, *, context=DEFAULT_CONTEXT):
     """Enumerate both allocations of two explicitly announced practice slots."""
-    if context.group not in ('ИОЗ-231', 'ИОЗ-232') or context.pairs != DEFAULT_CONTEXT.pairs:
+    if (context.group not in ('ИОЗ-231', 'ИОЗ-232')
+            or any(context.pairs.get(n) != interval for n,interval in DEFAULT_CONTEXT.pairs.items())
+            or any(n not in DEFAULT_CONTEXT.pairs for n in op['source_pairs'] + op['destination_pairs'])):
         return None
     peer_group = 'ИОЗ-232' if context.group == 'ИОЗ-231' else 'ИОЗ-231'
     pairs = op['destination_pairs']

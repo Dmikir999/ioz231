@@ -11,5 +11,7 @@ def forms(value):
     if s.endswith(('ова','ева','ина','ына')):out.add(s[:-1]+'ой')
     if s.endswith('ая'):out.add(s[:-2]+'ой')
     if s.endswith(('ко','ман','ер','ель')):out.add(s+'а')
+    # Confirmed spelling in the 4ияз workbook and VK announcement 20382.
+    if s == 'шаповал':out.add('шаповала')
     return out
 

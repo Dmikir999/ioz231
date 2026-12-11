@@ -61,3 +61,17 @@ class AdditionalGroupsTests(unittest.TestCase):
         self.assertEqual(result,rows)
         self.assertFalse(links)
         self.assertTrue(notices)
+
+    def test_fourth_pair_and_inflected_teacher_are_group_specific(self):
+        for group,start in [('ИОЗ-232','14:20'),('ИЯЗ-231','14:10')]:
+            context=GroupContext(group,{4:(start,'15:30'),**DEFAULT_CONTEXT.pairs})
+            base=[dict(row(group),time=start,end='15:30',teacher='Доц. В.В. Шаповал')]
+            bulletin=post(f'#{group} — сегодня занятие доц. Шаповала на IV паре пройдёт в ауд. 3509.')
+            result,notices,links=apply_verified_changes(base,[bulletin],PERIODS,context=context)
+            self.assertEqual(result[0]['room'],'3509')
+            self.assertEqual(len(links),1)
+            self.assertFalse(notices)
+            mismatch=GroupContext(group,{4:('14:10' if start=='14:20' else '14:20','15:30'),**DEFAULT_CONTEXT.pairs})
+            result,notices,links=apply_verified_changes(base,[bulletin],PERIODS,context=mismatch)
+            self.assertEqual(result,base)
+            self.assertFalse(links)

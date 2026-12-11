@@ -5,10 +5,10 @@ import re
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 from scripts.xlsx_reader import NS, DAYS, TIME_RX, TYPE_RX, _sheet_rows, _norm, _segments, _expand_segment
-from scripts.group_context import GroupContext, DEFAULT_CONTEXT
+from scripts.group_context import GroupContext, DEFAULT_CONTEXT, GROUP_SPECS
 from scripts.validation import validate_entries
 
-GROUPS = ('ИОЗ-231', 'ИОЗ-232', 'ИЯЗ-231')
+GROUPS = tuple(GROUP_SPECS)
 ROMAN = dict(zip(('I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'),range(1,13)))
 PAIR_LABEL = re.compile(r'^\s*(XII|XI|VIII|VII|VI|IX|IV|III|II|X|V|I|1[0-2]|[1-9])\s*(?:пара\s*)?[:.\-–—]?\s*$',re.I)
 
@@ -40,7 +40,7 @@ def locate_group(blob, group):
     # A workbook may repeat the same group on exam, consultation, archive
     # or printable sheets. The teaching timetable is the course-specific
     # sheet, not whichever occurrence happens to be listed first.
-    expected = {'ИОЗ-231':'4иоз', 'ИОЗ-232':'4иоз', 'ИЯЗ-231':'4ияз'}[group]
+    expected = GROUP_SPECS[group]['sheet']
     canonical = [x for x in found if re.sub(r'\s+', '', x[0]).casefold() == expected]
     coordinates = ', '.join(f'{sheet!r}!{col}{row}' for sheet,row,col,_,_ in found)
     # If the canonical sheet has more than one occurrence, prefer a real
@@ -104,7 +104,8 @@ def extract_group(blob, group, periods, *, minimum=40):
             else:
                 # Recognize the university's existing confirmed pair grid only
                 # by exact start AND end times, never by row position.
-                number=next((n for n,interval in DEFAULT_CONTEXT.pairs.items() if interval==(start,end)),None)
+                known_grid = {4:GROUP_SPECS[group]['fourth'], **DEFAULT_CONTEXT.pairs}
+                number=next((n for n,interval in known_grid.items() if interval==(start,end)),None)
             if number:
                 if number in slots and slots[number]!=(start,end):
                     raise ValueError('Противоречивая сетка номеров пар')

@@ -30,6 +30,13 @@ class GroupExcelTests(unittest.TestCase):
         with patch('scripts.xlsx_groups.sheet_names',return_value=['4ияз']),patch('scripts.xlsx_groups._sheet_rows',return_value=rows):
             _,context,_=extract_group(b'x','ИЯЗ-231',PERIODS,minimum=1)
             self.assertEqual(context.slots,{5:'15:40',6:'17:10'})
+    def test_group_specific_fourth_pair(self):
+        for group,sheet,interval,col in [('ИОЗ-232','4иоз','14:20-15:30','D'),('ИЯЗ-231','4ияз','14:10-15:30','E')]:
+            rows={**ROWS,12:{'A':'Ср','B':interval,col:'История (лк.) 09.12'}}
+            with patch('scripts.xlsx_groups.sheet_names',return_value=[sheet]),patch('scripts.xlsx_groups._sheet_rows',return_value=rows):
+                entries,context,_=extract_group(b'x',group,PERIODS,minimum=1)
+                self.assertEqual(context.pairs[4],tuple(interval.split('-')))
+                self.assertTrue(any(e['time']==interval.split('-')[0] for e in entries))
     def test_only_explicit_merge(self):
         self.assertEqual(group_cell(ROWS,set(),9,'D'),'')
         self.assertEqual(group_cell(ROWS,{'C9:D9'},9,'D'),ROWS[9]['C'])

@@ -1,8 +1,10 @@
 """Diagnostic registry; never authorizes or modifies lesson changes."""
+from scripts.group_context import DEFAULT_CONTEXT
+from scripts.domain import GROUP
 from scripts.vk_source import REVIEW_REASONS, in_semester, post_url
 
 
-def build_registry(history, periods, applied, notices, events, outcomes):
+def build_registry(history, periods, applied, notices, events, outcomes, *, context=DEFAULT_CONTEXT):
     applied=set(applied)
     reviews={n['url']:n for n in notices}
     lessons={}
@@ -34,7 +36,7 @@ def build_registry(history, periods, applied, notices, events, outcomes):
             'status':outcome,'lesson_ids':sorted(lessons.get(url,())),
             'reason':('Новая версия не подтверждена; сохранено последнее проверенное изменение'
                       if rejected_revision else reviews.get(url,{}).get('reason')
-                      or post.get('unavailable_reason','') or REVIEW_REASONS.get(state,'')),
+                      or post.get('unavailable_reason','') or REVIEW_REASONS.get(state,'').replace(GROUP, context.group)),
             'retained':post.get('retain_applied') is True,
         })
     return rows

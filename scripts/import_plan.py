@@ -215,7 +215,7 @@ def verified_plan(previous, semester, excel, wall, excel_history, clock, force):
         'notices': notices,
         'applied_change_links': sorted(set(applied)),
         'change_history': change_history,
-        'change_registry': build_registry(history, periods, applied, notices, change_history, outcomes),
+        'change_registry': build_registry(history, periods, applied, notices, change_history, outcomes, context=context),
         'vk_retry_queue': retry_queue(
             queue_before,
             queue_inputs(history, periods, context=context),
