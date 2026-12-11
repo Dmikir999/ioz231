@@ -1,0 +1,39 @@
+name: V9 evidence alignment replay (no deploy)
+on:
+  push:
+    branches: [experiment/qwen-v9-schema-qa-20261212]
+    paths: ['.github/workflows/qwen-v9-replay.yml','scripts/qwen_v9_alignment.py','tests/test_qwen_v9_alignment.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    if: github.ref == 'refs/heads/experiment/qwen-v9-schema-qa-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -q
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48884654638
+          github-token: ${{ github.token }}
+          pattern: v9-*-42
+          path: /tmp/v9-artifacts
+      - run: |
+          set -euo pipefail
+          mkdir -p /tmp/v9-replay
+          for mode in schema qa combined hybrid; do
+            python -m scripts.qwen_v9_alignment --artifact "/tmp/v9-artifacts/v9-$mode-42/v9-live.json" --output "/tmp/v9-replay/$mode.json"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v9-alignment-replay
+          path: /tmp/v9-replay/
