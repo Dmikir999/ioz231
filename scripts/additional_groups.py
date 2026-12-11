@@ -65,6 +65,7 @@ def plan_groups(root, config, source, periods, now, blob, primary_wall, *, force
                                                           'checked_at':old['excel_checked_at']}
             except (ValueError, TypeError, KeyError, OSError, IndexError) as exc:
                 LOG.warning('%s Excel import rejected: %s', group, str(exc) if isinstance(exc, ValueError) else type(exc).__name__)
+                live, pending = False, None
                 errors.append('Источник Excel: не удалось подтвердить таблицу группы')
                 if switching or base.get('group') != group:
                     raise ValueError('No compatible group baseline') from None
