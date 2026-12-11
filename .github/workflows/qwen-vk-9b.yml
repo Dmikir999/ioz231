@@ -1,0 +1,101 @@
+name: VK meaning Qwen 9B high precision (no deploy)
+on:
+  push:
+    branches: [experiment/qwen-v9-schema-qa-20261212]
+    paths: ['.github/workflows/qwen-vk-9b.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/qwen-v9-schema-qa-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -q
+      - name: Download verified CPU runtime
+        run: |
+          set -euo pipefail
+          free -h
+          df -h "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/llama" "$RUNNER_TEMP/model"
+          cd "$RUNNER_TEMP/llama"
+          curl --fail --location --retry 2 --max-time 120 https://github.com/ggml-org/llama.cpp/releases/download/b13159/llama-b13159-bin-ubuntu-x64.tar.gz -o runtime.tgz
+          echo 'db9074474e106a968d025f20161c5b259941463a9c7085ff50207d4b07c65a8d  runtime.tgz' | sha256sum -c -
+          tar -xzf runtime.tgz
+          rm runtime.tgz
+      - name: Select highest precision model that passes startup and memory checks
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/model"
+          binary="$(find "$RUNNER_TEMP/llama" -type f -name llama-server -print -quit)"
+          test -n "$binary"
+          export LD_LIBRARY_PATH="$(dirname "$binary")"
+          export VK_TRIAL_CONTEXT=4096
+          server=
+          cleanup() { if [ -n "${server:-}" ]; then kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true; fi; }
+          trap cleanup EXIT
+          try_model() {
+            local name="$1" url="$2" sha="$3" f="$1.gguf"
+            echo "TRY_MODEL $name"
+            curl --fail --location --retry 1 --max-time 1000 "$url" -o "$f.tmp" || { rm -f "$f.tmp"; return 1; }
+            echo "$sha  $f.tmp" | sha256sum -c - || { rm -f "$f.tmp"; return 1; }
+            mv "$f.tmp" "$f"
+            "$binary" -m "$PWD/$f" --alias "$name" --host 127.0.0.1 --port 8089 -t 4 -c "$VK_TRIAL_CONTEXT" -np 1 -ngl 0 > "$RUNNER_TEMP/$name.log" 2>&1 &
+            server=$!
+            for i in $(seq 1 120); do
+              if ! kill -0 "$server" 2>/dev/null; then break; fi
+              if curl -fsS --max-time 2 http://127.0.0.1:8089/health >/dev/null; then
+                # Warm up the same structured API used by the benchmark; reject
+                # servers without at least 1.5 GiB system memory available.
+                if VK_TRIAL_MODEL="$name" python - <<'PY'
+          import os
+          from scripts import qwen_vk_meaning as m
+          m.MODEL=os.environ['VK_TRIAL_MODEL']
+          r=m.request(m.PROMPT,{'text':'Объявление: найден телефон.','published':'2026-12-12'},42)
+          assert r['finish_reason']=='stop',r
+          import json
+          assert isinstance(json.loads(r['reply']),dict)
+          PY
+                then
+                  free -h
+                  grep -E 'VmHWM|VmRSS' "/proc/$server/status" || true
+                  if awk '/MemAvailable:/ {exit !($2 >= 1572864)}' /proc/meminfo; then
+                    export VK_TRIAL_MODEL="$name"
+                    echo "SELECTED_MODEL $name"
+                    return 0
+                  fi
+                fi
+                break
+              fi
+              sleep 2
+            done
+            echo "MODEL_STARTUP_OR_MEMORY_CHECK_FAILED $name"
+            cleanup
+            server=
+            rm -f "$f"
+            return 1
+          }
+          export PYTHONPATH="$GITHUB_WORKSPACE"
+          if ! try_model Qwen3.5-9B-Q8_0 "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/35708cb/Qwen3.5-9B-Q8_0.gguf" 809626574d0cb43d4becfa56169980da2bb448f2299270f7be443cb89d0a6ae4; then
+            try_model Qwen3.5-9B-Q6_K_L "https://huggingface.co/bartowski/Qwen_Qwen3.5-9B-GGUF/resolve/bd00a90/Qwen_Qwen3.5-9B-Q6_K_L.gguf" 23a91e941634ce922058558cd6c055ed8440ba710daee57613b12a2da7356111
+          fi
+          echo "$VK_TRIAL_MODEL" > "$RUNNER_TEMP/selected-model.txt"
+          cd "$GITHUB_WORKSPACE"
+          python -m scripts.qwen_vk_model_trial --seed 42 --output "$RUNNER_TEMP/vk-random-9b.json"
+          grep -E 'VmHWM|VmRSS' "/proc/$server/status" || true
+          free -h
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vk-random-9b
+          path: |
+            ${{ runner.temp }}/vk-random-9b.json
+            ${{ runner.temp }}/selected-model.txt
+            ${{ runner.temp }}/Qwen3.5-9B-*.log
