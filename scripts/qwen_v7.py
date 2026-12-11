@@ -123,7 +123,7 @@ def baseline_candidate(post,raw,a):
         if not v6.coverage(post,a):return None,False
     except (ValueError,TypeError,KeyError):return None,False
     flags=[f for o in raw['operations'] for f in o.get('text_issues',o.get('flags',[]))]
-    clean=not flags and not v6.UNSAFE.search(post['text'])
+    clean=not flags and not raw.get('requires_review') and not v6.UNSAFE.search(post['text'])
     explicit=explicit_contrast(post,a) or explicit_multi(post,a)
     # Explicit contrast/multi-date roles can resolve missing-slot flags, but
     # not weekday contradictions or unrelated warnings.
