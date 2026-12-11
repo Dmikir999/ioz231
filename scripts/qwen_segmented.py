@@ -24,6 +24,8 @@ def partition(text):
     """Return exact non-overlapping source sections or None. Never drop text."""
     if not isinstance(text,str) or len(text)>12000:return None
     if CROSS.search(text):return None
+    # Literal escaped newlines and shared-scope tails are unsafe boundaries.
+    if '\\n' in text or re.search(r'\bдля\s+всех\b',text,re.I):return None
     if re.search(r'[«“"][^»”"\n]*(?:\n|$)',text):
         # Fail closed for quoted spans with ambiguous boundaries.
         # Complete single-line quoted text is allowed by the check below.
