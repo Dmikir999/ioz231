@@ -1,10 +1,11 @@
 """Diagnostic only: compare unconstrained Russian answers and literal-value JSON.
 No application writes; known development fixtures, not a holdout.
 """
-import json, argparse, time
+import json, argparse, time, os
 from pathlib import Path
 from urllib.request import Request, build_opener, ProxyHandler
-from scripts.vk_ai import MODEL, NoRedirect
+from scripts.vk_ai import MODEL as DEFAULT_MODEL, NoRedirect
+MODEL=os.environ.get('QWEN_EXPERIMENT_MODEL',DEFAULT_MODEL)
 from scripts.qwen_relations import baseline_projection
 from scripts.qwen_relation_benchmark import canonical
 
@@ -46,6 +47,8 @@ def answer(post,mode):
         user=post['text']
     payload={'model':MODEL,'temperature':0,'seed':42,'max_tokens':350,
              'messages':[{'role':'system','content':system},{'role':'user','content':user}]}
+    if os.environ.get('QWEN_DISABLE_THINKING')=='1':
+        payload['chat_template_kwargs']={'enable_thinking':False}
     if mode!='plain': payload['response_format']={'type':'json_object','schema':schema()}
     response=call('/v1/chat/completions',payload)
     c=response['choices'][0]
@@ -72,8 +75,9 @@ def signature(ops):
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--output',type=Path,required=True);a=p.parse_args()
+    modes=tuple(os.environ.get('QWEN_MODES','plain,json,fewshot').split(','))
     cases=json.loads(Path('tests/qwen_relation_development.json').read_text())['cases']
-    report={'scope':'known development, deliberately simplified projection; no production writes','rows':[]}
+    report={'scope':'known development, deliberately simplified projection; no production writes','model':MODEL,'rows':[]}
     try:
         props=call('/props')
         report['template_metadata']={k:props.get(k) for k in ('chat_template','model_path','total_slots')}
@@ -83,7 +87,7 @@ def main():
         if post['id'] not in IDS: continue
         expected=project_expected(case['expected'])
         parsed,base=baseline_projection(post)
-        for mode in ('plain','json','fewshot'):
+        for mode in modes:
             start=time.monotonic()
             row={'id':post['id'],'mode':mode,'text':post['text'],'expected':expected,
                 'baseline_exact':canonical(base)==canonical(case['expected']) and not parsed['unparsed']}
@@ -96,7 +100,7 @@ def main():
             report['rows'].append(row)
             a.output.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
             print('DIAG',json.dumps(row,ensure_ascii=False),flush=True)
-    for mode in ('json','fewshot'):
+    for mode in (m for m in modes if m!='plain'):
         rows=[r for r in report['rows'] if r['mode']==mode]
         print('DIAG_SUMMARY',mode,sum(r.get('exact',False) for r in rows),len(rows),flush=True)
 if __name__=='__main__':main()
