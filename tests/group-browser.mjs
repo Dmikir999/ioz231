@@ -81,6 +81,44 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
  assert.match(await page.locator('#banner').textContent(),/последняя сохранённая версия/);
  assert.equal(await page.evaluate(()=>localStorage.getItem('mgpu:selectedGroup:v1')),groups[1]);
  if(capture)await page.screenshot({path:capture+'/'+name+'-cached-group.png',animations:'disabled'});
+ // Desktop popover geometry must stay anchored across live window resizes.
+ const desktopWidths=[851,1024,1280,1440,1920,2560];
+ await page.setViewportSize({width:desktopWidths[0],height:900});
+ await page.locator('#calendarSubjectToggle').click();
+ const assertDesktopFilter=async(width)=>{
+  const g=await page.evaluate(()=>{
+   const button=document.querySelector('#calendarSubjectToggle').getBoundingClientRect();
+   const menu=document.querySelector('#calendarSubjectStrip').getBoundingClientRect();
+   return {gap:menu.top-button.bottom,offset:menu.right-button.right,left:menu.left,right:menu.right,viewport:document.documentElement.clientWidth};
+  });
+  assert.ok(Math.abs(g.gap-6)<=1,name+' filter vertical anchor at '+width+': '+JSON.stringify(g));
+  assert.ok(Math.abs(g.offset)<=1,name+' filter right edge at '+width+': '+JSON.stringify(g));
+  assert.ok(g.left>=0&&g.right<=g.viewport+1,name+' filter inside viewport at '+width);
+ };
+ for(const width of desktopWidths){
+  await page.setViewportSize({width,height:900});
+  await assertDesktopFilter(width);
+ }
+ await page.keyboard.press('Escape');
+ assert.equal(await page.locator('#calendarSubjectStrip').getAttribute('data-open'),'false');
+ // The return arrow must overlay the original group button, not the form.
+ await page.locator('#groupToggle').click();
+ await dialog.waitFor({state:'visible'});
+ for(const width of desktopWidths){
+  await page.setViewportSize({width,height:900});
+  const g=await page.evaluate(()=>{
+   const toggle=document.querySelector('#groupToggle').getBoundingClientRect();
+   const back=document.querySelector('#groupBack').getBoundingClientRect();
+   const search=document.querySelector('.group-search').getBoundingClientRect();
+   return {dx:back.left-toggle.left,dy:back.top-toggle.top,dw:back.width-toggle.width,dh:back.height-toggle.height,formWidth:search.width,center:search.left+search.width/2,viewport:document.documentElement.clientWidth};
+  });
+  for(const key of ['dx','dy','dw','dh'])assert.ok(Math.abs(g[key])<=1,name+' return alignment '+key+' at '+width+': '+JSON.stringify(g));
+  assert.ok(Math.abs(g.formWidth-492)<=1,name+' form width at '+width);
+  assert.ok(Math.abs(g.center-g.viewport/2)<=1,name+' form center at '+width);
+ }
+ if(capture)await page.screenshot({path:capture+'/'+name+'-desktop-group.png',animations:'disabled'});
+ await page.locator('#groupBack').click();await dialog.waitFor({state:'hidden'});
+ console.log(name+' desktop filter and return alignment passed at '+desktopWidths.join(', '));
  assert.deepEqual(errors,[]);
  console.log(name+' group switching passed ('+(real?'real':'synthetic')+' snapshots)');
  await ctx.close();
