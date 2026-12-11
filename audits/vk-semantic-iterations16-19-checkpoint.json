@@ -1,0 +1,74 @@
+{
+  "iterations": "16-19",
+  "archive_posts": 4797,
+  "fixed_cohort": 2871,
+  "baseline": "Actual iteration 16 sources restored",
+  "recognized": {
+    "baseline": 2090,
+    "final": 2095
+  },
+  "changed_reports": 22,
+  "changed_ids": [
+    11440,
+    11939,
+    12349,
+    12945,
+    13137,
+    13138,
+    13435,
+    13651,
+    14062,
+    14129,
+    14534,
+    14918,
+    15386,
+    15392,
+    16126,
+    16563,
+    18336,
+    18463,
+    19123,
+    20079,
+    20094,
+    20097
+  ],
+  "lost_recognized": 0,
+  "exceptions": 0,
+  "tests": {
+    "passed": 517,
+    "failed": 0,
+    "new": 20,
+    "clean_reconstruction_passed": true
+  },
+  "development_sample": {
+    "n": 30,
+    "before_exact": 14,
+    "after_exact": 22,
+    "independent_after_tuning": false
+  },
+  "fresh_sample": {
+    "n": 30,
+    "seed": 2026121119,
+    "exact": 16,
+    "partial": 6,
+    "incorrect": 3,
+    "unresolved": 5,
+    "population": 1928,
+    "excluded": 943,
+    "changed_reports_in_sample": 0,
+    "used_for_tuning": false,
+    "wilson95": [
+      0.361423,
+      0.697676
+    ]
+  },
+  "production_snapshot": {
+    "identical": true,
+    "posts": 246,
+    "entries": 164,
+    "applied": 2,
+    "review": 4
+  },
+  "goal75_verified": false,
+  "limitations": "Fresh sample restricted to unexposed remainder, including exclusion of reviewed changes; cannot infer accuracy of full cohort. Assistant annotations, no independent human review. Source package and audit saved in conversation; this checkpoint uploads report only. No deployment."
+}
