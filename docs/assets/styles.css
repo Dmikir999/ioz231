@@ -1671,3 +1671,6 @@ header.schedule-header .group-toggle:active{background:var(--control-pressed)}
  .group-picker-top{position:relative;top:calc(var(--refresh-top) - max(var(--space-5),env(safe-area-inset-top)))}
  .group-back{width:var(--control-hit);height:var(--control-hit)}
 }
+
+/* Selected group: quiet text status, same trailing alignment and row size. */
+.group-list .group-selected-label{flex:none;color:var(--muted);font-size:14px;font-weight:400;white-space:nowrap}
