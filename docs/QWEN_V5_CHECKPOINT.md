@@ -1,0 +1,7 @@
+# Qwen V4/V5 development checkpoint, 2026-12-11
+
+- V4 run 48859153172: regression 507/507; frozen raw V3 replay 41/50 overall, 17/24 concrete (70.8%), 14/15 negative, 10/11 unspecified. Raw V3 31/50, 8/24 concrete; V3 repaired 34/50, 11/24 concrete. No regressions versus raw V3 in replay.
+- V5 run 48859972849: regression 513/513; frozen raw V3 replay 46/50 overall, 20/24 concrete (83.3%), 15/15 negative, 11/11 unspecified. No regressions versus raw V3. Live V5 CPU inference not yet completed at checkpoint. These are development results, not independent accuracy.
+- V4 first run failed inherited segmentation safety test, corrected without weakening tests. Three completed live shards at checkpoint: 25/30 overall, 8/12 concrete; remaining shards not counted.
+- V5 restricts extracted literal domains, structural example retrieval, narrow deterministic routes. Extraction is incomplete for some constructions; measure oracle domain coverage before trusting constraints, particularly when some but not all entities are found. Keep unconstrained comparator.
+- No production writes or publication; no confirmed application precision. Baseline projection is incomplete, not a fair production comparator. Need full relation schema (mixed concrete and unresolved, multi-date mapping), independent labels with exposure audit, actual historical Excel replay, and paired comparisons on independent holdout before release. Local protected archive reserve was not accessible from this session. No fine-tuning or larger model comparison completed. No claim of 90% accuracy.
