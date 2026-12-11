@@ -74,7 +74,7 @@ def examples_for(post,q,library,k=3):
     """Only demonstrations of the same single-field question, with a unique gold choice."""
     result=[]
     for e in old.similar_examples(post,library,k=min(40,len(library))):
-        if max(e['date'],e.get('edited',0) or 0)>post['date']:continue
+        if e.get('id')==post.get('id') or max(e['date'],e.get('edited',0) or 0)>post['date']:continue
         try:
             _,_,pool,idx,_=plan(e)
             if idx is not None:continue
@@ -110,26 +110,49 @@ def ask(post,q,context,examples):
     except (ValueError,TypeError,KeyError):pass
     return None,meta
 
-def excel_choice(post,pool,q,reports,context):
-    """Only source-slot disambiguation with complete historical scope.
-    A missing snapshot, occupied destination, or unknown operation never votes.
+def excel_choice(post,pool,q,reports,context,snapshots):
+    """Select a source-slot relation only on positive unique evidence and
+    explicit absence of alternative slots in a complete pre-publication base.
+    This is a shadow interpretation, not permission to apply a replacement.
     """
     if not q or q['field']!='старые пары' or context.get('status')!='available' or not context.get('rows'):return None
     i=q['operation']
     if any(len(r.get('operations',[]))!=len(p['операции']) for r,p in zip(reports,pool)):return None
     rows=[r['operations'][i] for r in reports]
     good=[j for j,r in enumerate(rows) if r['status']=='source_exists' and r.get('source_row_ids')]
-    bad='source not unique per slot'
-    if len(good)==1 and all(j==good[0] or r.get('reason')==bad for j,r in enumerate(rows)):
-        # Non-unique is not a contradiction: only eliminate explicitly
-        # named slots absent from the complete snapshot, not multiple matches.
-        return None
-    return None
+    if len(good)!=1:return None
+    anchor=q['anchor']
+    groups=anchor.get('группы',[]);days=anchor.get('старые даты',[])
+    if len(groups)!=1 or len(days)!=1:return None
+    snap=old.snapshot_for(post,groups[0],snapshots)
+    if snap is None:return None
+    try:
+        # Use the same slot grid as the existing independent Excel screen.
+        from scripts.group_context import GroupContext
+        ctx=GroupContext(groups[0],{int(k):tuple(v) for k,v in snap.get('pairs',{}).items()})
+        available={e['time'] for e in snap['entries'] if e['date']==days[0]}
+        for j,slots in enumerate(q['values']):
+            if j==good[0]:continue
+            if rows[j].get('reason')!='source not unique per slot' or not slots:return None
+            wanted={ctx.slots[n] for n in slots}
+            if wanted<=available:return None
+        return good[0]
+    except (ValueError,TypeError,KeyError,AttributeError):return None
+
+def scoped_context(q,context):
+    if not q:return context
+    a=q['anchor']
+    groups=set(a.get('группы',[]))
+    days=set(a.get('старые даты',[])+a.get('новые даты',[]))
+    if q['field'] in ('старые даты','новые даты'):
+        days.update(x for v in q['values'] for x in v)
+    return dict(context,rows=[r for r in context.get('rows',[])
+                if (not groups or r['group'] in groups) and (not days or r['date'] in days)])
 
 def infer(post,*,library=(),snapshots=(),use_excel=False,use_qwen=False,use_examples=False,ask_fn=ask):
     post=v6.source_post(post)
     raw,base,pool,idx,reason=plan(post)
-    q=question(pool) if idx is None and reason!='conditional or edited' else None
+    q=question(pool) if idx is None and reason!='conditional or edited' and all(old.covered(post,a) for a in pool) else None
     context=old.excel_context(post,snapshots) if use_excel else {'status':'disabled','rows':[]}
     reports=[old.screen(post,a,snapshots) for a in pool] if use_excel else []
     result={'baseline_projection':base,'candidates':pool,'question':q,'reason':reason,
@@ -137,13 +160,13 @@ def infer(post,*,library=(),snapshots=(),use_excel=False,use_qwen=False,use_exam
             'segments':old.semantic_parts(post),'excel_context':context,'candidate_excel':reports}
     if idx is not None:result['route']='deterministic'
     elif use_excel and q:
-        idx=excel_choice(post,pool,q,reports,context)
+        idx=excel_choice(post,pool,q,reports,context,snapshots)
         if idx is not None:result['route']='excel'
     if idx is None and q and use_qwen:
         examples=examples_for(post,q,library) if use_examples else []
         result['model_calls']=1
         try:
-            j,meta=ask_fn(post,q,context,examples)
+            j,meta=ask_fn(post,q,scoped_context(q,context),examples)
             result['model_meta']=meta
             if type(j) is int and 0<=j<len(pool):
                 idx=j;result['route']='narrow_choice'
