@@ -51,7 +51,7 @@ def read_semester():
     return config, source, periods
 
 
-def read_excel(base, config, source, periods, switching, now):
+def read_excel(base, config, source, periods, switching, now, *, workbook=None):
     entries=base.get('entries',[])
     if base.get('group')!=GROUP:entries=[]
     warnings=[];errors=[];source_live=False
@@ -73,6 +73,8 @@ def read_excel(base, config, source, periods, switching, now):
             return live,parse_warnings,neighbor
         blob=fetch_mail_xlsx(source,validate=validate)
         live,parse_warnings,neighbor=validate(blob)
+        if workbook is not None:
+            workbook.append(blob)
         entries=live;warnings.extend(parse_warnings);source_live=True
         checksum=hashlib.sha256(blob).hexdigest()
         # Save a GROUP-ONLY cached version, never the entire XLSX of other students.
@@ -125,14 +127,16 @@ def read_vk(known, periods, prior_links):
     return WallCheck(history, relevant, vk_ok, wall_checked, pending_history, warnings, errors, originals, looked_up)
 
 
-def run():
+def run(*, include_groups=False, require_groups=False):
     DATA.mkdir(parents=True, exist_ok=True)
     DOCS.mkdir(parents=True, exist_ok=True)
     now = datetime.now(TZ)
     base = read_json(DATA/'base.json', {}, strict=True)
     config, source, periods = read_semester()
     switching = config != base.get('semester')
-    excel = read_excel(base, config, source, periods, switching, now)
+    workbook = []
+    excel = (read_excel(base, config, source, periods, switching, now, workbook=workbook)
+             if include_groups else read_excel(base, config, source, periods, switching, now))
     posts_history=read_json(DATA/'posts.json',{'group':GROUP,'items':[]},strict=True)
     old=read_json(DOCS/'schedule.json',{},strict=True)
     pending_base = excel.pending
@@ -155,7 +159,12 @@ def run():
         files = verified_plan(previous, semester, excel, wall, timeline, lambda: datetime.now(TZ), force)
 
     paths = {'base': DATA/'base.json', 'posts': DATA/'posts.json', 'schedule': DOCS/'schedule.json'}
-    write_snapshots([(paths[name], value) for name, value in files])
+    staged = [(paths[name], value) for name, value in files]
+    if include_groups:
+        from scripts.additional_groups import plan_groups
+        staged.extend(plan_groups(ROOT, config, source, periods, now, workbook[0] if workbook else None,
+                                  wall, force=force, required=require_groups))
+    write_snapshots(staged)
     if path := os.getenv('VK_OBSERVATION_PATH'):
         from scripts.vk_observation import write_observation
         try:
@@ -167,4 +176,4 @@ def run():
 
 
 if __name__ == '__main__':
-    run()
+    run(include_groups=True, require_groups=os.getenv('MGPU_REQUIRE_GROUPS') == '1')

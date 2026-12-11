@@ -141,7 +141,7 @@ def verified_plan(previous, semester, excel, wall, excel_history, clock, force):
     previous_base = base.get('entries', []) if not switching and base.get('group') == context.group else []
     previous_schedule = (
         old.get('entries', [])
-        if not switching and old.get('group') == GROUP and old.get('periods') == config['periods']
+        if not switching and old.get('group') == context.group and old.get('periods') == config['periods']
         else []
     )
 
@@ -222,6 +222,7 @@ def verified_plan(previous, semester, excel, wall, excel_history, clock, force):
             registry=old.get('change_registry', []),
             prior_posts=known,
             neighbor=excel.neighbor,
+            context=context,
         ),
         'warnings': warnings,
         'errors': errors,

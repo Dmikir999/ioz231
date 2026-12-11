@@ -109,6 +109,8 @@ def extract_group(blob, group, periods, *, minimum=40):
     if warnings:
         raise ValueError(f'{group}: '+ '; '.join(warnings[:5]))
     entries=validate_entries(entries,periods,group=group)
+    if not slots:
+        raise ValueError(f'{group}: не подтверждена сетка номеров пар')
     if len(entries)<minimum:
         raise ValueError(f'{group}: слишком мало занятий ({len(entries)})')
     return sorted(entries,key=lambda e:(e['date'],e['time'],e['subject'])),GroupContext(group,slots),sheet

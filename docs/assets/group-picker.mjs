@@ -16,17 +16,17 @@ export function createGroupPicker({$,getGroup,choose,onOpen=()=>{}}){
   if(!list.children.length&&!busy)status.textContent='Группа не найдена';
  }
  function close(){if(!busy&&!required)dialog.close()}
- function open(first=false){if(dialog.open)return;required=first;back.hidden=first;search.value='';status.textContent='';onOpen();render();dialog.showModal();(first?$('groupPickerTitle'):back).focus({preventScroll:true})}
+ function open(first=false){if(dialog.open)return;required=first;back.hidden=first;search.value='';status.textContent='';onOpen();render();dialog.showModal();toggle.setAttribute('aria-expanded','true');(first?$('groupPickerTitle'):back).focus({preventScroll:true})}
  dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
- dialog.addEventListener('close',()=>toggle.focus({preventScroll:true}));
+ dialog.addEventListener('close',()=>{toggle.setAttribute('aria-expanded','false');toggle.focus({preventScroll:true})});
  toggle.addEventListener('click',()=>open());back.addEventListener('click',close);
  search.addEventListener('input',()=>{status.textContent='';render()});
  list.addEventListener('click',async event=>{
   const id=event.target.closest('button[data-group]')?.dataset.group;if(!id||busy)return;
-  busy=true;search.disabled=true;back.disabled=true;status.textContent='Загрузка расписания…';render();
+  busy=true;search.disabled=true;back.disabled=true;status.textContent='Загрузка расписания…';dialog.setAttribute('aria-busy','true');render();
   try{await choose(id);required=false;dialog.close()}
   catch{status.textContent='Расписание этой группы пока недоступно. Попробуйте ещё раз или выберите другую группу.'}
-  finally{busy=false;search.disabled=false;back.disabled=false;render()}
+  finally{dialog.removeAttribute('aria-busy');busy=false;search.disabled=false;back.disabled=false;render()}
  });
  return {open,isOpen:()=>dialog.open};
 }
