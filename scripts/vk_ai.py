@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from scripts.vk_language import date_values, pair_numbers, parse_post
 
 MODEL = 'Qwen2.5-7B-Instruct-Q4_K_M'
-VERSION = 'shadow-v1'
+VERSION = 'shadow-v2'
 TYPES = ('cancel', 'transfer', 'room', 'scheduled', 'restore', 'other')
 FIELDS = ('groups','teachers','source_dates','destination_dates','source_pairs',
           'destination_pairs','rooms','source_times','destination_times','evidence')
@@ -17,15 +17,15 @@ SYSTEM = """Извлеки изменения расписания МГПУ из
 Типы: cancel отмена, transfer перенос с прежней даты/пары, room новая аудитория,
 scheduled назначение без прежней даты, restore восстановление, other прочее.
 Группы — точные коды с дефисом; не расширяй подгруппы и не путай группы.
-Фамилии сохраняй в форме исходного текста без инициалов. Даты ISO YYYY-MM-DD,
+teachers: только дословная фамилия без звания и инициалов, с исходным падежом. Например, «Доц. А.В. Сидоровой» → ["Сидоровой"], «Петров И.И.» → ["Петров"]. Даты ISO YYYY-MM-DD,
 относительные даты от московской даты публикации. Римские номера пар преобразуй в числа.
 source_dates/pairs/times — исходное занятие; destination_* — новое.
 Для room и cancel используй source_*. Для scheduled — destination_*.
 rooms — только новая аудитория. Время HH:MM; диапазон двумя элементами.
-evidence — массив дословных непустых цитат из публикации (заголовок и строка при необходимости).
+evidence — дословные цитаты, включая заголовок с датой, если дата написана только там. Каждая операция должна иметь цитату с собственной группой и преподавателем, а также цитату с соответствующей датой. Не включай чужую строку.
 subgroup — явное обозначение подгруппы или пустая строка. all_day — явная отмена всего дня.
 Отсутствующее поле — пустой массив, не угадывай. При неясности, неподдерживаемой операции,
-неполной публикации или неявных связях поставь review=true. Не добавляй вымышленные данные."""
+неполной публикации или неявных связях поставь review=true. Понятная отмена без номера пары или без аудитории не требует review сама по себе. Не добавляй вымышленные данные."""
 
 def schema():
     props={k:{'type':'array','items':{'type':'integer' if k.endswith('_pairs') else 'string'}}
@@ -41,7 +41,7 @@ def norm(value):
     return value.casefold().replace('ё','е').replace('_','-')
 
 def route(post, parsed):
-    if (post.get('attachments') or post.get('text_truncated')
+    if (post.get('attachments') or post.get('copy_history') or post.get('is_deleted') or post.get('text_truncated')
             or post.get('academic_text_available') is False):
         return 'unsupported'
     if not isinstance(post.get('text'),str) or not 1<=len(post['text'])<=6000:
@@ -103,7 +103,7 @@ def infer(post, *, timeout=120):
              'response_format':{'type':'json_object','schema':schema()},
              'messages':[{'role':'system','content':SYSTEM},
                          {'role':'user','content':json.dumps({'published_at':stamp,
-                             'edited':post.get('edited',0),'text':post['text']},ensure_ascii=False)}]}
+                             'edited':post.get('edited',0),'date_candidates':date_values(post['text'],post['date']), 'text':post['text']},ensure_ascii=False)}]}
     request=Request('http://127.0.0.1:8089/v1/chat/completions',
                     data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
     opener=build_opener(ProxyHandler({}),NoRedirect())
@@ -112,7 +112,7 @@ def infer(post, *, timeout=120):
     if len(raw)>262144: raise ValueError('oversized response')
     choice=json.loads(raw)['choices'][0]
     if choice.get('finish_reason')!='stop': raise ValueError('incomplete generation')
-    return validate(post,json.loads(choice['message']['content']))
+    return json.loads(choice['message']['content'])
 
 def shadow(post, generate=infer):
     baseline=parse_post(post)
@@ -121,7 +121,9 @@ def shadow(post, generate=infer):
             'status':'unsupported' if lane=='unsupported' else 'pending'}
     if lane=='unsupported': return report
     try:
-        report['candidate']=validate(post,generate(post))
+        raw=generate(post)
+        report['raw_candidate']=raw
+        report['candidate']=validate(post,raw)
         report['status']='review' if report['candidate']['review'] else 'candidate'
     except Exception as exc:
         report['status']='error'

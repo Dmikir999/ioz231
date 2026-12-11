@@ -32,7 +32,7 @@ def main():
         result['ai_projection_exact']=bool(candidate and not candidate['review'] and
             canonical([projection(x) for x in candidate['operations']])==canonical(LABELS[post['id']]))
         rows.append(result)
-        print('post',post['id'],result['status'],result['seconds'],flush=True)
+        print('post',post['id'],result['status'],result['seconds'],result.get('error',''),flush=True)
         args.output.write_text(json.dumps({'model':MODEL,'version':VERSION,
              'scope':'development only; selected fields, not complete semantics or application',
              'requested':args.limit,'processed':len(rows),

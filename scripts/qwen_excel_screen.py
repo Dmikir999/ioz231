@@ -30,7 +30,7 @@ def screen(post, candidate, snapshots):
                 raise ValueError('unknown pair grid')
             times=[context.slots[n] for n in op['source_pairs']]
             # Preserve the original evidence for initial/name disambiguation.
-            matches=target_rows(snapshot['entries'],{'teachers':op['teachers'],
+            matches=target_rows(snapshot['entries'],{'type':op['type'],'teachers':op['teachers'],
                     'text':'\n'.join(op['evidence']),'teacher_evidence':op['evidence']},
                     op['source_dates'][0],times,context=context)
             if len(matches)!=len(set(times)) or {m['time'] for m in matches}!=set(times):

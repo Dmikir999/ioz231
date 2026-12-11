@@ -4,6 +4,7 @@ on:
     branches: [feature/qwen-hybrid]
     paths:
       - 'scripts/qwen_*.py'
+      - 'scripts/vk_ai*.py'
       - 'tests/test_qwen_evaluation.py'
       - '.github/workflows/qwen-evaluation-prep.yml'
 permissions:

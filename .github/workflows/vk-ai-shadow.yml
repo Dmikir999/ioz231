@@ -16,7 +16,7 @@ jobs:
   smoke:
     if: github.ref == 'refs/heads/feature/qwen-hybrid'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,7 +67,7 @@ jobs:
             sleep 2
           done
           curl -fsS --max-time 2 http://127.0.0.1:8089/health
-          python -m scripts.vk_ai_benchmark --limit 3 --output "$RUNNER_TEMP/qwen-report.json"
+          python -m scripts.vk_ai_benchmark --limit 4 --output "$RUNNER_TEMP/qwen-report.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
