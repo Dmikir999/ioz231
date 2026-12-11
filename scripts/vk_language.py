@@ -9,6 +9,7 @@ import re
 from datetime import date, datetime, timedelta
 from scripts.vk_contract import ParsedPost
 from scripts import domain as old
+from scripts.group_context import group_pattern
 
 from scripts.vk_scope import GROUP_ID, QUALIFIED_TAG, QUOTED, SCOPE_UNCLEAR, group_id, blocks, split_outside, outside_quotes
 from scripts.vk_intent import negative_scope
@@ -55,6 +56,8 @@ DOTTED_START = re.compile(
 def normalize(text):
     text=old.clean_vk_text(text)
     text=old.GROUP_RE.sub(old.GROUP,text)
+    for group in ('ИОЗ-232', 'ИЯЗ-231'):
+        text=group_pattern(group).sub(group, text)
     text=re.sub(r'\bдоцю\s+', 'доц. ',text,flags=re.I)
     # Recover an omitted rank dot only before an explicit capitalized name.
     # Do not rewrite quoted subject titles or a generic lower-case word.

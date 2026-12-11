@@ -163,7 +163,7 @@ def run(*, include_groups=False, require_groups=False):
     if include_groups:
         from scripts.additional_groups import plan_groups
         staged.extend(plan_groups(ROOT, config, source, periods, now, workbook[0] if workbook else None,
-                                  wall, force=force, required=require_groups))
+                                  wall, force=force, required=require_groups, primary_entries=excel.entries if excel.live and not excel.warnings else ()))
     write_snapshots(staged)
     if path := os.getenv('VK_OBSERVATION_PATH'):
         from scripts.vk_observation import write_observation

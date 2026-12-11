@@ -26,7 +26,7 @@ export function createGroupPicker({$,getGroup,choose,onOpen=()=>{}}){
   busy=true;search.disabled=true;back.disabled=true;status.textContent='Загрузка расписания…';dialog.setAttribute('aria-busy','true');render();
   try{await choose(id);required=false;dialog.close()}
   catch{status.textContent='Расписание этой группы пока недоступно. Попробуйте ещё раз или выберите другую группу.'}
-  finally{dialog.removeAttribute('aria-busy');busy=false;search.disabled=false;back.disabled=false;render()}
+  finally{dialog.removeAttribute('aria-busy');busy=false;search.disabled=false;back.disabled=false;render();if(dialog.open)list.querySelector('button[data-group="'+id+'"]')?.focus({preventScroll:true})}
  });
  return {open,isOpen:()=>dialog.open};
 }

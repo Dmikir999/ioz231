@@ -19,6 +19,10 @@ from scripts.vk_source import active_posts, in_semester, retained_links, guard_r
 LOG = logging.getLogger('ioz231')
 
 
+def validate_group(entries, periods, context):
+    return validate_entries(entries, periods) if context.group == GROUP else validate_entries(entries, periods, group=context.group)
+
+
 @dataclass(frozen=True)
 class Semester:
     config: dict
@@ -121,7 +125,7 @@ def outage_plan(previous, semester, excel, wall, now, force):
         ),
     }
     fallback['diagnostics'] = diagnostics(fallback, now)
-    validate_entries(fallback['entries'], semester.periods, group=context.group)
+    validate_group(fallback['entries'], semester.periods, context)
     LOG.warning('%s', message)
     return [('schedule', fallback)] if should_publish(old, fallback, now, force=force) else []
 
@@ -183,10 +187,10 @@ def verified_plan(previous, semester, excel, wall, excel_history, clock, force):
             'errors': list(dict.fromkeys(errors + old.get('errors', []))),
         }
         fallback['diagnostics'] = diagnostics(fallback, clock())
-        validate_entries(fallback['entries'], periods, group=context.group)
+        validate_group(fallback['entries'], periods, context)
         LOG.warning('%s', message)
         return [('schedule', fallback)]
-    processed = validate_entries(processed, periods, group=context.group)
+    processed = validate_group(processed, periods, context)
     # Preserve the daily legacy version stamp, while publishing exact source check times.
     now = clock()
     day = now.date().isoformat()
@@ -230,6 +234,8 @@ def verified_plan(previous, semester, excel, wall, excel_history, clock, force):
     payload['diagnostics'] = diagnostics(payload, now)
     # Never overwrite a published snapshot with an empty candidate.
     if not entries:
+        if context.group == GROUP:
+            raise SystemExit('Не найдено безопасного расписания ИОЗ-231')
         raise RuntimeError('Не найдено безопасного расписания '+context.group)
     # Do not advance source snapshots until the entire candidate passed validation.
     snapshots = []

@@ -21,7 +21,7 @@ def paths_for(root, slug):
             'posts': root/'data'/'groups'/slug/'posts.json',
             'schedule': root/'docs'/'schedules'/(slug+'.json')}
 
-def plan_groups(root, config, source, periods, now, blob, primary_wall, *, force=False, required=False):
+def plan_groups(root, config, source, periods, now, blob, primary_wall, *, force=False, required=False, primary_entries=()):
     """Plan independently. No second wall download and no second workbook download."""
     result, failures = [], []
     found = {p['id']: p for p in primary_wall.looked_up}
@@ -68,7 +68,8 @@ def plan_groups(root, config, source, periods, now, blob, primary_wall, *, force
                     raise ValueError('No compatible group baseline') from None
                 entries = validate_entries(base['entries'], periods, group=group)
                 context = GroupContext(group, {int(n):tuple(v) for n,v in base.get('pairs', {}).items()})
-            excel = ExcelCheck(entries, live, pending, [], errors, [], hashlib.sha256(blob).hexdigest() if live else None)
+            peer = primary_entries if live and group == 'ИОЗ-232' else []
+            excel = ExcelCheck(entries, live, pending, [], errors, peer, hashlib.sha256(blob).hexdigest() if live else None)
             previous = PreviousSnapshots(base, posts, old, context)
             known = previous.known_posts
             history, relevant, warnings, wall_errors = known, active_posts(known, periods, context=context), [], []

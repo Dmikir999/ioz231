@@ -51,7 +51,7 @@ def retry_queue(previous, active, notices, entries, now, *, verified, registry=(
         before=prior.get(pid,{})
         revision=post_revision(p)
         evidence_revision = excel
-        if verified and neighbor and '232' in ANY_GROUP_RE.findall(clean_vk_text(p.get('text', ''))):
+        if verified and neighbor and {'231', '232'}.issubset(ANY_GROUP_RE.findall(clean_vk_text(p.get('text', '')))):
             if shared_excel is None:
                 shared_excel = fingerprint([excel, neighbor])
             evidence_revision = shared_excel

@@ -1,0 +1,61 @@
+import { chromium, webkit } from 'playwright';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const fixture=JSON.parse(fs.readFileSync(new URL('../docs/schedule.json',import.meta.url),'utf8'));
+const groups=['ИОЗ-231','ИОЗ-232','ИЯЗ-231'];
+const slugs=['schedule.json','schedules/ioz232.json','schedules/iyaz231.json'];
+const url='http://127.0.0.1:8000/';
+const requested=process.env.BROWSER_ENGINE;
+for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n])=>!requested||requested===n)){
+ const browser=await engine.launch();
+ try{
+ const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+ await ctx.addInitScript(()=>{localStorage.setItem('mgpu-install-opt-out-v1','1');localStorage.setItem('ioz231:subjectFilterCoachSeen:v1','1')});
+ const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ let fail=false;
+ // Synthetic responses deliberately isolate frontend behavior from network and real-data tests.
+ for(let i=0;i<groups.length;i++){
+  const group=groups[i];
+  await ctx.route('**/'+slugs[i]+'?*',route=>{
+   if(fail&&i===2)return route.fulfill({status:503,body:'unavailable'});
+   const data={...fixture,group,entries:fixture.entries.map(e=>({...e,group,subject:group+' '+e.subject}))};
+   return route.fulfill({json:data});
+  });
+ }
+ await page.goto(url);
+ const dialog=page.locator('#groupPicker');await dialog.waitFor({state:'visible'});
+ assert.equal(await page.locator('#groupBack').isVisible(),false);
+ for(const width of [320,360,390,430,768,1024,1440]){
+  await page.setViewportSize({width,height:844});
+  const dims=await dialog.evaluate(el=>({scroll:el.scrollWidth,width:el.clientWidth,buttons:[...el.querySelectorAll('#groupList button')].map(b=>b.getBoundingClientRect().height)}));
+  assert.ok(dims.scroll<=dims.width+1,'Group dialog overflow at '+width);
+  assert.ok(dims.buttons.every(h=>h>=44));
+ }
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('#groupSearch').fill('не существует');
+ assert.equal(await page.locator('#groupList button').count(),0);
+ assert.match(await page.locator('#groupStatus').textContent(),/не найдена/);
+ await page.locator('#groupSearch').fill('232');
+ assert.equal(await page.locator('#groupList button').count(),1);
+ await page.locator('#groupList button').click();await dialog.waitFor({state:'hidden'});
+ assert.equal(await page.locator('#activeGroup').textContent(),groups[1]);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('mgpu:selectedGroup:v1')),groups[1]);
+ await page.locator('#groupToggle').click();
+ await dialog.waitFor({state:'visible'});
+ assert.equal(await page.locator('#groupList [aria-current=true]').textContent(),groups[1]);
+ await page.locator('#groupBack').click();await dialog.waitFor({state:'hidden'});
+ await page.locator('#groupToggle').click();
+ fail=true;await page.locator('#groupList button').nth(2).click();
+ await page.waitForFunction(()=>document.querySelector('#groupStatus').textContent.includes('недоступно'));
+ assert.equal(await page.locator('#activeGroup').textContent(),groups[1]);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('mgpu:selectedGroup:v1')),groups[1]);
+ fail=false;await page.locator('#groupList button').nth(2).click();await dialog.waitFor({state:'hidden'});
+ assert.equal(await page.locator('#activeGroup').textContent(),groups[2]);
+ await page.reload();await page.waitForFunction(()=>document.querySelector('#activeGroup').textContent==='ИЯЗ-231');
+ assert.equal(await dialog.isVisible(),false);
+ await page.locator('#groupToggle').click();await page.locator('#groupList button').first().click();await dialog.waitFor({state:'hidden'});
+ assert.equal(await page.locator('#activeGroup').textContent(),groups[0]);
+ assert.deepEqual(errors,[]);
+ await ctx.close();
+ }finally{await browser.close()}
+}

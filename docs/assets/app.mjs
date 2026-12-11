@@ -317,7 +317,7 @@ const groupPicker=createGroupPicker({$,getGroup:()=>activeGroup,onOpen:()=>{setV
  }catch(error){if(!next)throw error}
  if(!usableSchedule(next,group))throw Error('Missing group data');
  scheduleLoader.invalidate();cancelCalendarAnimations();cancelLessonMotion();clearWeekMotion();
- activeGroup=group;calendarSubject='';refreshError=false;setSchedule(next);setGroupLabel();
+ activeGroup=group;calendarSubject='';refreshError=offline;setSchedule(next);setGroupLabel();
  writeScheduleCache(next,group);saveGroup(group);
  $('days').replaceChildren();$('monthScroll').replaceChildren();$('monthOverview').replaceChildren();
  $('monthOverview').dataset.multi='false';

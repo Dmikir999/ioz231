@@ -733,9 +733,9 @@ def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),pr
 
 def shared_slot_choices(entries, neighbor, op, *, context=DEFAULT_CONTEXT):
     """Enumerate both allocations of two explicitly announced practice slots."""
-    if context.group != DEFAULT_CONTEXT.group or context.pairs != DEFAULT_CONTEXT.pairs:
+    if context.group not in ('ИОЗ-231', 'ИОЗ-232') or context.pairs != DEFAULT_CONTEXT.pairs:
         return None
-    peer_group = 'ИОЗ-232'
+    peer_group = 'ИОЗ-232' if context.group == 'ИОЗ-231' else 'ИОЗ-231'
     pairs = op['destination_pairs']
     if (op['type'] != 'transfer' or op.get('kind') != 'practice' or op.get('subgroup')
             or set(op['groups']) != {context.group, peer_group}

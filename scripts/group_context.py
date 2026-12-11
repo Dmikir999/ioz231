@@ -6,6 +6,17 @@ import re
 
 from scripts import domain
 
+def group_pattern(group):
+    prefix, number = group.split('-')
+    if prefix == 'ИОЗ':
+        stem = domain.IOZ_STEM
+    elif prefix == 'ИЯЗ':
+        stem = r'И[^\S\r\n]*Я[^\S\r\n]*[З3]'
+    else:
+        stem = r'[^\S\r\n]*'.join(map(re.escape, prefix))
+    return re.compile(rf'(?<![А-ЯЁA-Z0-9]){stem}{domain.GROUP_SEPARATOR}{number}(?![А-ЯЁA-Z0-9])', re.I)
+
+
 @dataclass(frozen=True)
 class GroupContext:
     group: str
@@ -39,10 +50,7 @@ class GroupContext:
     def mentions(self, text):
         if self.group == domain.GROUP:
             return domain._target(text)
-        prefix, number = self.group.split('-')
-        stem = r'И[^\S\r\n]*[ОO0][^\S\r\n]*[З3]' if prefix == 'ИОЗ' else r'[^\S\r\n]*'.join(map(re.escape, prefix))
-        pattern = rf'(?<![А-ЯЁA-Z0-9]){stem}{domain.GROUP_SEPARATOR}{number}(?![А-ЯЁA-Z0-9])'
-        return bool(re.search(pattern, domain.clean_vk_text(text), re.I))
+        return bool(group_pattern(self.group).search(domain.clean_vk_text(text)))
 
     def includes(self, groups):
         return any(g == self.group or g.startswith(self.group + '.') for g in groups)
