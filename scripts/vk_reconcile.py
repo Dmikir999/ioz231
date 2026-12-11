@@ -641,6 +641,10 @@ def confirm_undated_slots(entries, op, url, timeline, announced_at):
 
 def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),previous_schedule=(),
                       excel_history=(),announced_at=None):
+    # Excel rows do not carry a verified regular/compensatory identity.
+    # Never change an ordinary row merely because the teacher and slot match.
+    if op.get('compensatory') or re.search(r'\b(?:компенсационн\w+|восстановительн\w+)\s+(?:заняти\w+|лекци\w+|пар[аы]|практик\w+|семинар\w+)', op.get('text',''), re.I):
+        raise ValueError('Компенсационное занятие требует отдельного подтверждения в Excel')
     if op.get('subgroup') or 'ИОЗ-231' not in op.get('groups',[]):
         raise ValueError('Не подтверждена принадлежность подгруппе')
     date_only_transfer = (op['type'] == 'transfer' and op.get('destination_date')
