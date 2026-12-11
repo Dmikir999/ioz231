@@ -18,6 +18,13 @@ class GroupExcelTests(unittest.TestCase):
         with patch('scripts.xlsx_groups.sheet_names',return_value=['4иоз']),patch('scripts.xlsx_groups._sheet_rows',return_value=rows):
             entries,_,_=extract_group(b'x','ИОЗ-232',PERIODS,minimum=1)
             self.assertEqual(len(entries),1)
+    def test_approval_footer_is_not_a_lesson(self):
+        rows={**ROWS,12:{'D':'_____________ директор ИГН В.В. Кириллов'}}
+        with patch('scripts.xlsx_groups.sheet_names',return_value=['4иоз']),patch('scripts.xlsx_groups._sheet_rows',return_value=rows):
+            self.assertEqual(len(extract_group(b'x','ИОЗ-232',PERIODS,minimum=1)[0]),1)
+        rows={**ROWS,9:{**ROWS[9],'D':'_____________ директор ИГН В.В. Кириллов'}}
+        with patch('scripts.xlsx_groups.sheet_names',return_value=['4иоз']),patch('scripts.xlsx_groups._sheet_rows',return_value=rows):
+            with self.assertRaises(ValueError):extract_group(b'x','ИОЗ-232',PERIODS,minimum=1)
     def test_only_explicit_merge(self):
         self.assertEqual(group_cell(ROWS,set(),9,'D'),'')
         self.assertEqual(group_cell(ROWS,{'C9:D9'},9,'D'),ROWS[9]['C'])

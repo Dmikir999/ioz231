@@ -78,6 +78,7 @@ def extract_group(blob, group, periods, *, minimum=40):
         raise ValueError(f'Неоднозначная сетка дней и времени {group}')
     day_col, = day_cols
     time_col, = time_cols
+    last_time_row = max(n for n,row in rows.items() if n>header and TIME_RX.search(_norm(row.get(time_col,''))))
     warnings = []; entries = []; slots = {}; day = None; start = end = ''
     for rownum,row in sorted(rows.items()):
         if rownum<=header:
@@ -111,6 +112,10 @@ def extract_group(blob, group, periods, *, minimum=40):
             continue
         # Repeated day-block table headings are not teaching entries.
         if normalized_header(cell) in (group, 'УЧЕБНЫЕ-ГРУППЫ'):
+            continue
+        # A signed approval footer is not a class. Only accept the exact
+        # administrative pattern below the last timetable slot.
+        if rownum > last_time_row and re.fullmatch(r'_{3,}\s*директор\s+ИГН\s+[А-ЯЁ]\.\s*[А-ЯЁ]\.\s*[А-ЯЁ][а-яё-]+', cell):
             continue
         if day is None or not start:
             raise ValueError(f'{group}: занятие без подтвержденного дня и времени, строка {rownum}')
