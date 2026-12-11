@@ -1,0 +1,50 @@
+{
+  "iterations": "14-15",
+  "archive_posts": 4797,
+  "fixed_cohort": 2871,
+  "recognized": {
+    "iteration13": 2069,
+    "iteration14": 2080,
+    "iteration15": 2083
+  },
+  "changed_reports": 186,
+  "downgraded_recognized_ids": [
+    15883
+  ],
+  "tests": {
+    "passed": 497,
+    "failed": 0
+  },
+  "sample14": {
+    "n": 40,
+    "seed": 2026121115,
+    "before_exact": 16,
+    "after_exact": 24,
+    "development_after_tuning": true
+  },
+  "sample15": {
+    "n": 40,
+    "seed": 2026121116,
+    "excluded_known_exposed": 493,
+    "before_exact": 15,
+    "after_exact": 16,
+    "partial": 12,
+    "incorrect": 3,
+    "unresolved": 9,
+    "exact_fraction": 0.4,
+    "wilson_95": [
+      0.26348,
+      0.55404
+    ],
+    "not_used_for_current_tuning": true
+  },
+  "production_snapshot": {
+    "identical_bytes": true,
+    "posts": 246,
+    "entries": 164,
+    "applied": 2,
+    "review": 4
+  },
+  "goal75_verified": false,
+  "limitations": "Assistant annotation, known exposure exclusions not proof of complete independence, not historical Excel verification. Source package saved locally; this checkpoint is not a code upload. No deployment."
+}
