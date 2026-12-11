@@ -40,8 +40,9 @@ def local_appointments(post):
     except (ValueError,TypeError,KeyError,AttributeError):return None
 
 def question(pool):
-    """Only ask if exactly one field of a fixed operation differs.
-    Never compare full parses or permit editing facts outside that field.
+    """One semantic relation per question, possibly across multiple fixed arms.
+    All non-target fields must be exactly invariant. Status and operation count
+    are never decided by the model.
     """
     if not 2<=len(pool)<=5:return None
     if any(x.get('статус')!='изменение' for x in pool):return None
@@ -54,12 +55,49 @@ def question(pool):
             default='' if field in ('вид','предмет','повтор') else []
             vals=[x[i].get(field,default) for x in ops]
             if any(v!=vals[0] for v in vals[1:]):diffs.append((i,field,vals))
-    if len(diffs)!=1:return None
-    i,field,vals=diffs[0]
-    if field not in LOCAL_FIELDS or len({json.dumps(x,ensure_ascii=False,sort_keys=True) for x in vals})!=len(vals):return None
-    # The question is about one relation, not about inventing a missing fact.
-    return {'operation':i,'field':field,'values':vals,
-            'anchor':{k:v for k,v in ops[0][i].items() if k!=field}}
+    if not diffs:return None
+    fields={f for _,f,_ in diffs}
+    if len(fields)!=1:return None
+    field=next(iter(fields))
+    if field not in LOCAL_FIELDS:return None
+    if len(diffs)==1:
+        i,_,vals=diffs[0]
+        if len({json.dumps(x,ensure_ascii=False,sort_keys=True) for x in vals})!=len(vals):return None
+        return {'operation':i,'field':field,'values':vals,
+                'anchor':{k:v for k,v in ops[0][i].items() if k!=field}}
+    # Relocating one field between known arms changes two positions but is
+    # a single scope decision. Require exact equality of the explicit union.
+    if len(diffs)>4:return None
+    indices=[i for i,_,_ in diffs]
+    values=[{str(i):row[i].get(field,[] if field not in ('вид','предмет','повтор') else '') for i in indices} for row in ops]
+    def union(v):
+        return {json.dumps(x,ensure_ascii=False,sort_keys=True) for a in v.values() for x in (a if isinstance(a,list) else [a]) if x}
+    if any(union(v)!=union(values[0]) for v in values):return None
+    if len({json.dumps(x,ensure_ascii=False,sort_keys=True) for x in values})!=len(values):return None
+    return {'operation':None,'field':field,'values':values,'anchor':{},
+            'arms':{str(i):{k:v for k,v in ops[0][i].items() if k!=field} for i in indices}}
+
+def role_question(pool):
+    """A dated one-lesson appointment versus a room update: only the role of
+    the same date/slots is uncertain. This is not permission to invent them.
+    """
+    if len(pool)!=2 or any(x.get('статус')!='изменение' or len(x['операции'])!=1 for x in pool):return None
+    a,b=(x['операции'][0] for x in pool)
+    if {a.get('тип'),b.get('тип')}!={'назначение','аудитория'}:return None
+    roles={'тип','старые даты','новые даты','старые пары','новые пары'}
+    def anchor(x):return {k:v for k,v in x.items() if k not in roles and v}
+    if anchor(a)!=anchor(b) or not a.get('аудитории'):return None
+    def slots(x):
+        src=x['тип']=='аудитория'
+        side='старые' if src else 'новые';other='новые' if src else 'старые'
+        if x.get(other+' даты') or x.get(other+' пары'):return None
+        return (x.get(side+' даты',[]),x.get(side+' пары',[]))
+    x,y=slots(a),slots(b)
+    if not x or x!=y or not x[0] or not x[1]:return None
+    return {'operation':0,'field':'роль занятия','values':[a['тип'],b['тип']],
+            'anchor':dict(anchor(a),**{'даты':x[0],'пары':x[1]})}
+
+def make_question(pool):return question(pool) or role_question(pool)
 
 def plan(post):
     raw,base=old.baseline_info(post)
@@ -78,7 +116,7 @@ def examples_for(post,q,library,k=3):
         try:
             _,_,pool,idx,_=plan(e)
             if idx is not None:continue
-            eq=question(pool)
+            eq=make_question(pool)
             if eq is None or eq['field']!=q['field']:continue
             correct=[j for j,a in enumerate(pool) if old.key(e,a)==old.key(e,e['expected'])]
             if len(correct)!=1:continue
@@ -115,7 +153,7 @@ def excel_choice(post,pool,q,reports,context,snapshots):
     explicit absence of alternative slots in a complete pre-publication base.
     This is a shadow interpretation, not permission to apply a replacement.
     """
-    if not q or q['field']!='старые пары' or context.get('status')!='available' or not context.get('rows'):return None
+    if not q or q['operation'] is None or q['field']!='старые пары' or context.get('status')!='available' or not context.get('rows'):return None
     i=q['operation']
     if any(len(r.get('operations',[]))!=len(p['операции']) for r,p in zip(reports,pool)):return None
     rows=[r['operations'][i] for r in reports]
@@ -143,8 +181,8 @@ def scoped_context(q,context):
     if not q:return context
     a=q['anchor']
     groups=set(a.get('группы',[]))
-    days=set(a.get('старые даты',[])+a.get('новые даты',[]))
-    if q['field'] in ('старые даты','новые даты'):
+    days=set(a.get('старые даты',[])+a.get('новые даты',[])+a.get('даты',[]))
+    if q['operation'] is not None and q['field'] in ('старые даты','новые даты'):
         days.update(x for v in q['values'] for x in v)
     return dict(context,rows=[r for r in context.get('rows',[])
                 if (not groups or r['group'] in groups) and (not days or r['date'] in days)])
@@ -152,7 +190,7 @@ def scoped_context(q,context):
 def infer(post,*,library=(),snapshots=(),use_excel=False,use_qwen=False,use_examples=False,ask_fn=ask):
     post=v6.source_post(post)
     raw,base,pool,idx,reason=plan(post)
-    q=question(pool) if idx is None and reason!='conditional or edited' and all(old.covered(post,a) for a in pool) else None
+    q=make_question(pool) if idx is None and reason!='conditional or edited' and all(old.covered(post,a) for a in pool) else None
     context=old.excel_context(post,snapshots) if use_excel else {'status':'disabled','rows':[]}
     reports=[old.screen(post,a,snapshots) for a in pool] if use_excel else []
     result={'baseline_projection':base,'candidates':pool,'question':q,'reason':reason,
