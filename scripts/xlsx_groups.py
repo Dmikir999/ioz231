@@ -37,9 +37,23 @@ def locate_group(blob, group):
             for col,value in cells.items():
                 if normalized_header(value) == group:
                     found.append((sheet,rownum,col,rows,merges))
-    if len(found)!=1:
-        raise ValueError(f'Не найден единственный заголовок {group}: {len(found)}')
-    return found[0]
+    # A workbook may repeat the same group on exam, consultation, archive
+    # or printable sheets. The teaching timetable is the course-specific
+    # sheet, not whichever occurrence happens to be listed first.
+    expected = {'ИОЗ-231':'4иоз', 'ИОЗ-232':'4иоз', 'ИЯЗ-231':'4ияз'}[group]
+    canonical = [x for x in found if re.sub(r'\s+', '', x[0]).casefold() == expected]
+    coordinates = ', '.join(f'{sheet!r}!{col}{row}' for sheet,row,col,_,_ in found)
+    # If the canonical sheet has more than one occurrence, prefer a real
+    # header at the start of a timetable grid, never a group label in a body.
+    if len(canonical)>1:
+        headers=[x for x in canonical if x[1]==7]
+        if len(headers)==1:
+            canonical=headers
+    if len(canonical)!=1:
+        raise ValueError(f'{group}: не подтверждён единственный заголовок листа {expected}; найдено: {coordinates or "нет"}')
+    import logging
+    logging.getLogger('ioz231').info('%s: выбран лист %s!%s%s; совпадения: %s',group,canonical[0][0],canonical[0][2],canonical[0][1],coordinates)
+    return canonical[0]
 
 def group_cell(rows, merges, rownum, col):
     cell = rows[rownum].get(col,'')
