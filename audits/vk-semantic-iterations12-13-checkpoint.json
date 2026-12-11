@@ -1,0 +1,56 @@
+{
+  "iterations": "12-13",
+  "archive": 4797,
+  "cohort": 2871,
+  "structural_before": 2065,
+  "structural_after": 2069,
+  "changed_reports": 292,
+  "tests": {
+    "passed": 470,
+    "failed": 0
+  },
+  "evaluation_60": {
+    "exact_before": 20,
+    "exact_after": 23,
+    "partial": 21,
+    "incorrect": 5,
+    "unresolved": 11,
+    "known_previous_exposure_ids": [
+      14397,
+      15338,
+      15602,
+      18644,
+      20294,
+      20405
+    ],
+    "strict_subset": {
+      "n": 54,
+      "exact_before": 16,
+      "exact_after": 18,
+      "partial": 20,
+      "incorrect": 5,
+      "unresolved": 11
+    }
+  },
+  "development_sample_50": {
+    "exact_before_iteration13": 23,
+    "exact_after": 29,
+    "not_independent": true
+  },
+  "current_snapshot": {
+    "same_output": true,
+    "posts": 246,
+    "entries": 164,
+    "applied": 2,
+    "review": 4
+  },
+  "goal75_verified": false,
+  "source_blobs": {
+    "scripts/vk_language.py": "b142ca3442b430a812c88953496d069a7e7142b5",
+    "scripts/vk_archive_extended.py": "5478e31c10e86524b1f95504511350120f02ffb3",
+    "scripts/vk_semantic_review.py": "81731deb2a29fe28b9d87a35560145d4dab65747",
+    "scripts/vk_semantic_components.py": "0235b3115ed58a821b4c4f263e1e3bada1ff57e6",
+    "scripts/vk_reconcile.py": "d470b13a4449214689c42d9a20baca28fbcaae74"
+  },
+  "limitations": "Assistant annotation, small samples, prior exposure excluded where known. No historical Excel proof. Source code package locally saved; checkpoint does not upload source. No deployment."
+}
