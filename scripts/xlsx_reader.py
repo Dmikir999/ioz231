@@ -23,7 +23,7 @@ TIME_RX = re.compile(r'(\d{1,2})[.:](\d{2})\s*[-–—]\s*(\d{1,2})[.:](\d{2})')
 TYPE_RX = re.compile(r'\((лк|пр)\.\)',re.IGNORECASE)
 TEACHER_RX = re.compile(r'\b(?:Доц\.|Проф\.|Ст\.?\s*пр\.)\s*[А-ЯЁ]\.[А-ЯЁ]\.\s*[А-ЯЁ][а-яё-]+',re.IGNORECASE)
 ROOM_RX = re.compile(r'Ауд\.\s*(\d{3,5}[А-Яа-я]?)',re.IGNORECASE)
-GROUP_NOTE_RX = re.compile(r'для\s+группы\s+ИОЗ\s*[-–—]?\s*(23[12])',re.IGNORECASE)
+GROUP_NOTE_RX = re.compile(r'для\s+группы\s+([А-ЯЁ]{2,})\s*[-–—]?\s*(\d{3})(?!\d)',re.IGNORECASE)
 
 
 def _str_cell(cell, shared):
@@ -103,7 +103,7 @@ def _expand_segment(segment, day_number, start, end, source_row, warnings, perio
         # Teacher name belongs to the whole slash-delimited segment, not the date list.
         # A note 'для группы ИОЗ-232' excludes only dates of this lesson kind.
         notes=GROUP_NOTE_RX.findall(section)
-        if notes and group.split('-')[-1] not in notes:
+        if notes and group not in {f'{prefix.upper()}-{number}' for prefix, number in notes}:
             continue
         for m in DATE_RX.finditer(section):
             dd,mm=map(int,m.groups())

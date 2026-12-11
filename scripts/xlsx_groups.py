@@ -1,0 +1,114 @@
+"""Fail-closed extraction of additional groups from the same official workbook."""
+from hashlib import sha256
+from io import BytesIO
+import re
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+from scripts.xlsx_reader import NS, DAYS, TIME_RX, TYPE_RX, _sheet_rows, _norm, _segments, _expand_segment
+from scripts.group_context import GroupContext, DEFAULT_CONTEXT
+from scripts.validation import validate_entries
+
+GROUPS = ('ИОЗ-231', 'ИОЗ-232', 'ИЯЗ-231')
+ROMAN = dict(zip(('I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'),range(1,13)))
+PAIR_LABEL = re.compile(r'^\s*(XII|XI|VIII|VII|VI|IX|IV|III|II|X|V|I|1[0-2]|[1-9])\s*(?:пара\s*)?[:.\-–—]?\s*$',re.I)
+
+def normalized_header(value):
+    return re.sub(r'[\s_‐-–—−]+','-',_norm(value).upper()).strip('-')
+
+def col_number(col):
+    result = 0
+    for char in col:
+        result = result * 26 + ord(char) - 64
+    return result
+
+def sheet_names(blob):
+    with ZipFile(BytesIO(blob)) as archive:
+        book = ET.fromstring(archive.read('xl/workbook.xml'))
+        return [el.get('name') for el in book.findall('.//x:sheets/x:sheet',NS)]
+
+def locate_group(blob, group):
+    if group not in GROUPS:
+        raise ValueError('Неизвестная группа')
+    found = []
+    for sheet in sheet_names(blob):
+        merges = set()
+        rows = _sheet_rows(blob, sheet, merged_ranges=merges)
+        for rownum, cells in rows.items():
+            for col,value in cells.items():
+                if normalized_header(value) == group:
+                    found.append((sheet,rownum,col,rows,merges))
+    if len(found)!=1:
+        raise ValueError(f'Не найден единственный заголовок {group}: {len(found)}')
+    return found[0]
+
+def group_cell(rows, merges, rownum, col):
+    cell = rows[rownum].get(col,'')
+    if cell:
+        return cell
+    # Only an explicit horizontal merge permits borrowing another column's value.
+    for ref in merges:
+        match = re.fullmatch(r'([A-Z]+)(\d+):([A-Z]+)(\d+)',ref or '')
+        if not match:
+            continue
+        first,r1,last,r2 = match.groups()
+        if int(r1)==int(r2)==rownum and col_number(first)<=col_number(col)<=col_number(last):
+            return rows[rownum].get(first,'')
+    return ''
+
+def extract_group(blob, group, periods, *, minimum=40):
+    sheet,header,col,rows,merges = locate_group(blob,group)
+    before = {c for cells in rows.values() for c in cells if col_number(c)<col_number(col)}
+    day_cols = {c for c in before if sum(_norm(row.get(c,'')).rstrip('.') in DAYS for n,row in rows.items() if n>header)>=2}
+    time_cols = {c for c in before if sum(bool(TIME_RX.search(_norm(row.get(c,'')))) for n,row in rows.items() if n>header)>=4}
+    if len(day_cols)!=1 or len(time_cols)!=1 or day_cols==time_cols:
+        raise ValueError(f'Неоднозначная сетка дней и времени {group}')
+    day_col, = day_cols
+    time_col, = time_cols
+    warnings = []; entries = []; slots = {}; day = None; start = end = ''
+    for rownum,row in sorted(rows.items()):
+        if rownum<=header:
+            continue
+        day_text = _norm(row.get(day_col,'')).rstrip('.')
+        if day_text in DAYS:
+            day=DAYS[day_text];start=end=''
+        text = _norm(row.get(time_col,''))
+        match = TIME_RX.search(text)
+        if match:
+            sh,sm,eh,em = map(int,match.groups())
+            if sh>23 or eh>23 or sm>59 or em>59:
+                raise ValueError('Некорректное время пары')
+            start,end = f'{sh:02d}:{sm:02d}',f'{eh:02d}:{em:02d}'
+            if start>=end:
+                raise ValueError('Некорректный интервал пары')
+            label = PAIR_LABEL.fullmatch(text[:match.start()].strip())
+            number = None
+            if label:
+                token=label[1].upper()
+                number=ROMAN.get(token,int(token) if token.isdigit() else None)
+            elif sheet.casefold()=='4иоз' and group.startswith('ИОЗ-'):
+                # The original importer already verifies this teaching grid.
+                number=next((n for n,interval in DEFAULT_CONTEXT.pairs.items() if interval==(start,end)),None)
+            if number:
+                if number in slots and slots[number]!=(start,end):
+                    raise ValueError('Противоречивая сетка номеров пар')
+                slots[number]=(start,end)
+        cell = _norm(group_cell(rows,merges,rownum,col))
+        if not cell:
+            continue
+        if day is None or not start:
+            raise ValueError(f'{group}: занятие без подтвержденного дня и времени, строка {rownum}')
+        for segment in _segments(cell):
+            if not TYPE_RX.search(segment):
+                warnings.append(f'Строка {rownum}: неизвестный формат занятия')
+                continue
+            items=_expand_segment(segment,day,start,end,rownum,warnings,periods,group)
+            for item in items:
+                item['source_sheet']=sheet
+                item['id']=sha256((group+'|'+sheet+'|'+item['id']).encode()).hexdigest()[:14]
+            entries.extend(items)
+    if warnings:
+        raise ValueError(f'{group}: '+ '; '.join(warnings[:5]))
+    entries=validate_entries(entries,periods,group=group)
+    if len(entries)<minimum:
+        raise ValueError(f'{group}: слишком мало занятий ({len(entries)})')
+    return sorted(entries,key=lambda e:(e['date'],e['time'],e['subject'])),GroupContext(group,slots),sheet
