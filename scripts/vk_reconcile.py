@@ -477,7 +477,7 @@ def apply_transfer(entries, op, matches, source_times, destination_times, room, 
             url,
             evidence.previous_base,
             evidence.previous_schedule,
-        , context=context)
+            context=context)
         if not confirmed and evidence.announced_at is not None:
             confirmed = verify_excel_transition(
                 done,
@@ -489,7 +489,7 @@ def apply_transfer(entries, op, matches, source_times, destination_times, room, 
                 url,
                 evidence.timeline,
                 evidence.announced_at,
-            , context=context)
+            context=context)
         if not confirmed:
             raise ValueError(
                 'Занятие на новой дате найдено, но его связь с исходной парой не подтверждена историей Excel или календаря'
@@ -510,7 +510,7 @@ def apply_transfer(entries, op, matches, source_times, destination_times, room, 
         evidence.timeline,
         evidence.announced_at,
         evidence.previous_schedule,
-    , context=context):
+            context=context):
         return 2, 'Появление новой пары подтверждено историей Excel; исходная снята по объявлению'
     if (
         len(matches) != len(destination_times)
