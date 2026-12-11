@@ -1,0 +1,5150 @@
+{
+  "scope": "Development-only library; all examples previously exposed or newly labeled outside the known reserve. Do not evaluate on these IDs or near duplicates. Source text verified after whitespace normalization where inherited. Semantic annotations are provisional source-read labels, not independent human gold. Excludes explicitly unsupported and convention-only cases. Not used in frozen V7.1 replay.",
+  "counts": {
+    "изменение": 111,
+    "неуточненное изменение": 29,
+    "нет замены": 27
+  },
+  "quarantine": [
+    {
+      "id": 16999,
+      "source": "qwen_library_v3",
+      "reason": "archive text fingerprint mismatch"
+    },
+    {
+      "id": 17858,
+      "source": "qwen_dev50_2024",
+      "reason": "archive text fingerprint mismatch"
+    },
+    {
+      "id": 17823,
+      "source": "qwen_dev50_2024",
+      "reason": "archive text fingerprint mismatch"
+    },
+    {
+      "id": 20359,
+      "source": "qwen_v62_new40",
+      "reason": "ambiguous or incomplete gold convention"
+    },
+    {
+      "id": 19479,
+      "source": "qwen_v62_new40",
+      "reason": "ambiguous or incomplete gold convention"
+    },
+    {
+      "id": 20021,
+      "source": "qwen_v7_new30",
+      "reason": "ambiguous or incomplete gold convention"
+    },
+    {
+      "id": 20319,
+      "source": "qwen_v7_new30",
+      "reason": "ambiguous or incomplete gold convention"
+    },
+    {
+      "id": 18864,
+      "source": "qwen_v7_new30",
+      "reason": "ambiguous or incomplete gold convention"
+    }
+  ],
+  "examples": [
+    {
+      "id": 12503,
+      "date": 1622469284,
+      "edited": 0,
+      "text": "ВНИМАНИЕ ! #ЗФАН_18\nЗавтра все занятия пройдут в дистанционном формате.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "дистанционно",
+            "группы": [
+              "ЗФАН-18"
+            ],
+            "старые даты": [
+              "завтра"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 12942,
+      "date": 1631786720,
+      "edited": 0,
+      "text": "ВНИМАНИЕ ! #РЛ_18\nВ понедельник 20.09 все занятия пройдут в дистанционном формате.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "дистанционно",
+            "группы": [
+              "РЛ-18"
+            ],
+            "старые даты": [
+              "20.09"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 13778,
+      "date": 1644310519,
+      "edited": 0,
+      "text": "ВНИМАНИЕ ! #РЛ_19\nТ.к. асс. Кудекина не сможет провести занятия 19.02, они переносятся на 30.04.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "РЛ-19"
+            ],
+            "преподаватели": [
+              "Кудекина"
+            ],
+            "старые даты": [
+              "2022-02-19"
+            ],
+            "новые даты": [
+              "2022-04-30"
+            ],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": []
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 13781,
+      "date": 1644326634,
+      "edited": 0,
+      "text": "📢 ‼ ВНИМАНИЕ! #РКЦ_211м В эту среду 09.02 занятий ст.пр. Емельяновой не будет.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "отмена",
+            "группы": [
+              "РКЦ-211м"
+            ],
+            "преподаватели": [
+              "Емельяновой"
+            ],
+            "старые даты": [
+              "09.02"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 13782,
+      "date": 1644326651,
+      "edited": 0,
+      "text": "📢 ‼ ВНИМАНИЕ! #ИМО_211м В эту субботу 12.02 занятий ст.пр. Емельяновой не будет.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "отмена",
+            "группы": [
+              "ИМО-211м"
+            ],
+            "преподаватели": [
+              "Емельяновой"
+            ],
+            "старые даты": [
+              "12.02"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 14084,
+      "date": 1647432723,
+      "edited": 0,
+      "text": "📁 ❗ВНИМАНИЕ ! #СОЦ_181\n\nКомпенсационные занятия доц. Ленькова во вторник 05.04 пройдут в ауд. 3421",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "СОЦ-181"
+            ],
+            "преподаватели": [
+              "Ленькова"
+            ],
+            "старые даты": [],
+            "новые даты": [
+              "2022-04-05"
+            ],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [
+              "3421"
+            ]
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 14098,
+      "date": 1647511165,
+      "edited": 0,
+      "text": "📢 ‼ ВНИМАНИЕ ! #ИОЗ_202\n\nЗавтра занятий доц. Нидерман не будет",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "отмена",
+            "группы": [
+              "ИОЗ-202"
+            ],
+            "преподаватели": [
+              "Нидерман"
+            ],
+            "старые даты": [
+              "2022-03-18"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": []
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 14141,
+      "date": 1647960495,
+      "edited": 0,
+      "text": "📢 ‼ ВНИМАНИЕ ! #ПОБИ_213\n \nВ этот четверг занятия асс. Авериной не будет.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "отмена",
+            "группы": [
+              "ПОБИ-213"
+            ],
+            "преподаватели": [
+              "Авериной"
+            ],
+            "старые даты": [
+              "2022-03-24"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": []
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 14308,
+      "date": 1649849976,
+      "edited": 0,
+      "text": "📁❗ИЗМЕНЕНИЯ АУДИТОРИЙ ! #ИСТ_201 Завтра занятия пройдут в ауд. 3506",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "аудитория",
+            "группы": [
+              "ИСТ-201"
+            ],
+            "старые даты": [
+              "завтра"
+            ],
+            "аудитории": [
+              "3506"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 14456,
+      "date": 1651557598,
+      "edited": 0,
+      "text": "⭐❗ ВНИМАНИЕ! #РЛ_19\nЗанятия доц. Кохановой сегодня пройдут в ауд. 3403",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "аудитория",
+            "группы": [
+              "РЛ-19"
+            ],
+            "преподаватели": [
+              "Кохановой"
+            ],
+            "старые даты": [
+              "2022-05-03"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [
+              "3403"
+            ]
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 14466,
+      "date": 1651670433,
+      "edited": 0,
+      "text": "📢 ❗ВНИМАНИЕ ! #ПИ_181з Занятия доц. Набокиной переносятся с III-IV парах в субботу 21.05 на субботу 28.05 - I-II парами",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ПИ-181з"
+            ],
+            "преподаватели": [
+              "Набокиной"
+            ],
+            "старые даты": [
+              "21.05"
+            ],
+            "новые даты": [
+              "28.05"
+            ],
+            "старые пары": [
+              3,
+              4
+            ],
+            "новые пары": [
+              1,
+              2
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 14523,
+      "date": 1652699956,
+      "edited": 0,
+      "text": "📢 ❗ВНИМАНИЕ ! #СОЦ_201\n\nЗанятия проф. Ананишнева переносятся с вторника 14.06 на понедельник 06.06 - II-III пары, ауд. 3306",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "СОЦ-201"
+            ],
+            "преподаватели": [
+              "Ананишнева"
+            ],
+            "старые даты": [
+              "2022-06-14"
+            ],
+            "новые даты": [
+              "2022-06-06"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              2,
+              3
+            ],
+            "аудитории": [
+              "3306"
+            ]
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 14543,
+      "date": 1652884322,
+      "edited": 1652884376,
+      "text": "⭐❗ВНИМАНИЕ! #РЛ_214 Занятия 19.05 на II (асс. Аверина) и III (доц. Трубина) парах пройдут в ауд. 3213",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "аудитория",
+            "группы": [
+              "РЛ-214"
+            ],
+            "преподаватели": [
+              "Аверина"
+            ],
+            "старые даты": [
+              "19.05"
+            ],
+            "старые пары": [
+              2
+            ],
+            "аудитории": [
+              "3213"
+            ]
+          },
+          {
+            "тип": "аудитория",
+            "группы": [
+              "РЛ-214"
+            ],
+            "преподаватели": [
+              "Трубина"
+            ],
+            "старые даты": [
+              "19.05"
+            ],
+            "старые пары": [
+              3
+            ],
+            "аудитории": [
+              "3213"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 14629,
+      "date": 1656055944,
+      "edited": 1656055947,
+      "text": "⚠ ‼ ВНИМАНИЕ! #ПИ_211з В понедельник 27.06+ зачёты пройдут в ауд. 3308",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "аудитория",
+            "группы": [
+              "ПИ-211з"
+            ],
+            "старые даты": [
+              "27.06"
+            ],
+            "аудитории": [
+              "3308"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 14863,
+      "date": 1662543964,
+      "edited": 0,
+      "text": "⚠❗ВНИМАНИЕ! #ИСТ_201 Уточнено расписание среды.",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 14959,
+      "date": 1663311042,
+      "edited": 0,
+      "text": "✨ ‼ ВНИМАНИЕ ! #ИОЗ_191, #ИОЗ_192\n\nЗанятия доц. Мальшаковой впредь будут проходить в ауд. 3207",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "периодическая аудитория",
+            "группы": [
+              "ИОЗ-191",
+              "ИОЗ-192"
+            ],
+            "преподаватели": [
+              "Мальшаковой"
+            ],
+            "аудитории": [
+              "3207"
+            ],
+            "повтор": "впредь"
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 15136,
+      "date": 1664889667,
+      "edited": 0,
+      "text": "⚠ ‼ ВНИМАНИЕ ! #ИСТ_201 Уточнено расписание среды.",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 15144,
+      "date": 1664978119,
+      "edited": 1664978125,
+      "text": "⚠ ‼ ВНИМАНИЕ ! #СОЦ_191 Уточнено расписание по четвергам.",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 15273,
+      "date": 1666855564,
+      "edited": 0,
+      "text": "📈 ‼ ВНИМАНИЕ ! #ЗФАН-22 Занятие Музафаровой Н.И. пройдёт в кабинете 3210",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "аудитория",
+            "группы": [
+              "ЗФАН-22"
+            ],
+            "преподаватели": [
+              "Музафаровой"
+            ],
+            "аудитории": [
+              "3210"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 15361,
+      "date": 1667915396,
+      "edited": 0,
+      "text": "🌵 ❗ ВНИМАНИЕ ! #РЯОП_221м, #РЛК_221м Назначено компенсационное занятие проф. Громовой А.В.: Во вторник 20.12.VIII пара, ауд. 3205 (вкладка 1ряоп 1 рлк)",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "РЯОП-221м",
+              "РЛК-221м"
+            ],
+            "преподаватели": [
+              "Громовой"
+            ],
+            "новые даты": [
+              "20.12"
+            ],
+            "новые пары": [
+              8
+            ],
+            "аудитории": [
+              "3205"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 15384,
+      "date": 1668070767,
+      "edited": 0,
+      "text": "🐰❗ВНИМАНИЕ! #ЗФАН_216я - IV пара ст.пр. Ковальчук пройдёт в ауд. 3409 #ЗФАН_193я - III пара доц. Юрьевой пройдёт в ауд. 3517",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "аудитория",
+            "группы": [
+              "ЗФАН-216я"
+            ],
+            "преподаватели": [
+              "Ковальчук"
+            ],
+            "старые пары": [
+              4
+            ],
+            "аудитории": [
+              "3409"
+            ]
+          },
+          {
+            "тип": "аудитория",
+            "группы": [
+              "ЗФАН-193я"
+            ],
+            "преподаватели": [
+              "Юрьевой"
+            ],
+            "старые пары": [
+              3
+            ],
+            "аудитории": [
+              "3517"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 15396,
+      "date": 1668174878,
+      "edited": 0,
+      "text": "🌵 ❗ ВНИМАНИЕ ! #ЗФАН_215\n \nНазначены компенсационные занятия доц. Жиронкиной О.А.: \n \nГруппа ЗФАН-215 (вкладка 2 зф) \n02.12 (пятница) I, II пара, ауд. 2310",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "ЗФАН-215"
+            ],
+            "преподаватели": [
+              "Жиронкиной"
+            ],
+            "старые даты": [],
+            "новые даты": [
+              "2022-12-02"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              1,
+              2
+            ],
+            "аудитории": [
+              "2310"
+            ]
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 15470,
+      "date": 1668705109,
+      "edited": 0,
+      "text": "🌵 ❗ ВНИМАНИЕ ! #ЯК_221 \n \nНазначено компенсационное занятие доц. Казаченко О.В.:\n\nГруппа ЯК-221 (вкладка 1як). \nВместо 17.12 (суббота) занятие пройдет 03.12 (суббота). IV пара, ауд. 3504",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ЯК-221"
+            ],
+            "преподаватели": [
+              "Казаченко"
+            ],
+            "старые даты": [
+              "2022-12-17"
+            ],
+            "новые даты": [
+              "2022-12-03"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              4
+            ],
+            "аудитории": [
+              "3504"
+            ]
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 15480,
+      "date": 1668786712,
+      "edited": 0,
+      "text": "🌵 ❗ ВНИМАНИЕ ! #ЗФАН_22 \n \nНазначены компенсационные занятия проф. Ивановой Е.Р. (вкладка 1зф):\n\n13.12 (вторник), II-III пара, ауд. 157",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "ЗФАН-22"
+            ],
+            "преподаватели": [
+              "Ивановой"
+            ],
+            "старые даты": [],
+            "новые даты": [
+              "2022-12-13"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              2,
+              3
+            ],
+            "аудитории": [
+              "157"
+            ]
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 15483,
+      "date": 1669010967,
+      "edited": 0,
+      "text": "🌵 ❗ ВНИМАНИЕ ! #РЛ_21, #РЛ_211 Назначены компенсационные занятия доц. Полежаевой О.А. (вкладка 2рл): Группа РЛ-21 09.12 (пятница), V пара, ауд. 2300 Группа РЛ-211 14.12 (среда), III пара, ауд. Кафе",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "РЛ-21"
+            ],
+            "преподаватели": [
+              "Полежаевой"
+            ],
+            "новые даты": [
+              "09.12"
+            ],
+            "новые пары": [
+              5
+            ],
+            "аудитории": [
+              "2300"
+            ]
+          },
+          {
+            "тип": "назначение",
+            "группы": [
+              "РЛ-211"
+            ],
+            "преподаватели": [
+              "Полежаевой"
+            ],
+            "новые даты": [
+              "14.12"
+            ],
+            "новые пары": [
+              3
+            ],
+            "аудитории": [
+              "Кафе"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 15489,
+      "date": 1669033437,
+      "edited": 0,
+      "text": "‼ #ТМП_221м\n\nЗавтрашние занятия проф. Бака переносятся на следующий вторник 29.11.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ТМП-221М"
+            ],
+            "преподаватели": [
+              "Бака"
+            ],
+            "старые даты": [
+              "2022-11-22"
+            ],
+            "новые даты": [
+              "2022-11-29"
+            ],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": []
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 15522,
+      "date": 1669124185,
+      "edited": 0,
+      "text": "🌵 ❗ ВНИМАНИЕ ! #ЗФАН_192\n \nНазначены компенсационные занятия у доц. Поповой В.Б. (вкладка 4зф).\n\nВместо 30.12 (пятница), IV-V пара занятия пройдут 10.12 (суббота), III-IV пара, ауд. 3604",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ЗФАН-192"
+            ],
+            "преподаватели": [
+              "Поповой"
+            ],
+            "старые даты": [
+              "2022-12-30"
+            ],
+            "новые даты": [
+              "2022-12-10"
+            ],
+            "старые пары": [
+              4,
+              5
+            ],
+            "новые пары": [
+              3,
+              4
+            ],
+            "аудитории": [
+              "3604"
+            ]
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 15566,
+      "date": 1669295759,
+      "edited": 0,
+      "text": "ВНИМАНИЕ ❗ #ОФ_191\n \nНазначены компенсационные занятия у проф. Романовой Г.И. (вкладка 4оф).\n\n17.12 (суббота), VII-VIII пара, ауд. 3210 \n19.12 (понедельник), II-III пара, ауд. 2204",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "ОФ-191"
+            ],
+            "преподаватели": [
+              "Романовой"
+            ],
+            "старые даты": [],
+            "новые даты": [
+              "2022-12-17"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              7,
+              8
+            ],
+            "аудитории": [
+              "3210"
+            ]
+          },
+          {
+            "тип": "назначение",
+            "группы": [
+              "ОФ-191"
+            ],
+            "преподаватели": [
+              "Романовой"
+            ],
+            "старые даты": [],
+            "новые даты": [
+              "2022-12-19"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              2,
+              3
+            ],
+            "аудитории": [
+              "2204"
+            ]
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 15629,
+      "date": 1669967866,
+      "edited": 0,
+      "text": "‼ #ИЯЗ_20, 2-я подгруппа Во вторник 06.12 на I-II парах в ауд. 3421 пройдут восстановительные занятия доц. Пучковой",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "ИЯЗ-20"
+            ],
+            "преподаватели": [
+              "Пучковой"
+            ],
+            "новые даты": [
+              "06.12"
+            ],
+            "новые пары": [
+              1,
+              2
+            ],
+            "аудитории": [
+              "3421"
+            ],
+            "подгруппы": [
+              "2"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 15687,
+      "date": 1671083016,
+      "edited": 1671083023,
+      "text": "🐇❗ #ИОЗ_212 4 п/г Занятия ст.пр. Пыхтиной пройдут в ауд. 3607",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "аудитория",
+            "группы": [
+              "ИОЗ-212"
+            ],
+            "преподаватели": [
+              "Пыхтиной"
+            ],
+            "аудитории": [
+              "3607"
+            ],
+            "подгруппы": [
+              "4"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 15757,
+      "date": 1672211138,
+      "edited": 0,
+      "text": "‼ УТОЧНЕНИЯ СЕССИИ групп #РКЦ_211 (вкладка \"2ркц\"), #СТК_211м (вкладка \"2стк\") - исправлены названия модульных экзаменов.",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 15890,
+      "date": 1676450786,
+      "edited": 0,
+      "text": "❗ #ПОБИ_221, #ПОБИ_222, #ПОБИ_223, #ПОБИ_224 Уточнено расписание в понедельник 20.02 и четверг 16.03",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 15911,
+      "date": 1676622798,
+      "edited": 0,
+      "text": "🌸 ❗ ВНИМАНИЕ ! #ЗФАН_193 18.02 (суббота) занятия доц. О.В. Ковальчук пройдут на III-IV парах, ауд. 157 (вкладка 4зф).",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "ЗФАН-193"
+            ],
+            "преподаватели": [
+              "Ковальчук"
+            ],
+            "новые даты": [
+              "18.02"
+            ],
+            "новые пары": [
+              3,
+              4
+            ],
+            "аудитории": [
+              "157"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 15977,
+      "date": 1677059459,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ ‼ #ЗФАН_203 06.06 (вторник) назначено компенсационное занятие ст. преп. Н.М. Носова на III паре, ауд. 3421 (вкладка 3зф)",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "ЗФАН-203"
+            ],
+            "преподаватели": [
+              "Носова"
+            ],
+            "новые даты": [
+              "06.06"
+            ],
+            "новые пары": [
+              3
+            ],
+            "аудитории": [
+              "3421"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 16110,
+      "date": 1679046960,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ‼#РЛ_192, #РЛ_193 Уточнения в расписании занятий доц. И.И. Матвеевой и асс. Е.А. Кудекиной 20.03 (понедельник). Изменения выделены красным цветом (вкладка 4рл)",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 16127,
+      "date": 1679386410,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ‼#РЛ_204, #РЛ_205\n \nГруппа РЛ-204\n10.05 (среда) назначено занятие ст. преп. А.Ю. Пыхтиной на III паре, ауд. 3405 (вместо 26.05)\n\nГруппа РЛ-205\n26.04 (среда) назначено занятие ст. преп. А.Ю. Пыхтиной на III паре, ауд. 3405 (вместо 02.06)",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "РЛ-204"
+            ],
+            "преподаватели": [
+              "Пыхтиной"
+            ],
+            "старые даты": [
+              "26.05"
+            ],
+            "новые даты": [
+              "10.05"
+            ],
+            "новые пары": [
+              3
+            ],
+            "аудитории": [
+              "3405"
+            ]
+          },
+          {
+            "тип": "перенос",
+            "группы": [
+              "РЛ-205"
+            ],
+            "преподаватели": [
+              "Пыхтиной"
+            ],
+            "старые даты": [
+              "02.06"
+            ],
+            "новые даты": [
+              "26.04"
+            ],
+            "новые пары": [
+              3
+            ],
+            "аудитории": [
+              "3405"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 16140,
+      "date": 1679488194,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ‼#СОЦ_211 Завтра не будет занятий доц. Челышевой. Восстановления будут назначены позже.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "отмена",
+            "группы": [
+              "СОЦ-211"
+            ],
+            "преподаватели": [
+              "Челышевой"
+            ],
+            "старые даты": [
+              "завтра"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 16148,
+      "date": 1679576195,
+      "edited": 0,
+      "text": "ВНИМАНИЕ #РЛ_19, #РЛ_21з\n \nГруппа РЛ-19 \n17.05 (среда) назначено занятие доц. М.Ю. Пустовит на IV паре, ауд. 3207 (вместо 31.05)\n\nГруппа РЛ-21з\n27.03 (понедельник) назначено компенсационное занятие проф. Н.М. Девятовой на VIII паре",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "РЛ-19"
+            ],
+            "преподаватели": [
+              "Пустовит"
+            ],
+            "старые даты": [
+              "31.05"
+            ],
+            "новые даты": [
+              "17.05"
+            ],
+            "новые пары": [
+              4
+            ],
+            "аудитории": [
+              "3207"
+            ]
+          },
+          {
+            "тип": "назначение",
+            "группы": [
+              "РЛ-21з"
+            ],
+            "преподаватели": [
+              "Девятовой"
+            ],
+            "новые даты": [
+              "27.03"
+            ],
+            "новые пары": [
+              8
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 16215,
+      "date": 1680679848,
+      "edited": 0,
+      "text": "‼ВНИМАНИЕ‼ #ТМОИ_221м\n\nСегодняшние занятия доц. Рутковской переносятся на завтра.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ТМОИ-221М"
+            ],
+            "преподаватели": [
+              "Рутковской"
+            ],
+            "старые даты": [
+              "2023-04-05"
+            ],
+            "новые даты": [
+              "2023-04-06"
+            ],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": []
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 16234,
+      "date": 1681130892,
+      "edited": 0,
+      "text": "‼ВНИМАНИЕ‼ #РЯОП_221м\n \n20.05 (суббота) назначены занятия проф. Е.Ю. Геймбух на III-IV парах, ауд. 3507 (вместо 08.04)",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "РЯОП-221М"
+            ],
+            "преподаватели": [
+              "Геймбух"
+            ],
+            "старые даты": [
+              "2023-04-08"
+            ],
+            "новые даты": [
+              "2023-05-20"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              3,
+              4
+            ],
+            "аудитории": [
+              "3507"
+            ]
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 16239,
+      "date": 1681199147,
+      "edited": 0,
+      "text": "📘 #СОЦ_211\n\nСегодня занятия доц. Татаринцева пройдут в ауд. 3607",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "аудитория",
+            "группы": [
+              "СОЦ-211"
+            ],
+            "преподаватели": [
+              "Татаринцева"
+            ],
+            "старые даты": [
+              "2023-04-11"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [
+              "3607"
+            ]
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 16257,
+      "date": 1681384371,
+      "edited": 0,
+      "text": "‼ВНИМАНИЕ‼ #ИСТ_211\n\nКомпенсационные занятия доц. Хатанзейской перенесены с вторника 18.04 на субботу 27.05",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ИСТ-211"
+            ],
+            "преподаватели": [
+              "Хатанзейской"
+            ],
+            "старые даты": [
+              "2023-04-18"
+            ],
+            "новые даты": [
+              "2023-05-27"
+            ],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": []
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 16265,
+      "date": 1681715112,
+      "edited": 0,
+      "text": "‼ВНИМАНИЕ‼ #ТСУ_221м \n \nЗанятия проф. Алексейчевой переносятся с понедельника 17.04 на четверг 25.05.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ТСУ-221М"
+            ],
+            "преподаватели": [
+              "Алексейчевой"
+            ],
+            "старые даты": [
+              "2023-04-17"
+            ],
+            "новые даты": [
+              "2023-05-25"
+            ],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": []
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 16353,
+      "date": 1683014875,
+      "edited": 0,
+      "text": "‼ВНИМАНИЕ‼ #ЗФАН_224\n \n01.06 (четверг) назначено занятие доц. С.И. Фроловой, ауд. 3507",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "ЗФАН-224"
+            ],
+            "преподаватели": [
+              "Фроловой"
+            ],
+            "старые даты": [],
+            "новые даты": [
+              "2023-06-01"
+            ],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [
+              "3507"
+            ]
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 16374,
+      "date": 1683728938,
+      "edited": 0,
+      "text": "‼ВНИМАНИЕ‼ #РЛ_223\n \n30.05 (вторник) назначены занятия асс. Ю.Ю. Гребенщикова на III-IV паре, ауд. 3306 (вместо 16.05)",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "РЛ-223"
+            ],
+            "преподаватели": [
+              "Гребенщикова"
+            ],
+            "старые даты": [
+              "2023-05-16"
+            ],
+            "новые даты": [
+              "2023-05-30"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              3,
+              4
+            ],
+            "аудитории": [
+              "3306"
+            ]
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 16416,
+      "date": 1684307671,
+      "edited": 0,
+      "text": "‼ВНИМАНИЕ‼ #ИСТ_222\n\nВ четверг 25.05 занятий ст.пр. Московцевой не будет.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "отмена",
+            "группы": [
+              "ИСТ-222"
+            ],
+            "преподаватели": [
+              "Московцевой"
+            ],
+            "старые даты": [
+              "2023-05-25"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": []
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 16441,
+      "date": 1684847340,
+      "edited": 0,
+      "text": "‼ВНИМАНИЕ‼ #ИСТ_221, #ИСТ_222, #СОЦ_221 Завтра не будет лекции доц. Зверева.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "отмена",
+            "группы": [
+              "ИСТ-221",
+              "ИСТ-222",
+              "СОЦ-221"
+            ],
+            "преподаватели": [
+              "Зверева"
+            ],
+            "старые даты": [
+              "завтра"
+            ],
+            "вид": "лекция"
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 16447,
+      "date": 1684919291,
+      "edited": 0,
+      "text": "‼ВНИМАНИЕ‼ #ИОЗ_211, #ИОЗ_212 В понедельник 05.06 в ауд. 3210 пройдут компенсационные занятия доц. Малхозовой: на I-II паре для группы ИОЗ-211, на III-IV парах для группы ИОЗ-212.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "ИОЗ-211"
+            ],
+            "преподаватели": [
+              "Малхозовой"
+            ],
+            "новые даты": [
+              "05.06"
+            ],
+            "новые пары": [
+              1,
+              2
+            ],
+            "аудитории": [
+              "3210"
+            ]
+          },
+          {
+            "тип": "назначение",
+            "группы": [
+              "ИОЗ-212"
+            ],
+            "преподаватели": [
+              "Малхозовой"
+            ],
+            "новые даты": [
+              "05.06"
+            ],
+            "новые пары": [
+              3,
+              4
+            ],
+            "аудитории": [
+              "3210"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 16512,
+      "date": 1685436147,
+      "edited": 0,
+      "text": "‼ВНИМАНИЕ‼ #ИСТ_201, подгруппа 2 Занятие ст.пр. Волковой переносится с IV пары в среду 14.06 на IV паре во вторник 06.06.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ИСТ-201"
+            ],
+            "преподаватели": [
+              "Волковой"
+            ],
+            "старые даты": [
+              "14.06"
+            ],
+            "новые даты": [
+              "06.06"
+            ],
+            "старые пары": [
+              4
+            ],
+            "новые пары": [
+              4
+            ],
+            "подгруппы": [
+              "2"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 16813,
+      "date": 1694611986,
+      "edited": 0,
+      "text": "❗ ВНИМАНИЕ ❗ #СОЦ_231, подгруппа 2\n\nЗавтра не будет занятия ст.пр. Носова.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "отмена",
+            "группы": [
+              "СОЦ-231"
+            ],
+            "преподаватели": [
+              "Носова"
+            ],
+            "старые даты": [
+              "2023-09-14"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [],
+            "подгруппы": [
+              "2"
+            ]
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 16822,
+      "date": 1694695595,
+      "edited": 0,
+      "text": "‼ВНИМАНИЕ‼#ИСТ_221 На II-III парах в понедельник 25.09 в ауд. 3603 пройдут компенсационные занятия доц. Чуриловой.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "ИСТ-221"
+            ],
+            "преподаватели": [
+              "Чуриловой"
+            ],
+            "новые даты": [
+              "25.09"
+            ],
+            "новые пары": [
+              2,
+              3
+            ],
+            "аудитории": [
+              "3603"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 16883,
+      "date": 1695300139,
+      "edited": 0,
+      "text": "‼ВНИМАНИЕ‼ #СОЦ_211 Уточнено расписание на завтра.",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 16900,
+      "date": 1695625787,
+      "edited": 0,
+      "text": "‼ВНИМАНИЕ‼ #ПИ_221з (вкладка \"2пи-з\") По ссылке расписания в закреплённом посте можно ознакомиться с расписанием",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17065,
+      "date": 1698399688,
+      "edited": 1698399694,
+      "text": "✅ #ОИ_231м, #ОИ_221м - расписание уточнено.",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17077,
+      "date": 1698736799,
+      "edited": 0,
+      "text": "❗ ВНИМАНИЕ ❗ #ИОЗ_221, #ИОЗ_222 Уточнены ближайшие четверги под чертой 02.11 и 16.11.",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17104,
+      "date": 1699427429,
+      "edited": 0,
+      "text": "❗ ВНИМАНИЕ ❗ #СОЦ_221\n\nЗавтра занятий асс. Лакаева не будет. О компенсационных занятиях будет объявлено позже.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "отмена",
+            "группы": [
+              "СОЦ-221"
+            ],
+            "преподаватели": [
+              "Лакаева"
+            ],
+            "старые даты": [
+              "2023-11-09"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": []
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 17160,
+      "date": 1700119194,
+      "edited": 0,
+      "text": "❗ ВНИМАНИЕ ❗ #ЗФАН_204\n \nГруппа ЗФАН-204 (вкладка 4зф) \n27.12 (среда) назначены занятия Доц. В.Б. Поповой (вместо 30.12)",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ЗФАН-204"
+            ],
+            "преподаватели": [
+              "Поповой"
+            ],
+            "старые даты": [
+              "2023-12-30"
+            ],
+            "новые даты": [
+              "2023-12-27"
+            ],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": []
+          }
+        ]
+      },
+      "provenance": "vk_archive.json; new source-read annotation outside known reserve",
+      "source_text_check": "copied from archive",
+      "label_review": "single source reading; no independent human review"
+    },
+    {
+      "id": 17286,
+      "date": 1702292452,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ ‼ #СОЦ_231 В понедельник 18.12 на I паре пройдёт лекция доц. Сахаровой, а на II паре - лекция проф. Жукоцкой.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "СОЦ-231"
+            ],
+            "преподаватели": [
+              "Сахаровой"
+            ],
+            "новые даты": [
+              "18.12"
+            ],
+            "новые пары": [
+              1
+            ],
+            "вид": "лекция"
+          },
+          {
+            "тип": "назначение",
+            "группы": [
+              "СОЦ-231"
+            ],
+            "преподаватели": [
+              "Жукоцкой"
+            ],
+            "новые даты": [
+              "18.12"
+            ],
+            "новые пары": [
+              2
+            ],
+            "вид": "лекция"
+          }
+        ]
+      },
+      "provenance": "qwen_library_v3",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17402,
+      "date": 1704788385,
+      "edited": 1704807786,
+      "text": "🏛 Сессия групп ИСТОРИКОВ/СОЦИОЛОГОВ https://cloud.mail.ru/public/4zJx/TFeP2FgtR 📚 Сессия групп ФИЛОЛОГОВ https://cloud.mail.ru/public/RqRk/yJhwAfBxQ",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17424,
+      "date": 1705058237,
+      "edited": 1705065941,
+      "text": "✅ По постоянной ссылке сессии можно ознакомиться с расписанием группы #ПИ_201з (вкладка \"4пи\").",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17429,
+      "date": 1705407252,
+      "edited": 0,
+      "text": "✅ По постоянной ссылке сессии можно ознакомиться с расписанием группы #ПИ_211з (вкладка \"3пи\").",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17446,
+      "date": 1706537131,
+      "edited": 1706537179,
+      "text": "❗Информация о трудоустройстве для магистрантов",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17503,
+      "date": 1708589649,
+      "edited": 0,
+      "text": "❗ ВНИМАНИЕ ❗ #ЛПЦ_231м Изменения в расписании по понедельникам",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17556,
+      "date": 1709813020,
+      "edited": 0,
+      "text": "✅ #ПИ_221кз — совместные дистанционные занятия с группой ПИ-221з будут проходить по ссылкам группы ПИ-221з. Совместные занятия выделены синим цветом 💙.",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17568,
+      "date": 1710228799,
+      "edited": 1710228806,
+      "text": "✅ #ПИ_211з — по постоянной ссылке в закреплённом посте можно ознакомиться с расписанием (вкладка \"3пи-з\")",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17603,
+      "date": 1710928185,
+      "edited": 0,
+      "text": "✅ #ОИ_221м — по постоянной ссылке зачётных занятий историков/социологов в закреплённом посте можно ознакомиться с датами последних занятий.",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17604,
+      "date": 1710943938,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ ‼#РЛ_23 (вкладка 1рл)\nГруппа РЛ-232 3 п/г 11.06 (вторник) назначены занятия Доц. М.В. Захаровой на III-IV парах в ауд. 3405 (вместо 11.04)\nГруппа РЛ-233 5 п/г 06.06 (четверг) назначены занятия Доц. М.В. Захаровой на III-IV парах в ауд. 2310 (вместо 12.04)\nГруппа РЛ-231 2 п/г 23.05 (четверг) назначены занятия Доц. М.В. Захаровой на III-IV парах в ауд. 2310 (вместо 12.04)",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "РЛ-232"
+            ],
+            "преподаватели": [
+              "Захаровой"
+            ],
+            "старые даты": [
+              "11.04"
+            ],
+            "новые даты": [
+              "11.06"
+            ],
+            "новые пары": [
+              3,
+              4
+            ],
+            "аудитории": [
+              "3405"
+            ],
+            "подгруппы": [
+              "3"
+            ]
+          },
+          {
+            "тип": "перенос",
+            "группы": [
+              "РЛ-233"
+            ],
+            "преподаватели": [
+              "Захаровой"
+            ],
+            "старые даты": [
+              "12.04"
+            ],
+            "новые даты": [
+              "06.06"
+            ],
+            "новые пары": [
+              3,
+              4
+            ],
+            "аудитории": [
+              "2310"
+            ],
+            "подгруппы": [
+              "5"
+            ]
+          },
+          {
+            "тип": "перенос",
+            "группы": [
+              "РЛ-231"
+            ],
+            "преподаватели": [
+              "Захаровой"
+            ],
+            "старые даты": [
+              "12.04"
+            ],
+            "новые даты": [
+              "23.05"
+            ],
+            "новые пары": [
+              3,
+              4
+            ],
+            "аудитории": [
+              "2310"
+            ],
+            "подгруппы": [
+              "2"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17630,
+      "date": 1711389360,
+      "edited": 0,
+      "text": "✅ #ИЯЗ_221 — расписание уточнено.",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17648,
+      "date": 1711550791,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ ‼#РЛ_21 29.03 (пятница) назначено занятие Доц. С.С. Пичугина на I паре в ауд. 3303 (вместо 05.04) 05.04 (пятница) назначено занятие Доц. В.В. Сазоновой на I паре в ауд. 3303 (вместо 29.03)",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "РЛ-21"
+            ],
+            "преподаватели": [
+              "Пичугина"
+            ],
+            "старые даты": [
+              "05.04"
+            ],
+            "новые даты": [
+              "29.03"
+            ],
+            "новые пары": [
+              1
+            ],
+            "аудитории": [
+              "3303"
+            ]
+          },
+          {
+            "тип": "перенос",
+            "группы": [
+              "РЛ-21"
+            ],
+            "преподаватели": [
+              "Сазоновой"
+            ],
+            "старые даты": [
+              "29.03"
+            ],
+            "новые даты": [
+              "05.04"
+            ],
+            "новые пары": [
+              1
+            ],
+            "аудитории": [
+              "3303"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17689,
+      "date": 1712653626,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ ‼ #ИЯЗ_201 На субботы 04.05 и 18.05 поставлены компенсационные практ. занятия доц. Борисовой.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "ИЯЗ-201"
+            ],
+            "преподаватели": [
+              "Борисовой"
+            ],
+            "новые даты": [
+              "04.05",
+              "18.05"
+            ],
+            "вид": "практика"
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17696,
+      "date": 1712740400,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ ‼ #ОИ_231м Занятие доц. Шевченко перенесено с субботы 13.04.2024 VI пара на субботу 20.04.2024 I парой, ауд. 3306.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ОИ-231м"
+            ],
+            "преподаватели": [
+              "Шевченко"
+            ],
+            "старые даты": [
+              "13.04.2024"
+            ],
+            "новые даты": [
+              "20.04.2024"
+            ],
+            "старые пары": [
+              6
+            ],
+            "новые пары": [
+              1
+            ],
+            "аудитории": [
+              "3306"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17711,
+      "date": 1713165331,
+      "edited": 0,
+      "text": "✅ #СОЦ_221 - расписание уточнено. В файле зачётных занятий проставлены даты таковых.",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17721,
+      "date": 1713332160,
+      "edited": 0,
+      "text": "🦔❗️ Изменение аудиторий на 17 апреля:\n#ИЯЗ_211 - I пара пройдёт в ауд. 3210, занятия доц. Пичугина на III-IV парах пройдут в ауд. 3306\n#ИЯЗ_221 - I пара пройдёт в ауд. 3606",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "аудитория",
+            "группы": [
+              "ИЯЗ-211"
+            ],
+            "старые даты": [
+              "17.04"
+            ],
+            "старые пары": [
+              1
+            ],
+            "аудитории": [
+              "3210"
+            ]
+          },
+          {
+            "тип": "аудитория",
+            "группы": [
+              "ИЯЗ-211"
+            ],
+            "преподаватели": [
+              "Пичугина"
+            ],
+            "старые даты": [
+              "17.04"
+            ],
+            "старые пары": [
+              3,
+              4
+            ],
+            "аудитории": [
+              "3306"
+            ]
+          },
+          {
+            "тип": "аудитория",
+            "группы": [
+              "ИЯЗ-221"
+            ],
+            "старые даты": [
+              "17.04"
+            ],
+            "старые пары": [
+              1
+            ],
+            "аудитории": [
+              "3606"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17724,
+      "date": 1713346620,
+      "edited": 0,
+      "text": "✅ #ИОЗ_201, #ИЯЗ_201 - расписание уточнено. В файле зачётных занятий проставлены даты таковых.",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17771,
+      "date": 1715000511,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ ‼ #ПОБИ_233 Занятие проф. Якушевич переносится с вторника 07.05 на вторник 04.06 на V пару.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ПОБИ-233"
+            ],
+            "преподаватели": [
+              "Якушевич"
+            ],
+            "старые даты": [
+              "07.05"
+            ],
+            "новые даты": [
+              "04.06"
+            ],
+            "новые пары": [
+              5
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17776,
+      "date": 1715072775,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ ‼ #ИЯЗ_201 Занятия доц. Борисовой переносятся с четверг 13.06 на субботу 01.06 - V-VI пары, ауд. 3403.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ИЯЗ-201"
+            ],
+            "преподаватели": [
+              "Борисовой"
+            ],
+            "старые даты": [
+              "13.06"
+            ],
+            "новые даты": [
+              "01.06"
+            ],
+            "новые пары": [
+              5,
+              6
+            ],
+            "аудитории": [
+              "3403"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17778,
+      "date": 1715073533,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ ‼ #ЗФАН_231 Группа ЗФАН-231 1 п/г 21.05 (вторник) назначены занятия Доц. И.В. Борисовой на III-IV парах в ауд. 3213 (вместо 13.06)",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ЗФАН-231"
+            ],
+            "преподаватели": [
+              "Борисовой"
+            ],
+            "старые даты": [
+              "13.06"
+            ],
+            "новые даты": [
+              "21.05"
+            ],
+            "новые пары": [
+              3,
+              4
+            ],
+            "аудитории": [
+              "3213"
+            ],
+            "подгруппы": [
+              "1"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17800,
+      "date": 1715868901,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ ‼ #ЗФАН_231, #ЗФАН_21\nГруппа ЗФАН-21 20.06 (четверг) назначены занятия Доц. Г.В. Стрельцовой, Доц. Е.М. Королевской, Доц. И.Н. Пучковой (вместо 06.06)\nГруппа ЗФАН-231 2 п/г 21.05 (вторник) назначены занятия Доц. Е.М. Королевской на II паре в ауд. 3509 (вместо 06.06) 21.05 (вторник) занятия Доц. И.В. Яковлевой пройдут на III-IV парах в ауд. 3215",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ЗФАН-21"
+            ],
+            "преподаватели": [
+              "Стрельцовой",
+              "Королевской",
+              "Пучковой"
+            ],
+            "старые даты": [
+              "06.06"
+            ],
+            "новые даты": [
+              "20.06"
+            ]
+          },
+          {
+            "тип": "перенос",
+            "группы": [
+              "ЗФАН-231"
+            ],
+            "преподаватели": [
+              "Королевской"
+            ],
+            "старые даты": [
+              "06.06"
+            ],
+            "новые даты": [
+              "21.05"
+            ],
+            "новые пары": [
+              2
+            ],
+            "аудитории": [
+              "3509"
+            ],
+            "подгруппы": [
+              "2"
+            ]
+          },
+          {
+            "тип": "назначение",
+            "группы": [
+              "ЗФАН-231"
+            ],
+            "преподаватели": [
+              "Яковлевой"
+            ],
+            "новые даты": [
+              "21.05"
+            ],
+            "новые пары": [
+              3,
+              4
+            ],
+            "аудитории": [
+              "3215"
+            ],
+            "подгруппы": [
+              "2"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17805,
+      "date": 1715952381,
+      "edited": 1715955535,
+      "text": "‼ ВНИМАНИЕ ‼ #СМК_231м Завтра занятий доц. Сельченок не будет. О восстановлении занятий сообщим позже.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "отмена",
+            "группы": [
+              "СМК-231м"
+            ],
+            "преподаватели": [
+              "Сельченок"
+            ],
+            "старые даты": [
+              "завтра"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17809,
+      "date": 1716191616,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ ‼ #РЛ_233 Группа РЛ-233 5 п/г 05.06 (среда) назначены занятия Доц. Г.М. Биляловой на I-II парах в ауд. 3406 (вместо 14.06)",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "РЛ-233"
+            ],
+            "преподаватели": [
+              "Биляловой"
+            ],
+            "старые даты": [
+              "14.06"
+            ],
+            "новые даты": [
+              "05.06"
+            ],
+            "новые пары": [
+              1,
+              2
+            ],
+            "аудитории": [
+              "3406"
+            ],
+            "подгруппы": [
+              "5"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17815,
+      "date": 1716206075,
+      "edited": 0,
+      "text": "✅ #ОИ_231м - напоминаем, что по постоянной ссылке зачётных занятий историков/социологов в закреплённом посте можно ознакомиться с датами последних занятий.",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17825,
+      "date": 1716292288,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ ‼ #ПОБИ_233 Занятия доц. Сухоруковой переносятся с вторника 18.06.2024 на четверг 13.06.2024 на I-II пары, ауд. 3205.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ПОБИ-233"
+            ],
+            "преподаватели": [
+              "Сухоруковой"
+            ],
+            "старые даты": [
+              "18.06.2024"
+            ],
+            "новые даты": [
+              "13.06.2024"
+            ],
+            "новые пары": [
+              1,
+              2
+            ],
+            "аудитории": [
+              "3205"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17852,
+      "date": 1716981540,
+      "edited": 0,
+      "text": "‼ВНИМАНИЕ ‼ #СОЦ_231 В среду 05.06 занятие доц. Татаринцева будет на II паре, а занятия асс. Лакаева на III-IV парах. Ауд. 3504.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "СОЦ-231"
+            ],
+            "преподаватели": [
+              "Татаринцева"
+            ],
+            "новые даты": [
+              "05.06"
+            ],
+            "новые пары": [
+              2
+            ],
+            "аудитории": [
+              "3504"
+            ]
+          },
+          {
+            "тип": "назначение",
+            "группы": [
+              "СОЦ-231"
+            ],
+            "преподаватели": [
+              "Лакаева"
+            ],
+            "новые даты": [
+              "05.06"
+            ],
+            "новые пары": [
+              3,
+              4
+            ],
+            "аудитории": [
+              "3504"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17984,
+      "date": 1725436023,
+      "edited": 0,
+      "text": "Уважаемые студенты! Вчера (03.09) был утерян телефон. Нашедшего просьба вернуть в каб. 3621",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 17990,
+      "date": 1725460868,
+      "edited": 1725470484,
+      "text": "📜 Списки подгрупп #РЛ_241, #РЛ_242, #РЛ_243. 1-я, 2-я подгруппы входят в группу РЛ-241, 3-я, 4-я подгруппы входят в группу РЛ-242, 5-я, 6-я подгруппы входят в группу РЛ-243",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18018,
+      "date": 1725954551,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ ‼ #ТМОИ_231м Сегодняшнее занятие доц. Саплиной переносится на вторник 19.11.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ТМОИ-231м"
+            ],
+            "преподаватели": [
+              "Саплиной"
+            ],
+            "старые даты": [
+              "сегодня"
+            ],
+            "новые даты": [
+              "19.11"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18025,
+      "date": 1725989144,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ ‼ #ИСТ_231 Завтра не будет занятия доц. Казениной.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "отмена",
+            "группы": [
+              "ИСТ-231"
+            ],
+            "преподаватели": [
+              "Казениной"
+            ],
+            "старые даты": [
+              "завтра"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18077,
+      "date": 1726836596,
+      "edited": 1726837396,
+      "text": "‼ ВНИМАНИЕ ‼ #РЛ_24, #РЛ_23\nГруппа РЛ-24 Внесены корректировки в расписание Проф Л.В. Маркиной, Проф. Е.Р. Ивановой, Асс. Ю.В. Кузуб, Асс. Д.А. Шаповаленко, Проф. И.Н. Райковой\nГруппа РЛ-23 Внесены корректировки в расписание Проф. С.А. Джанумова\nГруппа РЛ-232.4 Внесены корректировки в расписание Ст. преп. О.В. Кузьминой, Асс. П.К. Андреев",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18086,
+      "date": 1727097907,
+      "edited": 0,
+      "text": "✅ #ИЯЗ_231, #ИОЗ_221, #ИОЗ_222, #ИЯЗ_221 - расписания уточнены.",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18102,
+      "date": 1727270460,
+      "edited": 0,
+      "text": "✅ #ИОЗ_231 - занятия асс. Забабуркиной уточнены.",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18150,
+      "date": 1727960299,
+      "edited": 1728027515,
+      "text": "‼ ВНИМАНИЕ ‼ #РЛ_22, #ЗФАН_23, #ЗФАН_24\nГруппа РЛ-22 Занятия уточнены 23.10 Ст. преп. М.О. Панова\nГруппа РЛ-222 Занятия уточнены Доц. Т.Н. Богуславской\nГруппа ЗФАН-23 Занятия уточнены Проф. Г.Т. Гариповой, Доц. И.В. Борисовой (Ф.1)\nГруппа ЗФАН-241.2, ЗФАН-242.6 Занятия уточнены Доц. И.В. Борисовой",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18154,
+      "date": 1728034265,
+      "edited": 1728077595,
+      "text": "‼ ВНИМАНИЕ ‼ Завтра, в субботу 5 октября 2024 года, все занятия института гуманитарных наук пройдут в СФЕРУМ 💻.\nНиже прикрепляем файлы со ссылками на занятия для групп #ИЯЗ_221, #СОЦ_211, #ФГП_241м, #ФГ_231м, #ТМОИ_241м, #ТМОИ_231м, #СГЦ_231м, #РМП_241м, #РИПОП_231м, #РЛ_24, #РЛ_23, #РЛ_21, #РЛ_20, #ЗФАН_24, #ЗФАН_23, #ЗФАН_21, #РЯОП_231м, #ЯК_241м, #ЯК_231м, #РЯПК_241м, #ЛПЦ_231м, #ЛПС_241м, #РЛ_241з, #РЛ_221з\nУ групп #ПИ_241з, #ПИ_231з, #ПИ_221з, #ПИ_221кз, #ОИ_241м, #ОИ_231м, #КП_241м, #СМК_231м ссылки были опубликованы ранее, файлы снова прикрепляем.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "дистанционно",
+            "старые даты": [
+              "05.10.2024"
+            ],
+            "охват": "весь институт"
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18160,
+      "date": 1728307868,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ ‼ #СОЦ_221 Расписание пятниц уточнено.",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18164,
+      "date": 1728393540,
+      "edited": 0,
+      "text": "📌 Публикуем график ликвидации академических задолженностей по промежуточной аттестации за 2 полугодие 2023-2024 учебного года института гуманитарных наук, а также, дополнительно, распоряжение института естествознания и спортивных технологий ГАОУ ВО МГПУ от 10.09.2024 №372/90.",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18179,
+      "date": 1728640011,
+      "edited": 0,
+      "text": "С 16.10.2024 стартует обучение по элективам для студентов 2 курса магистратуры. Ещё раз публикуем инструкции + списки студентов по курсам и список самих курсов. По срокам прохождения обучения — до 29 декабря 2024 года‼ Если у студентов возникают технические вопросы — можно написать в службу поддержки ВУЗа. Все 3 адреса электронной почты + сроки прохождения элективов размещены в ЛК студентов.",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18205,
+      "date": 1729257016,
+      "edited": 0,
+      "text": "🌈 #ИСТ_231 - занятия доц. Барановой впредь по средам под чертой будут проходить в ауд. 3307.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "периодическая аудитория",
+            "группы": [
+              "ИСТ-231"
+            ],
+            "преподаватели": [
+              "Барановой"
+            ],
+            "аудитории": [
+              "3307"
+            ],
+            "повтор": "по средам под чертой"
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18222,
+      "date": 1729671952,
+      "edited": 1729672397,
+      "text": "❗Информация от отдела практической подготовки и трудоустройства ГАОУ ВО МГПУ: Актуальные вакансии: • учитель русского языка и литературы • педагог-логопед • ассистент для сопровождения ребенка-инвалида Подробнее по ссылке: https://vk.com/mgpucareer?w=wall-114993463_3615",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18238,
+      "date": 1730121256,
+      "edited": 1730388065,
+      "text": "‼ ВНИМАНИЕ ‼ #СОЦ_241 30.10 (среда) пара Доц. Ю.Ю. Джуад перенесена. О дате переноса сообщим позже",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "ожидание переноса",
+            "группы": [
+              "СОЦ-241"
+            ],
+            "преподаватели": [
+              "Джуад"
+            ],
+            "старые даты": [
+              "30.10"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18258,
+      "date": 1730812273,
+      "edited": 1730814605,
+      "text": "‼ ВНИМАНИЕ ‼ #ИОЗ_232, подгруппа 5 В эту пятницу 08.11 занятия по \"Английскому языку\" пройдут на I-II парах в ауд. 3605.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "ИОЗ-232"
+            ],
+            "новые даты": [
+              "08.11"
+            ],
+            "новые пары": [
+              1,
+              2
+            ],
+            "аудитории": [
+              "3605"
+            ],
+            "подгруппы": [
+              "5"
+            ],
+            "предмет": "Английскому языку"
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18292,
+      "date": 1731415776,
+      "edited": 0,
+      "text": "‼ НАПОМИНАЕМ ‼ #ПОБИ_241, #ПОБИ_242, #ПОБИ_243 Компенсационные лекции ст.пр. Кувшиновой вместо события \"Моло.Ко\" пройдут в четверг 14.11, I-II пары, ауд. 3205. На III-IV парах у группы ПОБИ-243 занятия ст.пр. Московцевой пройдут в ауд. 3205, а на V паре в ауд. 3404 факультатив проф. Бака.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "ПОБИ-241",
+              "ПОБИ-242",
+              "ПОБИ-243"
+            ],
+            "преподаватели": [
+              "Кувшиновой"
+            ],
+            "новые даты": [
+              "14.11"
+            ],
+            "новые пары": [
+              1,
+              2
+            ],
+            "аудитории": [
+              "3205"
+            ],
+            "вид": "лекция",
+            "вместо": "Моло.Ко"
+          },
+          {
+            "тип": "аудитория",
+            "группы": [
+              "ПОБИ-243"
+            ],
+            "преподаватели": [
+              "Московцевой"
+            ],
+            "старые даты": [
+              "14.11"
+            ],
+            "старые пары": [
+              3,
+              4
+            ],
+            "аудитории": [
+              "3205"
+            ]
+          },
+          {
+            "тип": "назначение",
+            "группы": [
+              "ПОБИ-243"
+            ],
+            "преподаватели": [
+              "Бака"
+            ],
+            "новые даты": [
+              "14.11"
+            ],
+            "новые пары": [
+              5
+            ],
+            "аудитории": [
+              "3404"
+            ],
+            "предмет": "факультатив"
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18315,
+      "date": 1731923578,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ ‼ #ИОЗ_221, #ИОЗ_222 Лекции проф. Аграната пройдут в пятницу 06.12 на I-II парах в ауд. 3210 вместо пятницы 22.11.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ИОЗ-221",
+              "ИОЗ-222"
+            ],
+            "преподаватели": [
+              "Аграната"
+            ],
+            "старые даты": [
+              "22.11"
+            ],
+            "новые даты": [
+              "06.12"
+            ],
+            "новые пары": [
+              1,
+              2
+            ],
+            "аудитории": [
+              "3210"
+            ],
+            "вид": "лекция"
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18318,
+      "date": 1732008831,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ ‼ #РЛ_241, #РЛ_242, #ЗФАН_221, #ЗФАН_224\nГруппа РЛ-241 Внесены изменения в расписание в четверг (04.12) и пятницу (12.12) Проф. И.Н. Райковой\nГруппа РЛ-242, РЛ-242.3 Внесены изменения в расписание в пятницу (06.12) Проф. И.Н. Райковой и Ст. преп. А.Ю. Стрелковой\nГруппа ЗФАН-221, ЗФАН-224 Внесены изменения в расписание в пятницу (06.12) Доц. И.В. Яковлевой и Ст. преп. А.Ю. Стрелковой",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18338,
+      "date": 1732697891,
+      "edited": 1732698298,
+      "text": "‼ ВНИМАНИЕ ‼ #ЗФАН_241 Внесены изменения в расписание в пятницу (29.11)",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18339,
+      "date": 1732704588,
+      "edited": 0,
+      "text": "‼ ВНИМАНИЕ ‼ #ОИ_231м В среды 04.12 и 11.12 занятий проф. Васильева на V-х парах не будет.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "отмена",
+            "группы": [
+              "ОИ-231м"
+            ],
+            "преподаватели": [
+              "Васильева"
+            ],
+            "старые даты": [
+              "04.12",
+              "11.12"
+            ],
+            "старые пары": [
+              5
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_dev50_2024",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18456,
+      "date": 1736860978,
+      "edited": 1736860991,
+      "text": "‼ #ИОЗ_201 - в четверг 16.01 экзамен проф. Савиных пройдёт в ауд. 3306.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "аудитория",
+            "группы": [
+              "ИОЗ-201"
+            ],
+            "преподаватели": [
+              "Савиных"
+            ],
+            "старые даты": [
+              "16.01"
+            ],
+            "аудитории": [
+              "3306"
+            ],
+            "вид": "экзамен"
+          }
+        ]
+      },
+      "provenance": "qwen_frozen_2025_20",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18508,
+      "date": 1739444927,
+      "edited": 0,
+      "text": "‼ #ИСТ_241 - занятия проф. Андреева и проф. Жукоцкой по четвергам уточнены.",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_frozen_2025_20",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18510,
+      "date": 1739451115,
+      "edited": 0,
+      "text": "ВНИМАНИЕ! #ЗФАН_21, #РЛ_21, #РЛ_23\n\nСписки распределения студентов КВ на 2 полугодие 2024-2025 гг.",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18535,
+      "date": 1739953917,
+      "edited": 0,
+      "text": "‼ #СОЦ_231 - занятия доц. Завьялова перенесены с субботы 05.04 на среду 12.03, I-II пары, ауд. 3407.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "СОЦ-231"
+            ],
+            "преподаватели": [
+              "Завьялова"
+            ],
+            "старые даты": [
+              "2025-04-05"
+            ],
+            "новые даты": [
+              "2025-03-12"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              1,
+              2
+            ],
+            "аудитории": [
+              "3407"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18550,
+      "date": 1740395947,
+      "edited": 0,
+      "text": "Департамент образования и науки г. Москвы приглашает в среду, 19 марта 2025 года, в 16.00 принять участие в кадровом мероприятии «Присоединяйся к команде Московского образования). \n \nВ рамках мероприятия представители руководства Департамента, директора и учителя столичных школ будут общаться со студентами с целью их возможного трудоустройства в школы Москвы, а выпускники смогут увидеть школу глазами учителя: \n \n- как устроен педагогический процесс изнутри;\n- какими инструментами учебного процесса располагает современная школа;\n- наличие возможностей для роста и развития молодых учителей \nновое об условиях труда, правилах формирования расписания и нормах заработной платы;\n\nСайт: https://www.mgpu.ru/mgpu-stanet-ploshhadkoj-karernogo-roud-shou/\n \nГруппа ВК: https://vk.com/wall-114993463_3834",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_v7_new30",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18641,
+      "date": 1742393275,
+      "edited": 0,
+      "text": "‼ #ИСТ_221 - компенсационные занятия ст.пр. Московцевой пройдут в субботу 03.05 на III-IV парах в ауд. 3604.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "ИСТ-221"
+            ],
+            "преподаватели": [
+              "Московцевой"
+            ],
+            "новые даты": [
+              "03.05"
+            ],
+            "новые пары": [
+              3,
+              4
+            ],
+            "аудитории": [
+              "3604"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_frozen_2025_20",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18668,
+      "date": 1743072972,
+      "edited": 0,
+      "text": "‼ #ИЯЗ_211 - занятие асс. Блиновой перенесено с понедельника 14.04 на вторник 15.04, VII пара, ауд. 3215.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ИЯЗ-211"
+            ],
+            "преподаватели": [
+              "Блиновой"
+            ],
+            "старые даты": [
+              "2025-04-14"
+            ],
+            "новые даты": [
+              "2025-04-15"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              7
+            ],
+            "аудитории": [
+              "3215"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18669,
+      "date": 1743072989,
+      "edited": 0,
+      "text": "‼ #ИОЗ_211 - занятие асс. Блиновой перенесено с понедельника 14.04 на четверг 17.04, V пара, ауд. 3215.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ИОЗ-211"
+            ],
+            "преподаватели": [
+              "Блиновой"
+            ],
+            "старые даты": [
+              "2025-04-14"
+            ],
+            "новые даты": [
+              "2025-04-17"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              5
+            ],
+            "аудитории": [
+              "3215"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18736,
+      "date": 1744638770,
+      "edited": 0,
+      "text": "‼ #РЛ_221, #РЛ_222, #РЛ_223 - лекции доц. Илюшиной перенесены со среды 16.04 на пятницу 25.04, I пара, ауд. 157 (актовый зал главного корпуса);\n\n- лекция ст.пр. Кудекиной перенесена со среды 16.04 на пятницу 25.04, V пара, ауд. 3210; практ. занятие ст.пр. Кудекиной у группы РЛ-222 перенесено со среды 16.04на пятницу 25.04, IV пара, ауд. 3210;\n\n- практ. занятие доц. Прочухаевой у группы РЛ-223 в пятницу 25.04 перенесено с I пары на IV пару.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "РЛ-221",
+              "РЛ-222",
+              "РЛ-223"
+            ],
+            "преподаватели": [
+              "Илюшиной"
+            ],
+            "старые даты": [
+              "16.04"
+            ],
+            "новые даты": [
+              "25.04"
+            ],
+            "новые пары": [
+              1
+            ],
+            "аудитории": [
+              "157"
+            ],
+            "вид": "лекция"
+          },
+          {
+            "тип": "перенос",
+            "группы": [
+              "РЛ-221",
+              "РЛ-222",
+              "РЛ-223"
+            ],
+            "преподаватели": [
+              "Кудекиной"
+            ],
+            "старые даты": [
+              "16.04"
+            ],
+            "новые даты": [
+              "25.04"
+            ],
+            "новые пары": [
+              5
+            ],
+            "аудитории": [
+              "3210"
+            ],
+            "вид": "лекция"
+          },
+          {
+            "тип": "перенос",
+            "группы": [
+              "РЛ-222"
+            ],
+            "преподаватели": [
+              "Кудекиной"
+            ],
+            "старые даты": [
+              "16.04"
+            ],
+            "новые даты": [
+              "25.04"
+            ],
+            "новые пары": [
+              4
+            ],
+            "аудитории": [
+              "3210"
+            ],
+            "вид": "практика"
+          },
+          {
+            "тип": "перенос",
+            "группы": [
+              "РЛ-223"
+            ],
+            "преподаватели": [
+              "Прочухаевой"
+            ],
+            "старые даты": [
+              "25.04"
+            ],
+            "новые даты": [
+              "25.04"
+            ],
+            "новые пары": [
+              4
+            ],
+            "старые пары": [
+              1
+            ],
+            "вид": "практика"
+          }
+        ]
+      },
+      "provenance": "qwen_frozen_2025_20",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18762,
+      "date": 1745316215,
+      "edited": 0,
+      "text": "❗#ИОЗ_232, подгруппа 4 - занятия ст.пр. Пыхтиной перенесены с пятницы 25.04 на среду 11.06, IV-V пары, ауд. 3305.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ИОЗ-232"
+            ],
+            "преподаватели": [
+              "Пыхтиной"
+            ],
+            "старые даты": [
+              "25.04"
+            ],
+            "новые даты": [
+              "11.06"
+            ],
+            "новые пары": [
+              4,
+              5
+            ],
+            "аудитории": [
+              "3305"
+            ],
+            "подгруппы": [
+              "4"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_frozen_2025_20",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18780,
+      "date": 1745493422,
+      "edited": 0,
+      "text": "‼ #ПОБИ_241, подгруппа 1 - занятия доц. Кузнецовой переносятся с пятницы 16.05 на вторник 06.05, I-II пары, ауд. 3603.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ПОБИ-241"
+            ],
+            "преподаватели": [
+              "Кузнецовой"
+            ],
+            "старые даты": [
+              "16.05"
+            ],
+            "новые даты": [
+              "06.05"
+            ],
+            "новые пары": [
+              1,
+              2
+            ],
+            "аудитории": [
+              "3603"
+            ],
+            "подгруппы": [
+              "1"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_frozen_2025_20",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18822,
+      "date": 1746435479,
+      "edited": 0,
+      "text": "✅ Список подгрупп #РИПОП_231м для Государственной итоговой аттестации",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18828,
+      "date": 1746435699,
+      "edited": 0,
+      "text": "✅ Список подгрупп #ИСТ_211 для Государственной итоговой аттестации",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18856,
+      "date": 1747207379,
+      "edited": 0,
+      "text": "‼ #ИОЗ_232, подгруппа 4 - компенсационное занятие ст.пр. Пыхтиной пройдёт в пятницу 23.05 на III паре, а не 06.06.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ИОЗ-232"
+            ],
+            "преподаватели": [
+              "Пыхтиной"
+            ],
+            "старые даты": [
+              "2025-06-06"
+            ],
+            "новые даты": [
+              "2025-05-23"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              3
+            ],
+            "аудитории": [],
+            "подгруппы": [
+              "4"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18867,
+      "date": 1747312081,
+      "edited": 1747312212,
+      "text": "Регистрация по ссылке: https://vk.com/app5619682_-3983#762905",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18888,
+      "date": 1747919443,
+      "edited": 0,
+      "text": "‼ #ПОБИ_243 - в понедельник 02.06 на IV-V парах пройдут занятия асс. Ерназарова в ауд. 3210.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "ПОБИ-243"
+            ],
+            "преподаватели": [
+              "Ерназарова"
+            ],
+            "новые даты": [
+              "02.06"
+            ],
+            "новые пары": [
+              4,
+              5
+            ],
+            "аудитории": [
+              "3210"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_frozen_2025_20",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 18991,
+      "date": 1756717199,
+      "edited": 0,
+      "text": "‼ #ИСТ_241 - занятия проф. Орчаковой перенесены со вторника 18.11 на понедельник 15.09, II-III пары, ауд. 3607.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ИСТ-241"
+            ],
+            "преподаватели": [
+              "Орчаковой"
+            ],
+            "старые даты": [
+              "2025-11-18"
+            ],
+            "новые даты": [
+              "2025-09-15"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              2,
+              3
+            ],
+            "аудитории": [
+              "3607"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19066,
+      "date": 1757494375,
+      "edited": 0,
+      "text": "❗#ПОБИ_251, #ПОБИ_253, #СОЦ_251 – добавлены занятия дисциплины \"Физическая культура и спорт\".",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_frozen_2025_20",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19077,
+      "date": 1757583075,
+      "edited": 0,
+      "text": "❗#ИЯЗ_241 – исправлена дата занятий доц. Казениной в среду под чертой.",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19083,
+      "date": 1757681278,
+      "edited": 0,
+      "text": "ВНИМАНИЕ! #РЛ_251, #РЛ_212, #ЯК_241м, #СПТФ_251м \n \nГруппа РЛ-251 \nУточнения в расписании в понедельник 27.10 и четверг 18.09 Ст. преп. Ю.Ю. Гребенщикова\n\nГруппа РЛ-212\nУточнения в расписании в понедельник 27.10 и вторник 30.09 Ст. преп. Ю.Ю. Гребенщикова\n\nГруппа ЯК-241м, СПТФ-251м \nУточнения в расписании в субботу 13.09 Ст. преп. Н.М. Носова",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19103,
+      "date": 1758097010,
+      "edited": 0,
+      "text": "‼Внимание, изменение аудиторий на 17 сентября, среда: \n \n#РЛ_25 - пара проф. Райковой пройдёт в ауд. 3305",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "аудитория",
+            "группы": [
+              "РЛ-25"
+            ],
+            "преподаватели": [
+              "Райковой"
+            ],
+            "старые даты": [
+              "2025-09-17"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [
+              "3305"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_v7_new30",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19136,
+      "date": 1758634468,
+      "edited": 1758637666,
+      "text": "✅ #ПИ_241з — расписание можно посмотреть по ссылке в закреплённом посте.",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_v7_new30",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19151,
+      "date": 1758793227,
+      "edited": 1758793474,
+      "text": "✅ #ОИ_241м — расписание по ссылке в закреплённом посте.\n\nСсылки для дистанционных занятий есть справа от таблицы расписания + прикрепили файл.",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_v7_new30",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19212,
+      "date": 1759412961,
+      "edited": 0,
+      "text": "‼ #ИЯЗ_221 – занятия проф. Резакова завтра не будет.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "отмена",
+            "группы": [
+              "ИЯЗ-221"
+            ],
+            "преподаватели": [
+              "Резакова"
+            ],
+            "старые даты": [
+              "2025-10-03"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": []
+          }
+        ]
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19219,
+      "date": 1759497964,
+      "edited": 0,
+      "text": "‼ #ИСТ_251 – практ. занятие проф. Жукоцкой перенесено с четверга 25.12 на II пару в четверг 09.10.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ИСТ-251"
+            ],
+            "преподаватели": [
+              "Жукоцкой"
+            ],
+            "старые даты": [
+              "2025-12-25"
+            ],
+            "новые даты": [
+              "2025-10-09"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              2
+            ],
+            "аудитории": [],
+            "вид": "практика"
+          }
+        ]
+      },
+      "provenance": "qwen_v7_new30",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19231,
+      "date": 1759749240,
+      "edited": 0,
+      "text": "‼ #ПОБИ_251, подгруппа 1 – уточнены занятия доц. Яковлевой по четвергам.",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_frozen_2025_20",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19242,
+      "date": 1759756980,
+      "edited": 0,
+      "text": "‼ #ИЯЗ_211, #ИЯЗ_212 — занятие доц. Купалова перенесено с четверга 09.10 на среду 12.11, VII пара, ауд. 3508.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ИЯЗ-211",
+              "ИЯЗ-212"
+            ],
+            "преподаватели": [
+              "Купалова"
+            ],
+            "старые даты": [
+              "09.10"
+            ],
+            "новые даты": [
+              "12.11"
+            ],
+            "новые пары": [
+              7
+            ],
+            "аудитории": [
+              "3508"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_frozen_2025_20",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19268,
+      "date": 1759924263,
+      "edited": 0,
+      "text": "‼ #СОЦ_231 — занятия асс. Титовой переносятся вместо четверга 09.10 на четверг 20.11, III пара, а с пятницы 10.10 на среду 12.11, I-II пары.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "СОЦ-231"
+            ],
+            "преподаватели": [
+              "Титовой"
+            ],
+            "старые даты": [
+              "09.10"
+            ],
+            "новые даты": [
+              "20.11"
+            ],
+            "новые пары": [
+              3
+            ]
+          },
+          {
+            "тип": "перенос",
+            "группы": [
+              "СОЦ-231"
+            ],
+            "преподаватели": [
+              "Титовой"
+            ],
+            "старые даты": [
+              "10.10"
+            ],
+            "новые даты": [
+              "12.11"
+            ],
+            "новые пары": [
+              1,
+              2
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_frozen_2025_20",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19272,
+      "date": 1759947302,
+      "edited": 0,
+      "text": "‼Внимание, изменение аудиторий на 9 октября, четверг: \n \n#ИСТ_221 - пары доц. Щулепниковой пройдут в ауд. 3503\n#ИОЗ_232 - пары доц. Звонаревой пройдут в ауд. 3207",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "аудитория",
+            "группы": [
+              "ИСТ-221"
+            ],
+            "преподаватели": [
+              "Щулепниковой"
+            ],
+            "старые даты": [
+              "2025-10-09"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [
+              "3503"
+            ]
+          },
+          {
+            "тип": "аудитория",
+            "группы": [
+              "ИОЗ-232"
+            ],
+            "преподаватели": [
+              "Звонаревой"
+            ],
+            "старые даты": [
+              "2025-10-09"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [
+              "3207"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19286,
+      "date": 1760097428,
+      "edited": 0,
+      "text": "❗❗💸 Обучающиеся первых курсов, получить стипендиальные карты можно согласно прикреплённому графику.\nПосле завершения выдачи на базе университета Вам будет необходимо обратиться в офис банка ВТБ по адресу Рыбников пер., д.8 в часы работы банка",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_frozen_2025_20",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19323,
+      "date": 1760603926,
+      "edited": 0,
+      "text": "‼ #ИСТ_251 - по субботам уточнены даты занятий проф. Гусевой.",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19338,
+      "date": 1760971432,
+      "edited": 0,
+      "text": "💎 Внимание, изменение аудиторий на 21 октября, вторник:\n\n- #ЛПС_241м - занятия доц. Калашникова и проф. Громовой в ауд. 3306;\n\n- #ЛПС_251м - занятие проф. Громовой в ауд. 3306;\n\n- #РЛ_211, подгруппа 1 - занятия асс. Сидоровой в ауд. 3517.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "аудитория",
+            "группы": [
+              "ЛПС-241М"
+            ],
+            "преподаватели": [
+              "Калашникова",
+              "Громовой"
+            ],
+            "старые даты": [
+              "2025-10-21"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [
+              "3306"
+            ]
+          },
+          {
+            "тип": "аудитория",
+            "группы": [
+              "ЛПС-251М"
+            ],
+            "преподаватели": [
+              "Громовой"
+            ],
+            "старые даты": [
+              "2025-10-21"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [
+              "3306"
+            ]
+          },
+          {
+            "тип": "аудитория",
+            "группы": [
+              "РЛ-211"
+            ],
+            "преподаватели": [
+              "Сидоровой"
+            ],
+            "старые даты": [
+              "2025-10-21"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [
+              "3517"
+            ],
+            "подгруппы": [
+              "1"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_v7_new30",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19393,
+      "date": 1761748302,
+      "edited": 0,
+      "text": "ВНИМАНИЕ! #ЛПЦ_241м, #ЛПС_251м\n\n15.11 (суббота) изменения последовательности пар",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_frozen_2025_20",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19416,
+      "date": 1762421757,
+      "edited": 0,
+      "text": "‼ #ПОБИ_252 — занятия доц. Кузнецовой перенесены с четверга 27.11 на II-е пары во вторники 11.11 и 25.11, ауд. 3409.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ПОБИ-252"
+            ],
+            "преподаватели": [
+              "Кузнецовой"
+            ],
+            "старые даты": [
+              "27.11"
+            ],
+            "новые даты": [
+              "11.11",
+              "25.11"
+            ],
+            "новые пары": [
+              2
+            ],
+            "аудитории": [
+              "3409"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_frozen_2025_20",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19467,
+      "date": 1763179203,
+      "edited": 0,
+      "text": "💎Внимание, изменение аудиторий на 15 ноября, суббота: \n \n- #СК_251 — занятия доц. Захарова в ауд. 3215; \n \n- #ЗФАН_241.1 — занятия доц. Борисова в ауд. 3409;\n \n-#ФГП_251М — занятия доц. Шенер в ауд. 3407.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "аудитория",
+            "группы": [
+              "СК-251"
+            ],
+            "преподаватели": [
+              "Захарова"
+            ],
+            "старые даты": [
+              "2025-11-15"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [
+              "3215"
+            ]
+          },
+          {
+            "тип": "аудитория",
+            "группы": [
+              "ЗФАН-241.1"
+            ],
+            "преподаватели": [
+              "Борисова"
+            ],
+            "старые даты": [
+              "2025-11-15"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [
+              "3409"
+            ]
+          },
+          {
+            "тип": "аудитория",
+            "группы": [
+              "ФГП-251М"
+            ],
+            "преподаватели": [
+              "Шенер"
+            ],
+            "старые даты": [
+              "2025-11-15"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [
+              "3407"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_v7_new30",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19504,
+      "date": 1763645640,
+      "edited": 0,
+      "text": "‼ #СК_251м — занятия доц. Захаровой перенесены с субботы 27.12 на VI пару в субботу 29.11 и на VI-VII пары в субботу 13.12, ауд. 3504.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "СК-251М"
+            ],
+            "преподаватели": [
+              "Захаровой"
+            ],
+            "старые даты": [
+              "2025-12-27"
+            ],
+            "новые даты": [
+              "2025-11-29"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              6
+            ],
+            "аудитории": [
+              "3504"
+            ]
+          },
+          {
+            "тип": "перенос",
+            "группы": [
+              "СК-251М"
+            ],
+            "преподаватели": [
+              "Захаровой"
+            ],
+            "старые даты": [
+              "2025-12-27"
+            ],
+            "новые даты": [
+              "2025-12-13"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              6,
+              7
+            ],
+            "аудитории": [
+              "3504"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_v7_new30",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19523,
+      "date": 1764000172,
+      "edited": 0,
+      "text": "ВНИМАНИЕ! #РЛ_252, #ЗФАН_251, #ЗФАН_242.5 \n\nГруппа РЛ-252 \n16.12 (вторник) назначено занятие Проф. В.В. Кириллова на IV паре (вместо 12.12) \n \nГруппа РЛ-252.4 \n12.12 (пятница) занятие Доц. Н.А. Кузнецовой пройдет на III паре\n \nГруппа ЗФАН-251 \n22.12 (понедельник) назначено занятие Проф. В.В. Кириллова на II паре (вместо 12.12) \n22.12 (понедельник) занятия Проф. Л.В. Маркиной пройдут на III-IV паре \n \nГруппа ЗФАН-251.1 \n28.11 (пятница) назначено занятие Ст. преп. Н.М. Носова на IV паре (вместо 12.12) \n \nГруппа ЗФАН-242.5 \n12.12 (пятница) занятия Ст. преп. Н.М. Носова пройдут на II-III парах",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "РЛ-252"
+            ],
+            "преподаватели": [
+              "Кириллова"
+            ],
+            "старые даты": [
+              "12.12"
+            ],
+            "новые даты": [
+              "16.12"
+            ],
+            "новые пары": [
+              4
+            ]
+          },
+          {
+            "тип": "назначение",
+            "группы": [
+              "РЛ-252.4"
+            ],
+            "преподаватели": [
+              "Кузнецовой"
+            ],
+            "новые даты": [
+              "12.12"
+            ],
+            "новые пары": [
+              3
+            ]
+          },
+          {
+            "тип": "перенос",
+            "группы": [
+              "ЗФАН-251"
+            ],
+            "преподаватели": [
+              "Кириллова"
+            ],
+            "старые даты": [
+              "12.12"
+            ],
+            "новые даты": [
+              "22.12"
+            ],
+            "новые пары": [
+              2
+            ]
+          },
+          {
+            "тип": "назначение",
+            "группы": [
+              "ЗФАН-251"
+            ],
+            "преподаватели": [
+              "Маркиной"
+            ],
+            "новые даты": [
+              "22.12"
+            ],
+            "новые пары": [
+              3,
+              4
+            ]
+          },
+          {
+            "тип": "перенос",
+            "группы": [
+              "ЗФАН-251.1"
+            ],
+            "преподаватели": [
+              "Носова"
+            ],
+            "старые даты": [
+              "12.12"
+            ],
+            "новые даты": [
+              "28.11"
+            ],
+            "новые пары": [
+              4
+            ]
+          },
+          {
+            "тип": "назначение",
+            "группы": [
+              "ЗФАН-242.5"
+            ],
+            "преподаватели": [
+              "Носова"
+            ],
+            "новые даты": [
+              "12.12"
+            ],
+            "новые пары": [
+              2,
+              3
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_frozen_2025_20",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19541,
+      "date": 1764152647,
+      "edited": 0,
+      "text": "Открыт период предпросмотра общеуниверситетских элективных модулей для обучающихся программ бакалавриата (1-3 курсы), очной формы обучения (весенний семестр 2025-2026 уч. год). \n \nВыбора ОЭМ откроется 04.12.2025 г. в 20.00.",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_frozen_2025_20",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19558,
+      "date": 1764329400,
+      "edited": 1764760539,
+      "text": "‼ #ИЯЗ_211, #ИЯЗ_212 — уточнены занятия ст.пр. Носова в четверги, доц. Рубановой в среды, проф. Ильиной и доц. Яковлевой в субботы.",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_frozen_2025_20",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19577,
+      "date": 1764765790,
+      "edited": 0,
+      "text": "‼ #ИОЗ_211, #ИОЗ_212 — в среду 10.12 на V-VI парах пройдут занятия проф. Андреева в ауд. 3307.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "ИОЗ-211",
+              "ИОЗ-212"
+            ],
+            "преподаватели": [
+              "Андреева"
+            ],
+            "новые даты": [
+              "10.12"
+            ],
+            "новые пары": [
+              5,
+              6
+            ],
+            "аудитории": [
+              "3307"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_frozen_2025_20",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19591,
+      "date": 1764917100,
+      "edited": 0,
+      "text": "‼ #ИЯЗ_231 — в пятницу 26.12 на I-II паре пройдут занятия доц. Ахмедовой для 1п/г в ауд. 3604, а на III-IV парах занятия доц. Гореева.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "назначение",
+            "группы": [
+              "ИЯЗ-231"
+            ],
+            "преподаватели": [
+              "Ахмедовой"
+            ],
+            "старые даты": [],
+            "новые даты": [
+              "2025-12-26"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              1,
+              2
+            ],
+            "аудитории": [
+              "3604"
+            ],
+            "подгруппы": [
+              "1"
+            ]
+          },
+          {
+            "тип": "назначение",
+            "группы": [
+              "ИЯЗ-231"
+            ],
+            "преподаватели": [
+              "Гореева"
+            ],
+            "старые даты": [],
+            "новые даты": [
+              "2025-12-26"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              3,
+              4
+            ],
+            "аудитории": []
+          }
+        ]
+      },
+      "provenance": "qwen_v7_new30",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19617,
+      "date": 1765457232,
+      "edited": 0,
+      "text": "‼ #ИОЗ_242 — сегодняшние семинары асс. Ерназарова будут восстановлены в пятницу 19.12, III-IV пары, ауд. 3305.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ИОЗ-242"
+            ],
+            "преподаватели": [
+              "Ерназарова"
+            ],
+            "старые даты": [
+              "2025-12-11"
+            ],
+            "новые даты": [
+              "2025-12-19"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              3,
+              4
+            ],
+            "аудитории": [
+              "3305"
+            ],
+            "вид": "практика"
+          }
+        ]
+      },
+      "provenance": "qwen_v7_new30",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19619,
+      "date": 1765528861,
+      "edited": 0,
+      "text": "‼ #СОЦ_231— занятие ст.пр. Лакаева пройдёт в среду 24.12 на IV паре в ауд. 3603, а не в среду 17.12.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "СОЦ-231"
+            ],
+            "преподаватели": [
+              "Лакаева"
+            ],
+            "старые даты": [
+              "2025-12-17"
+            ],
+            "новые даты": [
+              "2025-12-24"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              4
+            ],
+            "аудитории": [
+              "3603"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19632,
+      "date": 1765809646,
+      "edited": 0,
+      "text": "⌚ #ИСТ_231, #ИСТ_221 — с датами сессии можно ознакомиться по ссылке в закреплённом посте.",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_frozen_2025_20",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19682,
+      "date": 1769435160,
+      "edited": 0,
+      "text": "ИСТОРИЯ/СОЦИОЛОГИЯ 🏺 \n \n✅Расписание учебных занятий https://cloud.mail.ru/public/jDVP/wFGUjgVtw\n✅Зачётные занятия https://cloud.mail.ru/public/adsn/AXkeG8bjb\n✅Расписание сессии https://cloud.mail.ru/public/k71h/xWzjdT16D\n\nФИЛОЛОГИЯ 🖌 \n \n✅Расписание учебных занятий https://docs.google.com/spreadsheets/d/1o83WvhNtevNQZkwcupLarSJ6LEIkMoa2/edit?usp=sharing&ouid=117977321115480183709&rtpof=true&sd=true\n✅Зачётные занятия https://docs.google.com/spreadsheets/d/19g8gMC2HoPbFSEXkJEELoyFnsG-t0PDi/edit?usp=sharing&ouid=117977321115480183709&rtpof=true&sd=true\n✅Расписание сессии https://docs.google.com/spreadsheets/d/1fFiBLmLckyxG6sh-tcdMX2AMY61c9KXj/edit?usp=sharing&ouid=117977321115480183709&rtpof=true&sd=true\n\n📜 Приказ Ректора Университета о праздничных днях в 2026 году https://vk.com/s/v1/doc/RDHO-tCqLb7Xq-RfInFdb_50XsNJymI1i8m_rJhmqmccgeNNYko\n\n📊 График учебного процесса на 2025-2026 учебный год:",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19683,
+      "date": 1769486458,
+      "edited": 0,
+      "text": "💎Внимание, изменение аудиторий на 27 января, вторник: \n \n- #ИСТ_241.1 — экзамен доц. Ртищева в ауд. 3407.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "аудитория",
+            "группы": [
+              "ИСТ-241.1"
+            ],
+            "преподаватели": [
+              "Ртищева"
+            ],
+            "старые даты": [
+              "2026-01-27"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [
+              "3407"
+            ],
+            "вид": "экзамен"
+          }
+        ]
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19757,
+      "date": 1771851022,
+      "edited": 1771851042,
+      "text": "‼ #ИОЗ_241 — завтра, 24.02, занятий доц. Баженовой в связи с болезнью преподавателя не будет.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "отмена",
+            "группы": [
+              "ИОЗ-241"
+            ],
+            "преподаватели": [
+              "Баженовой"
+            ],
+            "старые даты": [
+              "2026-02-24"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": []
+          }
+        ]
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19800,
+      "date": 1773474986,
+      "edited": 1773653281,
+      "text": "‼ #ИЯЗ_241 — занятия доц. Рагимовой перенесены со среды 18.03 на среду 13.05, III-IV пары, ауд. 3606.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ИЯЗ-241"
+            ],
+            "преподаватели": [
+              "Рагимовой"
+            ],
+            "старые даты": [
+              "2026-03-18"
+            ],
+            "новые даты": [
+              "2026-05-13"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              3,
+              4
+            ],
+            "аудитории": [
+              "3606"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_v7_new30",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19825,
+      "date": 1774267473,
+      "edited": 0,
+      "text": "✅ #ИСТ_221, #СОЦ_221 — с датами зачётных занятий и экзаменационной сессии можно ознакомиться по ссылкам в закреплённом посте.",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19890,
+      "date": 1775707200,
+      "edited": 0,
+      "text": "💎Внимание, изменение аудиторий на 9 апреля, четверг: \n \n- #СОЦ_251, #СОЦ_241 — занятия доц. Сахаровой в ауд. 3307.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "аудитория",
+            "группы": [
+              "СОЦ-251",
+              "СОЦ-241"
+            ],
+            "преподаватели": [
+              "Сахаровой"
+            ],
+            "старые даты": [
+              "2026-04-09"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [
+              "3307"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_v7_new30",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19911,
+      "date": 1776264692,
+      "edited": 0,
+      "text": "❗ #СОЦ_251 — занятия доц. Кокаревой перенесены с суббот 18.04 и 02.05 на субботы 16.05. и 23.05.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "СОЦ-251"
+            ],
+            "преподаватели": [
+              "Кокаревой"
+            ],
+            "старые даты": [
+              "2026-04-18",
+              "2026-05-02"
+            ],
+            "новые даты": [
+              "2026-05-16",
+              "2026-05-23"
+            ],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": []
+          }
+        ]
+      },
+      "provenance": "qwen_v7_new30",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19939,
+      "date": 1776786840,
+      "edited": 0,
+      "text": "ВНИМАНИЕ! #ЗФАН_252.3, #РЛ_242.3 \n \n22.04 (среда) назначены занятия Доц. Е.В. Суворовой (вместо 11.06)",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ЗФАН-252.3",
+              "РЛ-242.3"
+            ],
+            "преподаватели": [
+              "Суворовой"
+            ],
+            "старые даты": [
+              "2026-06-11"
+            ],
+            "новые даты": [
+              "2026-04-22"
+            ],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": []
+          }
+        ]
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 19993,
+      "date": 1778753012,
+      "edited": 0,
+      "text": "‼ #ИСТ_231 — занятия проф. Федулова перенесены с четверга 04.06.2026 на I-II пары в понедельник 15.06.2026, ауд. 3404.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ИСТ-231"
+            ],
+            "преподаватели": [
+              "Федулова"
+            ],
+            "старые даты": [
+              "2026-06-04"
+            ],
+            "новые даты": [
+              "2026-06-15"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              1,
+              2
+            ],
+            "аудитории": [
+              "3404"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 20044,
+      "date": 1780053420,
+      "edited": 0,
+      "text": "✅ #ИОЗ_241, #ИОЗ_242, #ИЯЗ_241, #СОЦ_231 — сессия опубликована по ссылке в закреплённом посте.",
+      "expected": {
+        "статус": "нет замены",
+        "операции": []
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 20088,
+      "date": 1781795880,
+      "edited": 0,
+      "text": "💎 Изменение аудиторий на 19 июня, пятница: \n \n#СОЦ_241 — занятия в ауд. 3504.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "аудитория",
+            "группы": [
+              "СОЦ-241"
+            ],
+            "преподаватели": [],
+            "старые даты": [
+              "2026-06-19"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [
+              "3504"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_v7_new30",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 20182,
+      "date": 1789627306,
+      "edited": 0,
+      "text": "‼ #ИОЗ_251, подгруппа 1, #ИОЗ_252, подгруппа 3 — занятия по дисциплине \"Информационные и телекоммуникационные технологии в образовании\" уточнены по четвергам и пятницам.",
+      "expected": {
+        "статус": "неуточненное изменение",
+        "операции": []
+      },
+      "provenance": "qwen_v7_new30",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 20235,
+      "date": 1790677953,
+      "edited": 0,
+      "text": "❗ #ИСТОБЩ_261 — занятие доц. Набокиной перенесено со среды 30.09 на среду 14.10.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ИСТОБЩ-261"
+            ],
+            "преподаватели": [
+              "Набокиной"
+            ],
+            "старые даты": [
+              "2026-09-30"
+            ],
+            "новые даты": [
+              "2026-10-14"
+            ],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": []
+          }
+        ]
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 20236,
+      "date": 1790678109,
+      "edited": 0,
+      "text": "❗ #ИСТ_251 — занятие доц. Сахаровой перенесено с четверга 01.10 на четверг 15.10.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ИСТ-251"
+            ],
+            "преподаватели": [
+              "Сахаровой"
+            ],
+            "старые даты": [
+              "2026-10-01"
+            ],
+            "новые даты": [
+              "2026-10-15"
+            ],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": []
+          }
+        ]
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 20279,
+      "date": 1791386342,
+      "edited": 0,
+      "text": "❗ #ИСТОБЩ_263 — занятия доц. Корчагиной перенесены с понедельников 09.11 и 07.12 на пятницу 04.12, III-IV пары.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ИСТОБЩ-263"
+            ],
+            "преподаватели": [
+              "Корчагиной"
+            ],
+            "старые даты": [
+              "2026-11-09",
+              "2026-12-07"
+            ],
+            "новые даты": [
+              "2026-12-04"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              3,
+              4
+            ],
+            "аудитории": []
+          }
+        ]
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 20374,
+      "date": 1793471700,
+      "edited": 0,
+      "text": "🏠 Изменение аудиторий на понедельник, 2 ноября: \n \n#УЧИСТ_261 — занятия доц. Гуськова в ауд. 3605.\n#РЛ_221.1, #РЛ_222.3 — занятия ст.пр. Сидоровой в ауд. 3407.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "аудитория",
+            "группы": [
+              "УЧИСТ-261"
+            ],
+            "преподаватели": [
+              "Гуськова"
+            ],
+            "старые даты": [
+              "2026-11-02"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [
+              "3605"
+            ]
+          },
+          {
+            "тип": "аудитория",
+            "группы": [
+              "РЛ-221.1",
+              "РЛ-222.3"
+            ],
+            "преподаватели": [
+              "Сидоровой"
+            ],
+            "старые даты": [
+              "2026-11-02"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [
+              "3407"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 20393,
+      "date": 1793698964,
+      "edited": 0,
+      "text": "❗ #ИСТОБЩ_263 — занятие доц. Сахаровой перенесено со вторника 29.12 на I пару во вторник 01.12.2026, ауд. 3305.",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "ИСТОБЩ-263"
+            ],
+            "преподаватели": [
+              "Сахаровой"
+            ],
+            "старые даты": [
+              "2026-12-29"
+            ],
+            "новые даты": [
+              "2026-12-01"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              1
+            ],
+            "аудитории": [
+              "3305"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_v7_new30",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 20467,
+      "date": 1795683712,
+      "edited": 1795684223,
+      "text": "📜 Изменение аудиторий на четверг, 26 ноября: \n \n#УЧФИЛ_261.1 — занятия Пыхтиной пройдут в ауд. 3403",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "аудитория",
+            "группы": [
+              "УЧФИЛ-261.1"
+            ],
+            "преподаватели": [
+              "Пыхтиной"
+            ],
+            "старые даты": [
+              "2026-11-26"
+            ],
+            "новые даты": [],
+            "старые пары": [],
+            "новые пары": [],
+            "аудитории": [
+              "3403"
+            ]
+          }
+        ]
+      },
+      "provenance": "qwen_v7_new30",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    },
+    {
+      "id": 20508,
+      "date": 1796656595,
+      "edited": 0,
+      "text": "ВНИМАНИЕ! #РУЛ_262.4, #УЧФИЛ_261.1, #ЗФАН_242.2, #ЗФАН_23\n\nГруппа РУЛ-262.4 \n22.12 (вторник) назначены занятия Доц. И.Н. Пучковой на I-II парах (вместо 10.12) \n \nГруппа УЧФИЛ-261.1 \n11.12 (пятница) назначены занятия Ст. преп. О.Ю. Пыхтиной на I-II парах (вместо 10.12)\n\nГруппа ЗФАН-242.2\n09.12 (среда) занятие Доц. И.В. Яковлевой пройдет на V паре\n\nГруппа ЗФАН-23\n09.12 (среда) занятие Доц. И.В. Яковлевой пройдет на VIII паре",
+      "expected": {
+        "статус": "изменение",
+        "операции": [
+          {
+            "тип": "перенос",
+            "группы": [
+              "РУЛ-262.4"
+            ],
+            "преподаватели": [
+              "Пучковой"
+            ],
+            "старые даты": [
+              "2026-12-10"
+            ],
+            "новые даты": [
+              "2026-12-22"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              1,
+              2
+            ],
+            "аудитории": []
+          },
+          {
+            "тип": "перенос",
+            "группы": [
+              "УЧФИЛ-261.1"
+            ],
+            "преподаватели": [
+              "Пыхтиной"
+            ],
+            "старые даты": [
+              "2026-12-10"
+            ],
+            "новые даты": [
+              "2026-12-11"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              1,
+              2
+            ],
+            "аудитории": []
+          },
+          {
+            "тип": "назначение",
+            "группы": [
+              "ЗФАН-242.2"
+            ],
+            "преподаватели": [
+              "Яковлевой"
+            ],
+            "старые даты": [],
+            "новые даты": [
+              "2026-12-09"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              5
+            ],
+            "аудитории": []
+          },
+          {
+            "тип": "назначение",
+            "группы": [
+              "ЗФАН-23"
+            ],
+            "преподаватели": [
+              "Яковлевой"
+            ],
+            "старые даты": [],
+            "новые даты": [
+              "2026-12-09"
+            ],
+            "старые пары": [],
+            "новые пары": [
+              8
+            ],
+            "аудитории": []
+          }
+        ]
+      },
+      "provenance": "qwen_v62_new40",
+      "source_text_check": "normalized archive fingerprint matched",
+      "label_review": "previous source-read annotation; no independent human review"
+    }
+  ]
+}
