@@ -22,6 +22,8 @@ export function createGroupPicker({$,getGroup,choose,onOpen=()=>{}}){
  }
  function close(){if(!busy&&!required)dialog.close()}
  function open(first=false){if(dialog.open)return;required=first;back.hidden=first;search.value='';status.textContent='';onOpen();render();dialog.showModal();toggle.setAttribute('aria-expanded','true');$('groupPickerTitle').focus({preventScroll:true})}
+ dialog.addEventListener('click',event=>toggle.toggleAttribute('data-pointer-return',event.detail>0),true);
+ toggle.addEventListener('blur',()=>toggle.removeAttribute('data-pointer-return'));
  dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
  dialog.addEventListener('close',()=>{toggle.setAttribute('aria-expanded','false');toggle.focus({preventScroll:true})});
  toggle.addEventListener('click',()=>open());back.addEventListener('click',close);
