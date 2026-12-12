@@ -121,3 +121,15 @@ class LiveTests(unittest.TestCase):
                 self.assertEqual(current()['entries'], rows)
                 self.assertTrue(current()['notices'])
                 factory.assert_called_once()
+
+    def test_limit_and_no_cache_on_transport_failure(self):
+        sample = [dict(RELATIVE, id=i) for i in range(10, 15)]
+        cache = {}
+        reader = Reader(LAST, LAST, LAST, LAST)
+        self.assertEqual(len(approvals(sample, cache, reader)), 2)
+        self.assertEqual(reader.calls, 4)
+        self.assertEqual(len(approvals(sample, cache, Reader(), allow_calls=False)), 2)
+        failing = Reader(OSError())
+        self.assertEqual(len(approvals(sample, cache, failing)), 2)
+        self.assertEqual(failing.calls, 1)
+        self.assertEqual(len(cache), 2)

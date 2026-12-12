@@ -17,11 +17,15 @@ ORDER_HINT = (
     "одна новая дата и одна аудитория с тем же порядковым номером. Общий диапазон новых пар "
     "повтори целиком в обеих строках. Исходные пары без явного указания оставь []."
 )
+RELATIVE_HINT = (
+    " «Вместо прошедшего дня недели» означает transfer, исходная дата — последний такой день "
+    "строго до даты публикации day. Указанные после этого номера пар относятся к новой дате."
+)
 PROMPTS = (
     PROMPT + ORDER_HINT + " "
     "Прошедший день недели считай строго назад от day. У каждого переноса одна исходная и одна новая дата.",
     PROMPT + " Проверь календарь по дате публикации и порядок перечислений. "
-    "Раздели переносы по датам, сохрани соответствующие им аудитории. Не додумывай исходные пары." + ORDER_HINT,
+    "Раздели переносы по датам, сохрани соответствующие им аудитории. Не додумывай исходные пары." + ORDER_HINT + RELATIVE_HINT,
 )
 LOG = logging.getLogger('ioz231')
 
@@ -32,10 +36,10 @@ def fingerprint(post, operations):
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
-def approvals(posts, cache, reader=None):
+def approvals(posts, cache, reader=None, *, allow_calls=True):
     """Only store a verdict for the exact revision. Never store generated fields."""
     accepted = []
-    offline = False
+    offline = not allow_calls
     for post in sorted(posts, key=lambda p: p['date'], reverse=True):
         if (post.get('owner_id') != OWNER or post.get('state', 'active') != 'active' or post.get('is_deleted')
                 or post.get('is_pinned') or post.get('attachments') or post.get('copy_history')

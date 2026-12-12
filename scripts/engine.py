@@ -184,11 +184,11 @@ def run(*, include_groups=False, require_groups=False):
             files = outage_plan(previous, semester, excel, wall, now, force)
         else:
             timeline = load_excel_history(ROOT, pending_base or base, periods) if wall.relevant and not switching else []
-            if os.getenv('VK_HYBRID_LIVE') == '1' and excel.live and wall.checked and wall.ok:
+            if os.getenv('VK_HYBRID_LIVE') == '1' and excel.live and wall.checked:
                 from scripts.vk_live import approvals
                 saved = read_json(verdict_path, {})
                 decisions = dict(saved) if isinstance(saved, dict) else {}
-                wall = replace(wall, approvals=approvals(wall.relevant, decisions))
+                wall = replace(wall, approvals=approvals(wall.relevant, decisions, allow_calls=wall.ok))
             files = verified_plan(previous, semester, excel, wall, timeline, lambda: datetime.now(TZ), force)
         if require_groups:
             candidate = dict(files).get('schedule', old)
