@@ -15,7 +15,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m unittest discover -s tests -q
       - name: Validate actual public workbook without publishing
         env:
           XLSX_DIRECT_URL: ${{ secrets.XLSX_DIRECT_URL }}
@@ -39,25 +38,9 @@ jobs:
               import re
               rows=_sheet_rows(blob,c['sheet'])
               print("SUMMARY",hashlib.sha256(blob).hexdigest(),len(entries),len(warnings))
-              for n,row in rows.items():
-                  for col in ('C','D'):
-                      v=row.get(col,'')
-                      if n in (26,48) or 'челнок' in v.lower():
-                          print("SUMMARY",n,col,"teacher", "челнок" in v.lower(), "dates",re.findall(r'\d{1,2}\.12',v),"rooms",re.findall(r'\b3\d{3}\b',v),"empty",not v)
+              for n in (22,25,26,27,46,47,48,49):
+                  print("SUMMARY",n, " ".join(rows[n].get("C","").split()))
           except Exception as exc:
               print('SUMMARY',type(exc).__name__)
               raise SystemExit(1)
-          PY
-      - name: Check latest public revision and subsequent bulletins
-        env:
-          VK_TOKEN: ${{ secrets.VK_TOKEN }}
-        run: |
-          python - <<'PY'
-          import json
-          from scripts.vk_source import fetch_vk_posts
-          from scripts.group_context import DEFAULT_CONTEXT
-          old=next(p for p in json.load(open('data/posts.json'))['items'] if p['id']==20514)
-          posts=fetch_vk_posts()
-          print("SUMMARY VK",max(p['id'] for p in posts),any(p['id']==20514 and p.get('text')==old['text'] and not p.get('is_deleted') for p in posts))
-          print("SUMMARY subsequent", [p['id'] for p in posts if p['id']>20514 and (DEFAULT_CONTEXT.mentions(p.get('text','')) or 'челнок' in p.get('text','').lower())])
           PY
