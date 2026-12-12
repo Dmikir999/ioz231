@@ -12,6 +12,7 @@ from scripts.diagnostics import diagnostics
 from scripts.publication import should_publish
 from scripts.validation import check_times, validate_entries
 from scripts.vk_production import apply_verified_changes
+from scripts.vk_confirmed import already_reflected
 from scripts.vk_registry import build_registry
 from scripts.vk_retry import retry_queue
 from scripts.vk_source import active_posts, in_semester, retained_links, guard_rejected_revisions
@@ -168,6 +169,18 @@ def verified_plan(previous, semester, excel, wall, excel_history, clock, force):
             approvals=wall.approvals,
             scope_evidence=excel.scope_evidence if excel.live and wall.checked and wall.ok else (),
         )
+        if excel.live and not excel.warnings and wall.ok and wall.checked:
+            by_id = {p['id']: p for p in items}
+            remaining = []
+            for notice in notices:
+                post = by_id.get(notice['post_id'])
+                if (post and notice['url'] not in outcomes
+                        and already_reflected(post, entries, periods, context)
+                        and already_reflected(post, result, periods, context)):
+                    outcomes[notice['url']] = 'confirmed'
+                else:
+                    remaining.append(notice)
+            notices = remaining
         return result, notices, links, changes, outcomes
 
     processed, notices, applied, change_history, outcomes = replay(wall.relevant)

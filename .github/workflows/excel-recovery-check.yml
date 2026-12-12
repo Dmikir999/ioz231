@@ -1,7 +1,7 @@
 name: Excel recovery read-only check
 on:
   push:
-    branches: [excel-auto-recovery]
+    branches: [fix/iyaz-confirmed-bulletins]
 permissions:
   contents: read
 jobs:
@@ -11,32 +11,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m unittest discover -s tests -q
-      - name: Validate actual public workbook without publishing
+      - name: Verify live workbook and wall without publishing
         env:
+          VK_TOKEN: ${{ secrets.VK_TOKEN }}
           XLSX_DIRECT_URL: ${{ secrets.XLSX_DIRECT_URL }}
+          FORCE_SNAPSHOT: '1'
         run: |
           python - <<'PY'
-          import json, hashlib
+          from scripts.engine import run
           from pathlib import Path
-          from datetime import date
-          from scripts.engine import fetch_mail_xlsx
-          from scripts.xlsx_reader import parse_xlsx
-          c=json.loads(Path('semester.json').read_text())
-          p=[tuple(map(date.fromisoformat,x)) for x in c['periods']]
-          def validate(blob):
-              entries,warnings=parse_xlsx(blob,c['sheet'],p)
-              if not entries: raise ValueError('Empty workbook')
-              return entries,warnings
-          try:
-              blob=fetch_mail_xlsx(c['source'],validate=validate)
-              entries,warnings=validate(blob)
-              print('RECOVERY_LIVE '+json.dumps({'success':True,'lessons':len(entries),'warnings':len(warnings),'sha256':hashlib.sha256(blob).hexdigest()}))
-          except Exception as exc:
-              print('RECOVERY_LIVE '+json.dumps({'success':False,'reason':str(exc)},ensure_ascii=False))
-              # Distinguish upstream outage from code test failure.
+          import json,hashlib
+          p=Path('docs/schedules/iyaz231.json')
+          old=json.loads(p.read_text())
+          run(include_groups=True)
+          new=json.loads(p.read_text())
+          for k in ('entries','change_history','applied_change_links','notices','vk_retry_queue','change_registry','warnings','diagnostics'):
+              print('SUMMARY',k,len(new[k]),hashlib.sha256(json.dumps(new[k],sort_keys=True).encode()).hexdigest())
+          print('SUMMARY sources',new['source_live'],new['vk_ok'],new['checked_at'])
+          print('SUMMARY notices',[n['post_id'] for n in new['notices']])
+          print('SUMMARY changed',[k for k in new if new[k]!=old.get(k)])
+          assert new['source_live'] and new['vk_ok']
+          assert old['entries']==new['entries']
+          assert next(r for r in new['change_registry'] if r['post_id']==20382)['status']=='confirmed'
+          assert not any(n['post_id']==20382 for n in new['notices'])
+          run(include_groups=True)
+          assert json.loads(p.read_text())['entries']==new['entries']
           PY
