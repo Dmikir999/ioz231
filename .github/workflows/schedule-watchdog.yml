@@ -1,7 +1,11 @@
 name: Контроль свежести опубликованного расписания
 on:
   schedule:
-    - cron: '11,41 * * * *'
+    - cron: '4-59/10 * * * *'
+  workflow_run:
+    workflows: ["Обновление и публикация ИОЗ-231"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.repository == 'Dmikir999/ioz231' && github.ref == 'refs/heads/main'
+    if: github.repository == 'Dmikir999/ioz231' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -39,7 +43,7 @@ jobs:
           echo "Watchdog: $(cat "$RUNNER_TEMP/schedule-watchdog.json")" >> "$GITHUB_STEP_SUMMARY"
   recover:
     needs: verify
-    if: github.repository == 'Dmikir999/ioz231' && github.ref == 'refs/heads/main' && github.event_name == 'schedule' && vars.SCHEDULE_RECOVERY_ENABLED == 'true' && needs.verify.outputs.needs_recovery == 'true'
+    if: github.repository == 'Dmikir999/ioz231' && github.ref == 'refs/heads/main' && github.event_name != 'workflow_dispatch' && vars.SCHEDULE_RECOVERY_ENABLED != 'false' && needs.verify.outputs.needs_recovery == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

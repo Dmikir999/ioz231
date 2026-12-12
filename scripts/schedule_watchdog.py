@@ -12,8 +12,8 @@ REPO = 'Dmikir999/ioz231'
 UPDATE_PATH = f'repos/{REPO}/actions/workflows/update.yml/runs'
 RECOVERY_TAG = 'ioz231-recovery:'
 ACTIVE = {'queued','in_progress','requested','pending','waiting'}
-LATE = timedelta(minutes=60)
-GRACE = timedelta(minutes=25)
+LATE = timedelta(minutes=15)
+GRACE = timedelta(minutes=10)
 FAILURES = {'failure','cancelled','timed_out','startup_failure','stale'}
 
 

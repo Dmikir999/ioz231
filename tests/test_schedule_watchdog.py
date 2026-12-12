@@ -27,6 +27,13 @@ class ScheduleWatchdogTests(TestCase):
     def test_fresh_public_site_does_not_need_github_api(self):
         self.assertEqual(watchdog.evaluate(self.schedule(10),None,None,None,self.now)['state'],'fresh')
 
+    def test_recover_after_three_missing_five_minute_checks(self):
+        self.assertEqual(self.decide(self.schedule(14),self.schedule(14))['state'],'fresh')
+        old=self.schedule(15)
+        self.assertTrue(self.decide(old,old)['dispatch'])
+        self.assertFalse(self.decide(old,old,[self.run_info(9)])['dispatch'])
+        self.assertTrue(self.decide(old,old,[self.run_info(10)])['dispatch'])
+
     def test_distinguishes_pages_lag_source_failure_and_delayed_import(self):
         old=self.schedule(90)
         cases=[
