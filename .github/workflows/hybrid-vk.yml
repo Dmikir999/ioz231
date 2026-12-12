@@ -1,5 +1,7 @@
 name: VK hybrid shadow
 on:
+  push:
+    branches: [experiment/vk-holdout-231]
   workflow_dispatch:
   schedule:
     - cron: '17 7,14 * * *'
@@ -8,7 +10,6 @@ permissions:
 concurrency: vk-hybrid-shadow
 jobs:
   shadow:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -31,3 +32,11 @@ jobs:
         env:
           CLOUD_RU_API_KEY: ${{ secrets.CLOUD_RU_API_KEY }}
         run: python -u -m scripts.vk_hybrid compare "$RUNNER_TEMP/feed.json"
+
+      - name: Save separate sources and frozen predictions
+        if: always() && hashFiles('holdout-report/sources.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: vk-holdout-${{ github.run_id }}-${{ github.run_attempt }}
+          path: holdout-report/
+          retention-days: 90

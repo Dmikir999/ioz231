@@ -10,6 +10,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from scripts.domain import TZ
+from scripts import vk_holdout
 from scripts.group_context import DEFAULT_CONTEXT
 from scripts.vk_ai import CONTACT
 from scripts.vk_cloudru import CloudReader, MODEL
@@ -242,16 +243,20 @@ def main():
     if sys.argv[1] == "fetch":
         feed = fetch_vk_posts()
         posts = select(feed)
+        rows = vk_holdout.manifest(feed, posts)
+        print("SUMMARY prospective", len(rows), "latest", max((p["id"] for p in feed), default=0))
         print("SUMMARY", len(feed), len(posts), sum(p["target"] for p in posts))
-        Path(sys.argv[2]).write_text(json.dumps(posts, ensure_ascii=False))
+        Path(sys.argv[2]).write_text(json.dumps([posts, rows], ensure_ascii=False))
         return 0
-    posts = json.loads(Path(sys.argv[2]).read_text())
+    posts, rows = json.loads(Path(sys.argv[2]).read_text())
     cache = json.loads(CACHE.read_text()) if CACHE.exists() else {}
+    note = vk_holdout.export(rows, cache)
     reader = CloudReader()
     code = audit(posts, reader, cache)
-    print("SUMMARY requests", reader.calls)
+    note = vk_holdout.export(rows, cache)
+    print("SUMMARY requests", reader.calls, note)
     if os.getenv("GITHUB_STEP_SUMMARY"):
-        Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text(summary(posts, cache))
+        Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text(summary(posts, cache) + "\n" + note)
     CACHE.parent.mkdir(exist_ok=True)
     CACHE.write_text(json.dumps(dict(list(cache.items())[-512:]), ensure_ascii=False))
     return code
