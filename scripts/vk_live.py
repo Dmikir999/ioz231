@@ -9,12 +9,19 @@ from scripts.group_context import DEFAULT_CONTEXT
 from scripts.vk_cloudru import CloudReader, MODEL
 from scripts.vk_hybrid import PROMPT, prepare, validate
 from scripts.vk_language import HYBRID_REQUIRED, parse_post
+from scripts.vk_source import OWNER
 
+ORDER_HINT = (
+    " При двух исходных датах, двух новых датах и двух аудиториях со словом «соответственно» "
+    "выдай две отдельные строки transfer в порядке упоминания. В каждой ровно одна исходная дата, "
+    "одна новая дата и одна аудитория с тем же порядковым номером. Общий диапазон новых пар "
+    "повтори целиком в обеих строках. Исходные пары без явного указания оставь []."
+)
 PROMPTS = (
-    PROMPT + " Слово «соответственно» сопоставляет списки по порядку. "
+    PROMPT + ORDER_HINT + " "
     "Прошедший день недели считай строго назад от day. У каждого переноса одна исходная и одна новая дата.",
     PROMPT + " Проверь календарь по дате публикации и порядок перечислений. "
-    "Раздели переносы по датам, сохрани соответствующие им аудитории. Не додумывай исходные пары.",
+    "Раздели переносы по датам, сохрани соответствующие им аудитории. Не додумывай исходные пары." + ORDER_HINT,
 )
 LOG = logging.getLogger('ioz231')
 
@@ -30,7 +37,7 @@ def approvals(posts, cache, reader=None):
     accepted = []
     offline = False
     for post in sorted(posts, key=lambda p: p['date'], reverse=True):
-        if (post.get('state', 'active') != 'active' or post.get('is_deleted')
+        if (post.get('owner_id') != OWNER or post.get('state', 'active') != 'active' or post.get('is_deleted')
                 or post.get('is_pinned') or post.get('attachments') or post.get('copy_history')
                 or not DEFAULT_CONTEXT.mentions(post.get('text', ''))):
             continue
@@ -52,8 +59,8 @@ def approvals(posts, cache, reader=None):
                     reader = CloudReader()
                 if reader.calls + 2 > 4:
                     continue
-                facts, base, _, partial, _ = prepare(post)
-                if partial or len(base) != len(ops) or any(t in facts['text'] for op in ops for t in op['teachers']):
+                facts, base, _, _, _ = prepare(post)
+                if len(base) != len(ops) or any(t in facts['text'] for op in ops for t in op['teachers']):
                     continue
                 cache[key] = all(validate(reader.complete(prompt, facts, 640)['rows']) == base
                                  for prompt in PROMPTS)

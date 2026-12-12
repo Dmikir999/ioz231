@@ -86,3 +86,38 @@ class LiveTests(unittest.TestCase):
                   dict(RELATIVE, text=RELATIVE['text'].replace('ИОЗ_231', 'ИОЗ_232')),
                   dict(RELATIVE, text=RELATIVE['text']+' Только для подгруппы 1.')):
             self.assertFalse(approvals([p], {}, Reader()))
+
+    def test_import_replay_and_kill_switch(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from scripts import engine
+        from scripts.import_plan import ExcelCheck
+        with TemporaryDirectory() as d:
+            root = Path(d)
+            config = json.loads((engine.ROOT / 'semester.json').read_text())
+            config['periods'] = [['2026-12-01', '2026-12-30']]
+            (root / 'semester.json').write_text(json.dumps(config))
+            data, docs = root / 'data', root / 'docs'
+            rows = lessons('2026-12-09')
+            data.mkdir()
+            (data / 'base.json').write_text(json.dumps(dict(group='ИОЗ-231', semester=config, entries=rows)))
+            def current():
+                return json.loads((docs / 'schedule.json').read_text())
+            with patch.multiple(engine, ROOT=root, DATA=data, DOCS=docs), \
+                    patch.object(engine, 'read_excel', return_value=ExcelCheck(rows, True, None, [], [])), \
+                    patch.object(engine, 'fetch_vk_posts', return_value=[RELATIVE]), \
+                    patch.object(engine, 'load_excel_history', return_value=[]), \
+                    patch.dict('os.environ', VK_HYBRID_LIVE='1', FORCE_SNAPSHOT='1',
+                               CLOUD_RU_API_KEY='mock', VK_OBSERVATION_PATH=''), \
+                    patch('scripts.vk_live.CloudReader', return_value=Reader(LAST, LAST)) as factory:
+                engine.run()
+                self.assertEqual(current()['entries'][0]['date'], '2026-12-19')
+                self.assertEqual(len(current()['change_history']), 2)
+                engine.run()
+                self.assertEqual(current()['entries'][0]['date'], '2026-12-19')
+                with patch.dict('os.environ', VK_HYBRID_LIVE='0'):
+                    engine.run()
+                self.assertEqual(current()['entries'], rows)
+                self.assertTrue(current()['notices'])
+                factory.assert_called_once()

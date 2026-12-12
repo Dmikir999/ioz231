@@ -22,8 +22,14 @@ jobs:
           PYTHONPATH=tests python -u - <<'PY'
           from test_vk_live import ORDERED, RELATIVE, lessons, apply_verified_changes, approvals
           from scripts.vk_cloudru import CloudReader
+          from scripts.vk_hybrid import validate
+          class Trace(CloudReader):
+              def complete(self, *args):
+                  obj = super().complete(*args)
+                  print('SUMMARY masked', validate(obj['rows']))
+                  return obj
           for post, days in [(ORDERED,['2026-03-04','2026-04-29']),(RELATIVE,['2026-12-09'])]:
-              reader=CloudReader()
+              reader=Trace()
               proof=approvals([post],{},reader)
               result, notices, urls=apply_verified_changes(lessons(*days),[post],approvals=proof)
               print('SUMMARY',post['id'],reader.calls,reader.last,len(proof),len(urls),len(notices))
