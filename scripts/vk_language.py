@@ -18,7 +18,7 @@ PAIR_NUMBER={k:i for i,k in enumerate(('I','II','III','IV','V','VI','VII','VIII'
 PAIR=r'(?:VIII|VII|VI|IV|III|II|I|V|[1-8])'
 PAIR_RX=re.compile(r'(?<![\w])('+PAIR+r')(?:\s*[-–—]\s*('+PAIR+r'))?\s*(?:-?(?:я|й|ю|ой|е|ые|ых)\s+)?пар(?:а|у|е|ы|ах|ой|ами)?\b',re.I)
 CLOCK=re.compile(r'(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?!\d)')
-RANK=r'(?:доц\.|проф\.|ст\.\s*(?:преп\.|пр\.)|асс\.|преподавател[ья])'
+RANK=r'(?:доц\.|проф\.|ст\.\s*(?:преп\.|пр\.)|асс\.|ассистент(?:а)?\b|преподавател[ья])'
 NAME=r'[А-ЯЁ][а-яё]+(?:-[А-ЯЁ][а-яё]+)*'
 TEACHER=re.compile(RANK+r'\s*(?:[А-ЯЁ]\.\s*){0,2}(?!не\b)('+NAME+r')',re.I)
 BARE_TEACHER=re.compile(r'\b(?:занятия?|лекция|практика)\s+(?!по\b)('+NAME+r')\s+(?:пройдут|пройд[её]т|в\s+ауд|перен[её]с|отмен)',re.I)
@@ -500,6 +500,8 @@ def parse_statement(text,header,stamp):
         destination(text)
         flags.append('Назначенная консультация требует сверки с расписанием сессии')
     elif rooms and (re.search(r'\bвпредь\b',syntax,re.I)
+                   or (not header and not date_values(syntax, stamp) and not pair_numbers(syntax)
+                       and re.fullmatch(r'занятия '+NAMED_TEACHER+r' будут проходить в ауд\. \d{3,5}[.]?', syntax, re.I))
                    or (re.search(r'\bпо\s+'+RECURRING_DAYS+r'\b',syntax,re.I)
                        and re.search(r'\bбудут\s+проходить\b',syntax,re.I)
                        and not date_values(syntax,stamp))):
@@ -1554,6 +1556,60 @@ def archive_addition(text,header,stamp):
     op['text_issues']=[f for f in op['flags'] if f not in op['context_needed']]
     return op
 
+# Keep split assignments evidence-only. A partially read arm must never
+# become a transfer for the entire cohort.
+_SHORT_SUB = re.compile(r'\b\d+\s*п\s*/\s*г\b', re.I)
+_SUB_ARM = re.compile(r'('+PAIR+r'(?:\s*[-–—]\s*'+PAIR+r')?)\s+пар(?:ы|а|е|у)?'
+                      r'\s+с\s+([1-9]\d?)\s*п\s*/\s*г', re.I)
+_PRACTICE_ARM = re.compile(
+    r'практическое занятие для группы ('+GROUP_ID+r') (с(?:о)? [а-яё]+ '+NUMERIC_DATE+
+    r' '+PAIR+r'(?:-й)? пары на [а-яё]+ '+NUMERIC_DATE+r' '+PAIR+r'(?:-й)? парой)', re.I)
+
+
+def split_scoped_move(block, stamp):
+    body = block.body
+    groups = list(block.groups)
+    if block.scope_issue or block.subgroup:
+        return None
+    rows = []
+    if _SHORT_SUB.search(body) and MOVE.search(body):
+        stem, sep, arms = body.partition(':')
+        if not sep or not re.fullmatch(r'заняти[ея] '+NAMED_TEACHER+r' перенесен[оы] с(?:о)? '
+                                      r'[а-яё]+ '+NUMERIC_DATE+r' на [а-яё]+ '+NUMERIC_DATE, stem, re.I):
+            return None
+        seen = set()
+        for arm in re.split(r'\s*[,;]\s*', arms.strip().rstrip('.')):
+            m = _SUB_ARM.fullmatch(arm)
+            if not m or m[2] in seen:
+                return None
+            seen.add(m[2])
+            rows.append((groups, 'подгруппа '+m[2], stem+', '+m[1]+' пары'))
+    elif body.casefold().startswith('перенесены практическое занятие для группы '):
+        m = re.fullmatch(r'перенесены (.+)\.\s+ауд\. (\d{3,5})\.?', body, re.I)
+        if not m:
+            return None
+        for arm in re.split(r',\s+а\s+', m[1], flags=re.I):
+            part = _PRACTICE_ARM.fullmatch(arm)
+            if not part:
+                return None
+            rows.append(([group_id(part[1])], None,
+                         'Практическое занятие перенесено '+part[2]+', ауд. '+m[2]))
+        if sorted(row[0][0] for row in rows) != sorted(groups):
+            return None
+    if len(rows) < 2:
+        return None
+    result = []
+    for scope, sub, clause in rows:
+        op = parse_statement(clause, block.header, stamp)
+        if op['type'] != 'transfer' or not op['destination_pairs']:
+            return None
+        reason = 'Раздельный перенос по группам требует сверки'
+        op['flags'].append(reason)
+        op['text_issues'].append(reason)
+        result.append(dict(op, groups=scope, subgroup=sub, text=body, evidence=block.evidence(body)))
+    return result
+
+
 def _parse_post(post, *, extended=False) -> ParsedPost:
     operations=[];unparsed=[]
     table = None
@@ -1631,6 +1687,17 @@ def _parse_post(post, *, extended=False) -> ParsedPost:
         if common_practice:
             operations.extend(common_practice)
             continue
+        try:
+            scoped = split_scoped_move(block, post['date'])
+        except ValueError:
+            scoped = None
+        if scoped:
+            operations.extend(scoped)
+            continue
+        if _SHORT_SUB.search(body) and MOVE.search(body) and not re.match(r'экзамены у \d+п/г перенесены:',body,re.I):
+            unparsed.append(dict(groups=groups, text=body, evidence=block.evidence(body),
+                                 reason='Неясное распределение пар по подгруппам'))
+            continue
         matrix = (split_explicit_group_contrast(body, header, groups, post['date'])
                   or split_dated_group_transfers(body, header, groups, post['date'])
                   or split_transfer_matrix(body, header, groups, post['date'])) if not sub else None
@@ -1645,6 +1712,19 @@ def _parse_post(post, *, extended=False) -> ParsedPost:
         for clause,scope_issue in clauses:
             clause=clause.strip()
             if not clause:continue
+            if (not scope_issue and re.fullmatch(PAIR+r' пара в [а-яё]+ '+NUMERIC_DATE+r' осталась[.]?', clause, re.I)
+                    and any(op['type']=='transfer' and op['groups']==groups and op.get('subgroup')==sub
+                            and op['source_dates']==date_values(clause,post['date'])
+                            and op['source_pairs'] and not set(pair_numbers(clause)) & set(op['source_pairs'])
+                            and op.get('evidence', {}).get('line')==block.line for op in operations)):
+                # Retain this qualifier for audit and keep publication conservative.
+                reason = 'Часть исходных пар остаётся на месте'
+                for prior_op in operations:
+                    if prior_op.get('evidence', {}).get('line') == block.line:
+                        prior_op['flags'].append(reason)
+                        prior_op['text_issues'].append(reason)
+                        prior_op['evidence']['retained_slot'] = clause
+                continue
             statement=clause
             clause_groups=groups
             review_groups=groups

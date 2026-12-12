@@ -2,6 +2,7 @@
 from __future__ import annotations
 from dataclasses import dataclass
 from itertools import product
+from functools import lru_cache
 import copy
 import re
 from datetime import date
@@ -26,6 +27,7 @@ def slots(op,prefix, *, grid=None, context=DEFAULT_CONTEXT):
         raise ValueError('Номер пары и время противоречат друг другу')
     return mapped or times
 
+@lru_cache(maxsize=512)
 def normalized_teacher_name(value):
     spelling = ' '.join(value.casefold().replace('ё', 'е').split())
     # Official МГПУ staff profile, corroborated by the full name and subject
@@ -436,6 +438,24 @@ def prior_transfer_times(op, destination_times, evidence, url, *, context=DEFAUL
     return []
 
 
+def guard_superseded_transfer(op, destination, times, matches, evidence, *, context):
+    """Do not replay VK over a later reversal of the Excel destination."""
+    if not evidence.announced_at or not evidence.timeline or not op['teachers']:
+        return
+    seen = set()
+    for stamp, rows in sorted(evidence.timeline,key=lambda item:item[0]):
+        if stamp < evidence.announced_at:
+            continue
+        candidates = target_rows(rows, op, destination, times, context=context)
+        current = {(row['time'], lesson_identity(row)) for row in candidates}
+        for key in seen:
+            if key not in current and (not matches or any(lesson_identity(m) == key[1] for m in matches)):
+                raise ValueError('После объявления занятие было на новой дате, затем исчезло из Excel. Требуется сверка')
+        for key in current:
+            if all(key[1]):
+                seen.add(key)
+
+
 def apply_transfer(entries, op, matches, source_times, destination_times, room, url, evidence, *, context=DEFAULT_CONTEXT):
     source, destination = op['source_date'], op['destination_date']
     if not destination_times or not destination:
@@ -444,6 +464,7 @@ def apply_transfer(entries, op, matches, source_times, destination_times, room, 
         raise ValueError('Несколько преподавателей в переносе')
     if matches and len({(e['subject'], e.get('kind')) for e in matches}) > 1:
         raise ValueError('Несколько дисциплин или типов занятия в переносе')
+    guard_superseded_transfer(op, destination, destination_times, matches, evidence, context=context)
     if not matches:
         # Already reflected, only if the previous slots were explicitly named.
         # Infer omitted original slots only from a verified historical Excel
