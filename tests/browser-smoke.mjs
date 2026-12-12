@@ -503,28 +503,20 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   try{
    await nativeContext.addInitScript(d=>{sessionStorage.setItem('ioz231:selectedDate',d);localStorage.setItem('mgpu:selectedGroup:v1','ИОЗ-231');localStorage.setItem('mgpu-install-opt-out-v1','1');localStorage.setItem('ioz231:subjectFilterCoachSeen:v1','1');},day);
    const p=await nativeContext.newPage();await p.goto(url);await p.locator('.lesson').first().waitFor();
-   const mode=p.locator('#nativeViewPicker'),subject=p.locator('#calendarSubjectToggle');
+   const mode=p.locator('#nativeViewPicker'),subject=p.locator('#nativeSubjectPicker');
    const nativeViewport=p.viewportSize();
    for(const viewport of [nativeViewport,{width:320,height:568},{width:844,height:390},nativeViewport]){
     await p.setViewportSize(viewport);
-    // The native view picker must leave the adjacent subject button tappable.
-    assert.equal(await mode.evaluate(el=>el.tagName),'SELECT');
-    await p.waitForFunction(()=>{
-     const a=document.querySelector('#nativeViewPicker').getBoundingClientRect();
-     const b=document.querySelector('#viewToggle').getBoundingClientRect();
-     return ['x','y','width','height'].every(k=>Math.abs(a[k]-b[k])<=1);
-    });
+    // ResizeObserver must realign both transparent controls, even after rotation.
+    for(const [picker,button] of [[mode,'#viewToggle'],[subject,'#calendarSubjectToggle']]){
+     assert.equal(await picker.evaluate(el=>el.tagName),'SELECT');
+     await p.waitForFunction(([id,selector])=>{const a=document.getElementById(id).getBoundingClientRect(),b=document.querySelector(selector).getBoundingClientRect();return Math.abs(a.x-b.x)<=1&&Math.abs(a.y-b.y)<=1&&Math.abs(a.width-b.width)<=1&&Math.abs(a.height-b.height)<=1},[await picker.getAttribute('id'),button]);
+     const a=await picker.boundingBox(),b=await p.locator(button).boundingBox();
+     assert.ok(a&&b&&a.width>=43.5&&a.height>=43.5,'Native picker covers its button');
+     assert.equal(await picker.evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el}),true);
+    }
     const a=await mode.boundingBox(),b=await subject.boundingBox();
-    assert.ok(a.x+a.width<=b.x+1&&a.width>=43.5&&a.height>=43.5);
-    assert.ok(await mode.evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el}));
-    await subject.tap();
-    const menu=p.locator('#calendarSubjectStrip');
-    await menu.waitFor();
-    await menu.evaluate(el=>Promise.all(el.getAnimations().map(anim=>anim.finished)));
-    const box=await menu.boundingBox();
-    assert.ok(Math.abs(box.y-b.y-b.height-6)<=1&&Math.abs(box.x+box.width-b.x-b.width)<=1,JSON.stringify({viewport,box,b}));
-    assert.ok(box.x>=0&&box.y+box.height<=viewport.height+1);
-    await subject.tap();
+    assert.ok(a.x+a.width<=b.x+1,'Native pickers do not overlap');
    }
    await p.locator('#monthToggle').click();
    await p.locator('#monthScroll .month-panel').waitFor();
@@ -535,24 +527,27 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    await p.locator('#monthOverview .detailed-month-panel').waitFor();
    assert.equal(await p.locator('#monthOverview .day.active').getAttribute('data-date'),day);
    await mode.selectOption('short');await p.locator('#days .day.active').waitFor();
-   const items=p.locator('.subject-chip:not([data-subject=""])');
-   const marked=p.locator('.subject-chip[aria-pressed=true]');
-   await subject.tap();
-   await items.first().tap();
-   await items.nth(1).tap();
-   assert.equal(await marked.count(),2);
-   assert.ok(await marked.evaluateAll(els=>els.every(el=>getComputedStyle(el,'::after').visibility==='visible')));
-   await subject.tap();
+   assert.equal(await subject.evaluate(el=>el.multiple),false);
+   const options=subject.locator('option');
+   const first=await options.nth(1).getAttribute('value');
+   const second=await options.nth(2).getAttribute('value');
+   const checked=()=>subject.evaluate(el=>Array.from(el.options).filter(o=>o.text.startsWith('✓ ')).map(o=>o.value));
+   await subject.selectOption(first);
+   assert.deepEqual(await checked(),[first]);
+   await subject.selectOption(second);
+   assert.deepEqual(await checked(),[first,second]);
    await p.locator('#count .filter-reset').waitFor();
-   await subject.tap();
-   assert.equal(await marked.count(),2);
-   await items.first().tap();
-   assert.equal(await items.nth(1).getAttribute('aria-pressed'),'true');
-   assert.equal(await marked.count(),1);
-   await p.locator('.subject-chip[data-subject=""]').tap();
-   assert.equal(await marked.textContent(),'Все предметы');
+   assert.equal(await subject.evaluate(el=>el.selectedIndex),-1);
+   await subject.selectOption(second);
+   assert.deepEqual(await checked(),[first]);
+   await subject.selectOption(first);
+   assert.deepEqual(await checked(),[]);
+   assert.equal(await subject.evaluate(el=>el.selectedIndex),0);
+   await subject.selectOption(second);
+   await subject.selectOption(first);
+   await subject.selectOption('');
+   assert.deepEqual(await checked(),[]);
    assert.equal(await p.locator('#count .filter-reset').count(),0);
-   await subject.tap();
    assert.equal(await p.locator('#days .day.active').getAttribute('data-date'),day);
    assert.equal(await p.locator('#monthModes').isVisible(),false);
    assert.equal(await p.locator('#calendarSubjectStrip').getAttribute('data-open'),'false');
