@@ -140,7 +140,7 @@ DEFAULT_LAYOUT = {
 }
 
 
-def parse_xlsx(blob:bytes, sheet, periods, layout=None, *, neighbor_entries=None):
+def parse_xlsx(blob:bytes, sheet, periods, layout=None, *, neighbor_entries=None, scope_evidence=None):
     layout={**DEFAULT_LAYOUT, **(layout or {})}
     header=layout['header_row']
     day_col,time_col,group_col,neighbor_col=(layout[k] for k in ('day_column','time_column','group_column','neighbor_column'))
@@ -186,6 +186,19 @@ def parse_xlsx(blob:bytes, sheet, periods, layout=None, *, neighbor_entries=None
         row_lessons = []
         for seg in _segments(content):
             items = _expand_segment(seg, day, start, end, rowno, warnings, periods)
+            # Keep conflicting notes separate from the authoritative Excel rows.
+            # Only a single literal date, group, teacher and room are admissible.
+            if (scope_evidence is not None and not items and sheet == '4иоз'
+                    and len(TYPE_RX.findall(seg)) == len(DATE_RX.findall(seg)) == 1
+                    and len(TEACHER_RX.findall(seg)) == len(ROOM_RX.findall(seg)) == 1
+                    and len(GROUP_NOTE_RX.findall(seg)) == 1):
+                prefix, number = GROUP_NOTE_RX.search(seg).groups()
+                note = prefix.upper() + '-' + number
+                if (prefix.upper() == 'ИОЗ' and note[:-1] != GROUP[:-1]
+                        and note not in {_norm(v).upper() for v in rows[header].values()}):
+                    other = _expand_segment(seg, day, start, end, rowno, [], periods, note)
+                    if len(other) == 1:
+                        scope_evidence.append(dict(other[0], scope_note=note))
             for item in items:
                 item['source_sheet'] = sheet
             row_lessons.extend(items)

@@ -59,6 +59,7 @@ class ExcelCheck:
     errors: list
     neighbor: tuple | list = ()
     workbook_sha256: str | None = None
+    scope_evidence: tuple | list = ()
 
 
 @dataclass(frozen=True)
@@ -165,6 +166,7 @@ def verified_plan(previous, semester, excel, wall, excel_history, clock, force):
             neighbor=excel.neighbor,
             context=context,
             approvals=wall.approvals,
+            scope_evidence=excel.scope_evidence if excel.live and wall.checked and wall.ok else (),
         )
         return result, notices, links, changes, outcomes
 
