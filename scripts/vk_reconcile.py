@@ -464,7 +464,22 @@ def apply_transfer(entries, op, matches, source_times, destination_times, room, 
         raise ValueError('Несколько преподавателей в переносе')
     if matches and len({(e['subject'], e.get('kind')) for e in matches}) > 1:
         raise ValueError('Несколько дисциплин или типов занятия в переносе')
-    guard_superseded_transfer(op, destination, destination_times, matches, evidence, context=context)
+    # Once the workbook restores the exact slot, a historic gap in its group
+    # note must not override a continuously published, proven transfer.
+    returned = False
+    if op.get('explicit_group_transfer') and not matches and len(destination_times) == 1:
+        current = target_rows(entries, op, destination, destination_times, context=context)
+        if len(current) == 1:
+            row = current[0]
+            returned = any(
+                prev.get('change_url') == url and prev.get('previous_date') == source
+                and prev.get('previous_time') in context.ends and prev.get('changed') is True
+                and not prev.get('cancelled') and not prev.get('parallel_id')
+                and all(row.get(k) == prev.get(k) for k in ('id', 'date', 'time', 'end', 'room'))
+                and same_lesson(row, prev) for prev in evidence.previous_schedule
+            )
+    if not returned:
+        guard_superseded_transfer(op, destination, destination_times, matches, evidence, context=context)
     if not matches:
         # Already reflected, only if the previous slots were explicitly named.
         # Infer omitted original slots only from a verified historical Excel

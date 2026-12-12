@@ -30,7 +30,7 @@ def change_events(before,after,post,url):
 
 
 def apply_verified_changes(entries,posts,periods=None,*,previous_base=(),previous_schedule=(),journal=None,outcomes=None,
-                           excel_history=(), neighbor=(), context=DEFAULT_CONTEXT, approvals=()):
+                           excel_history=(), neighbor=(), context=DEFAULT_CONTEXT, approvals=(), scope_evidence=()):
     if any(row.get('group') != context.group for row in entries):
         raise ValueError('Смешанные данные групп')
     schedule=copy.deepcopy(entries);notices=[];applied=[]
@@ -47,12 +47,18 @@ def apply_verified_changes(entries,posts,periods=None,*,previous_base=(),previou
         try:
             candidate,report=reconcile(schedule,p,periods,previous_base=previous_base,previous_schedule=previous_schedule,
                                        excel_history=timeline, neighbor=neighbor, context=context, approvals=approvals)
+            originals = schedule
+            if report['status']=='review' and scope_evidence and context == DEFAULT_CONTEXT:
+                from scripts.vk_partial import recover_scoped_transfer
+                recovered = recover_scoped_transfer(schedule, p, periods, timeline, scope_evidence, unique.values())
+                if recovered:
+                    originals, candidate, report = recovered
             if report['status']=='applicable':
-                # Preserve all original lesson identities; no generated lessons.
-                before=sorted(e['id'] for e in schedule)
+                # Include only independently verified workbook rows in the identity check.
+                before=sorted(e['id'] for e in originals)
                 after=sorted(e['id'] for e in candidate)
                 if before!=after:raise ValueError('Нарушена идентичность занятий')
-                events.extend(change_events(schedule,candidate,p,url))
+                events.extend(change_events(originals,candidate,p,url))
                 schedule=candidate;applied.append(url);continue
             if report['status'] in ('irrelevant','confirmed'):
                 if outcomes is not None:outcomes[url]=report['status']

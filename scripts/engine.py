@@ -63,15 +63,15 @@ def read_excel(base, config, source, periods, switching, now, *, workbook=None):
         # Recovery checks each candidate before returning the accepted workbook.
         @lru_cache(maxsize=1)
         def validate_primary(blob):
-            neighbor = []
+            neighbor, scope = [], []
             live,parse_warnings=parse_xlsx(blob, config['sheet'], periods, layout=config.get('layout'),
-                                           neighbor_entries=neighbor)
+                                           neighbor_entries=neighbor, scope_evidence=scope)
             live = validate_entries(live, periods)
             if not switching:
                 check_import_size(entries, live)
             if switching and parse_warnings:
                 raise ValueError('Проверьте новую таблицу: ' + '; '.join(parse_warnings[:3]))
-            return live,parse_warnings,neighbor
+            return live,parse_warnings,neighbor,scope
         def validate(blob):
             try:
                 return validate_primary(blob)
@@ -91,7 +91,7 @@ def read_excel(base, config, source, periods, switching, now, *, workbook=None):
         blob=fetch_mail_xlsx(source,validate=validate)
         if workbook is not None:
             workbook.append(blob)
-        live,parse_warnings,neighbor=validate_primary(blob)
+        live,parse_warnings,neighbor,scope=validate_primary(blob)
         entries=live;warnings.extend(parse_warnings);source_live=True
         checksum=hashlib.sha256(blob).hexdigest()
         # Save a GROUP-ONLY cached version, never the entire XLSX of other students.
@@ -107,7 +107,8 @@ def read_excel(base, config, source, periods, switching, now, *, workbook=None):
         if not entries:LOG.error('No verified baseline and Mail unavailable: %s',exc)
         else:LOG.warning('Using saved verified baseline: %s',exc)
         warnings.extend(base.get('warnings',[]))
-    return ExcelCheck(entries, source_live, pending_base, warnings, errors, neighbor if source_live else [], checksum if source_live else None)
+    return ExcelCheck(entries, source_live, pending_base, warnings, errors, neighbor if source_live else [], checksum if source_live else None,
+                      scope if source_live and not warnings else [])
 
 
 def read_vk(known, periods, prior_links):
