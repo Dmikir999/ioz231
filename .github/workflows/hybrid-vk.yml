@@ -1,0 +1,29 @@
+name: VK hybrid shadow
+on:
+  push:
+    branches: [experiment/hybrid-live-231]
+    paths: ['.github/workflows/hybrid-vk.yml']
+permissions:
+  contents: read
+jobs:
+  shadow:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inspect recent public announcements
+        env:
+          VK_TOKEN: ${{ secrets.VK_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json,re
+          from scripts.vk_source import fetch_vk_posts
+          from scripts.vk_ai import CONTACT
+          from scripts.vk_language import TEACHER
+          for p in fetch_vk_posts():
+              if p['id']<=20500 or p.get('is_deleted'):continue
+              text = CONTACT.sub('[контакт]',p['text'])
+              masked = TEACHER.sub(lambda m: 'T'+str(len(set([x[1] for x in TEACHER.finditer(text[:m.end()])]))),text)
+              print('RECENT',json.dumps([p['id'],p['date'],p.get('edited',0),bool(p.get('attachments') or p.get('copy_history')),masked[:1500] if '#' in text and not p.get('attachments') else ''],ensure_ascii=False))
+          PY
