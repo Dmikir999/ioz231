@@ -1,7 +1,7 @@
 name: Excel recovery read-only check
 on:
   push:
-    branches: [excel-auto-recovery]
+    branches: [fix/ioz232-scoped-transfer]
 permissions:
   contents: read
 jobs:
@@ -11,32 +11,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m unittest discover -s tests -q
-      - name: Validate actual public workbook without publishing
-        env:
-          XLSX_DIRECT_URL: ${{ secrets.XLSX_DIRECT_URL }}
-        run: |
+      - run: |
           python - <<'PY'
-          import json, hashlib
-          from pathlib import Path
-          from datetime import date
-          from scripts.engine import fetch_mail_xlsx
-          from scripts.xlsx_reader import parse_xlsx
-          c=json.loads(Path('semester.json').read_text())
-          p=[tuple(map(date.fromisoformat,x)) for x in c['periods']]
-          def validate(blob):
-              entries,warnings=parse_xlsx(blob,c['sheet'],p)
-              if not entries: raise ValueError('Empty workbook')
-              return entries,warnings
-          try:
-              blob=fetch_mail_xlsx(c['source'],validate=validate)
-              entries,warnings=validate(blob)
-              print('RECOVERY_LIVE '+json.dumps({'success':True,'lessons':len(entries),'warnings':len(warnings),'sha256':hashlib.sha256(blob).hexdigest()}))
-          except Exception as exc:
-              print('RECOVERY_LIVE '+json.dumps({'success':False,'reason':str(exc)},ensure_ascii=False))
-              # Distinguish upstream outage from code test failure.
+          from scripts.vk_excel_history import load_excel_history
+          from scripts.engine import ROOT,read_semester
+          import json
+          path='data/groups/ioz232/base.json'
+          hist=load_excel_history(ROOT,json.load(open(path)),read_semester()[2],group='ИОЗ-232',path=path)
+          for ts,rows in hist[-8:]:
+              print('SUMMARY',ts,len(rows),[(r['id'],r['date'],r['time'],r['room'],r['subject'],r['source_row']) for r in rows if r['date'] in ('2026-12-29','2026-12-22')])
           PY
