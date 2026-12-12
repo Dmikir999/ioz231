@@ -1,8 +1,5 @@
 name: GigaChat 4 VK verification
 on:
-  push:
-    branches: [improve/cloudru-audit]
-    paths: ['scripts/vk_cloudru.py', '.github/workflows/vk-cloudru.yml']
   workflow_dispatch:
   schedule:
     - cron: '21 11 * * *'
@@ -11,6 +8,7 @@ permissions:
 concurrency: vk-cloudru
 jobs:
   verify:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 14
     steps:
