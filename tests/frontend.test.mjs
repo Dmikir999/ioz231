@@ -121,3 +121,32 @@ test('overlapping refreshes share the request and a retry clears the previous er
  assert.equal(failed,false);
  assert.deepEqual(calls,['start',['render',false],'finish-render',['finish',true,false]]);
 });
+
+test('freshness crosses both warning thresholds with an unchanged snapshot',async()=>{
+ const {freshnessLevel}=await import('../docs/assets/data.mjs');
+ const value={sources_checked_at:'2025-01-01T00:00:00Z'};
+ const at=hours=>Date.parse(value.sources_checked_at)+hours*3600000;
+ assert.equal(freshnessLevel(value,at(24)-1),'fresh');
+ assert.equal(freshnessLevel(value,at(24)),'stale');
+ assert.equal(freshnessLevel(value,at(48)-1),'stale');
+ assert.equal(freshnessLevel(value,at(48)),'expired');
+ assert.equal(freshnessLevel({}),'unknown');
+});
+
+test('quiet background checks announce failures and recovery without measuring hidden transitions',async()=>{
+ const {createLoadView}=await import('../docs/assets/load-view.mjs');
+ const elements={refresh:{setAttribute(){},removeAttribute(){}},refreshLabel:{},refreshStatus:{textContent:'ready'},lessons:{childElementCount:1}};
+ const view=createLoadView({$:key=>elements[key],render:()=>true,measureLessonHeight:()=>assert.fail()});
+ view.start(true);
+ view.updated(true)();
+ view.finish(true,false,true);
+ assert.equal(elements.refreshStatus.textContent,'ready');
+ view.finish(false,true,true);
+ assert.match(elements.refreshStatus.textContent,/сохранённое/);
+ view.finish(true,false,true,true);
+ assert.match(elements.refreshStatus.textContent,/восстановлена/);
+ view.start(false);
+ assert.equal(elements.refreshStatus.textContent,'Обновление расписания');
+ view.finish(true,false);
+ assert.equal(elements.refreshStatus.textContent,'Расписание обновлено');
+});

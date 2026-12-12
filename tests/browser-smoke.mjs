@@ -49,6 +49,14 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   await page.waitForFunction(()=>!!window.MGPUInstall);
   for(const viewport of [{width:320,height:568},{width:390,height:844},{width:430,height:932}]){
    await page.setViewportSize(viewport);
+   const geometry=await page.locator('#days .day').evaluateAll(days=>days.map(day=>{
+    const rect=selector=>day.querySelector(selector).getBoundingClientRect();
+    const cx=r=>r.left+r.width/2,cy=r=>r.top+r.height/2;
+    const disc=rect('strong'),digits=rect('strong>b');
+    return [disc.width-disc.height,cx(rect('span'))-cx(disc),cx(digits)-cx(disc),cy(digits)-cy(disc)];
+   }));
+   assert.equal(geometry.length,7);
+   assert.ok(geometry.flat().every(delta=>Math.abs(delta)<=1),JSON.stringify(geometry));
    assert.equal(await page.evaluate(()=>window.MGPUInstall.show({force:true,demo:true})),true);
    const poster=page.locator('.m5-art > img');
    await poster.waitFor();
