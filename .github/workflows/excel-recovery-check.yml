@@ -16,13 +16,29 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: |
+      - name: Verify live workbook and wall without publishing
+        env:
+          VK_TOKEN: ${{ secrets.VK_TOKEN }}
+          XLSX_DIRECT_URL: ${{ secrets.XLSX_DIRECT_URL }}
+          FORCE_SNAPSHOT: '1'
+        run: |
           python - <<'PY'
-          from scripts.vk_excel_history import load_excel_history
-          from scripts.engine import ROOT,read_semester
-          import json
-          path='data/groups/ioz232/base.json'
-          hist=load_excel_history(ROOT,json.load(open(path)),read_semester()[2],group='ИОЗ-232',path=path)
-          for ts,rows in hist[-8:]:
-              print('SUMMARY',ts,len(rows),[(r['id'],r['date'],r['time'],r['room'],r['subject'],r['source_row']) for r in rows if r['date'] in ('2026-12-29','2026-12-22')])
+          from scripts.engine import run
+          from pathlib import Path
+          import json,hashlib
+          p=Path('docs/schedules/ioz232.json')
+          old=json.loads(p.read_text())
+          run(include_groups=True)
+          new=json.loads(p.read_text())
+          for k in ('entries','change_history','applied_change_links','notices','vk_retry_queue','change_registry','warnings','diagnostics'):
+              print('SUMMARY',k,len(new[k]),hashlib.sha256(json.dumps(new[k],sort_keys=True).encode()).hexdigest())
+          print('SUMMARY sources',new['source_live'],new['vk_ok'],new['checked_at'])
+          print('SUMMARY notices',[n['post_id'] for n in new['notices']])
+          print('SUMMARY changed',[k for k in new if new[k]!=old.get(k)])
+          assert new['source_live'] and new['vk_ok']
+          print('SUMMARY affected',[(r['id'],r['time'],r['room']) for r in new['entries'] if '20514' in r.get('change_url','')])
+          assert len(new['entries'])==len(old['entries'])+1
+          assert not any(n['post_id']==20514 for n in new['notices'])
+          run(include_groups=True)
+          assert json.loads(p.read_text())['entries']==new['entries']
           PY
