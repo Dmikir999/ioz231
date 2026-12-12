@@ -14,3 +14,16 @@ test('detailed labels distinguish similar subjects and fit a split slot',()=>{
  assert.deepEqual(split,['Город','Проект']);
  assert.equal(overviewSubjectLabel('КВ Новый предмет'),'Новый предмет');
 });
+
+test('detailed week keeps the grid and filters split tiles until the filter is cleared',()=>{
+ const logic={date:'2026-12-15',time:'20:10',subject:'Логика'};
+ const entries=[{...logic,time:'15:40',subject:'Этика'},logic,{...logic,subject:'История'}];
+ const week=subject=>monthOverviewModel(entries,'2026-12-01',subject,'2026-12-14');
+ const filtered=week('логика');
+ assert.deepEqual(filtered.slots,['15:40','20:10']);
+ assert.deepEqual([...filtered.byDay],[['2026-12-15|20:10',[logic]]]);
+ const all=week('');
+ assert.deepEqual(filtered.layoutByDay,all.byDay);
+ assert.deepEqual(all.slots,['15:40','20:10']);
+ assert.equal(all.byDay.get('2026-12-15|20:10').length,2);
+});

@@ -67,18 +67,17 @@ export function renderMonthOverview(root,{month,weekStart=null,selected,schedule
  for(const week of model.weeks){const section=document.createElement('section');section.className='overview-week';const dates=grid();dates.append(document.createElement('span'));
  for(const day of week){dates.append((weekStart||day.slice(0,7)===month.slice(0,7))?makeDateButton(day,dateSet,day.slice(0,7)+'-01'):document.createElement('span'))}section.append(dates);
  const rows=grid();for(const slot of model.slots.filter(t=>week.some(day=>model.layoutByDay.has(day+'|'+t)))){const label=document.createElement('span');label.className='overview-time';label.textContent=slot||'—';rows.append(label);for(const day of week){const cell=document.createElement('div');cell.className='overview-cell';if(!weekStart&&day.slice(0,7)!==month.slice(0,7))cell.classList.add('overview-outside');
- const entriesInCell=model.layoutByDay.get(day+'|'+slot)||[];
- const visibleInCell=model.byDay.get(day+'|'+slot)||[];
+ // Keep every time row, but leave filtered cells empty so they share the free-slot styling.
+ const entriesInCell=model.byDay.get(day+'|'+slot)||[];
  const elective=e=>/^кв(?:\s|$)/iu.test(String(e.subject||'').trim());
  const combined=entriesInCell.length===2&&entriesInCell.every(elective)&&calendarKind(entriesInCell[0].kind)===calendarKind(entriesInCell[1].kind);
  if(combined){
   const b=document.createElement('div');b.className='overview-pair';b.dataset.kind=String(calendarKind(entriesInCell[0].kind));b.lang='ru';b.style.gap='2px';
-  b.classList.toggle('is-combined',visibleInCell.length>1);
-  b.title=visibleInCell.map(e=>e.subject).join(' / ');b.setAttribute('aria-label',b.title);
-  if(!visibleInCell.length){b.style.visibility='hidden';b.setAttribute('aria-hidden','true')}
-  for(const [index,entry] of visibleInCell.entries()){if(index>0){const line=document.createElement('span');line.setAttribute('aria-hidden','true');line.style.cssText='display:block;width:72%;height:1px;flex:0 0 1px;background:currentColor;opacity:.25;border-radius:1px';b.append(line)}const label=overviewName(entry.subject,subjectShortNames,visibleInCell.length>1);b.append(label)}cell.append(b);
+  b.classList.add('is-combined');
+  b.title=entriesInCell.map(e=>e.subject).join(' / ');b.setAttribute('aria-label',b.title);
+  for(const [index,entry] of entriesInCell.entries()){if(index>0){const line=document.createElement('span');line.setAttribute('aria-hidden','true');line.style.cssText='display:block;width:72%;height:1px;flex:0 0 1px;background:currentColor;opacity:.25;border-radius:1px';b.append(line)}const label=overviewName(entry.subject,subjectShortNames,true);b.append(label)}cell.append(b);
  }else{
- if(entriesInCell.length>1)cell.classList.add('overview-split');for(const entry of entriesInCell){const b=document.createElement('div');const shown=visibleInCell.includes(entry);if(!shown){b.style.visibility='hidden';b.setAttribute('aria-hidden','true')}b.className='overview-pair';b.dataset.kind=String(calendarKind(entry.kind));b.lang='ru';b.setAttribute('aria-label',[entry.subject,entry.time,entry.kind].filter(Boolean).join(', '));const label=overviewName(entry.subject,subjectShortNames,entriesInCell.length>1);b.append(label);b.title=entry.subject||'Занятие';cell.append(b)}
+ if(entriesInCell.length>1)cell.classList.add('overview-split');for(const entry of entriesInCell){const b=document.createElement('div');b.className='overview-pair';b.dataset.kind=String(calendarKind(entry.kind));b.lang='ru';b.setAttribute('aria-label',[entry.subject,entry.time,entry.kind].filter(Boolean).join(', '));const label=overviewName(entry.subject,subjectShortNames,entriesInCell.length>1);b.append(label);b.title=entry.subject||'Занятие';cell.append(b)}
  }rows.append(cell)}}section.append(rows);frag.append(section)}
  if(!model.slots.length){const note=document.createElement('p');note.className='overview-note';note.textContent=!schedule||schedule.status==='unavailable'?'Расписание пока недоступно':calendarSubject?'Нет занятий по выбранному предмету в выбранном периоде':'Нет занятий в доступном расписании на выбранный период';frag.append(note)}
  root.replaceChildren(frag);

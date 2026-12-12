@@ -234,6 +234,26 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   assert.equal(await page.locator('#weekLabel').evaluate(el=>el.classList.contains('range-label')),true);
   assert.match(await page.locator('#weekLabel').innerText(),/\d.+[–—-].*\d/u);
   assert.match(await page.locator('#monthToggle').getAttribute('aria-label'),/Раскрыть календарь месяца/);
+  const readGrid=()=>page.locator('#monthOverview .overview-week').evaluate(el=>({
+   times:[...el.querySelectorAll('.overview-time')].map(t=>t.textContent),
+   cells:[...el.querySelectorAll('.overview-cell')].map(c=>({
+    height:c.offsetHeight,empty:c.matches(':empty'),background:getComputedStyle(c).backgroundColor,
+    titles:[...c.querySelectorAll('.overview-pair')].map(b=>b.title)
+   }))
+  }));
+  const fullGrid=await readGrid();
+  const freeSlot=fullGrid.cells.find(c=>c.empty);
+  assert.ok(freeSlot);
+  await page.locator('#calendarSubjectToggle').click();
+  await page.locator('.subject-chip:not([data-subject=""])').first().click();
+  const filteredGrid=await readGrid();
+  assert.deepEqual(filteredGrid.times,fullGrid.times);
+  assert.deepEqual(filteredGrid.cells.map(c=>c.height),fullGrid.cells.map(c=>c.height));
+  const cleared=filteredGrid.cells.filter((c,i)=>!fullGrid.cells[i].empty&&c.empty);
+  assert.ok(cleared.length>0&&cleared.every(c=>c.background===freeSlot.background));
+  await page.locator('#calendarSubjectToggle').click();
+  await page.locator('.subject-chip[data-subject=""]').click();
+  assert.deepEqual(await readGrid(),fullGrid);
   const detailedWeekBox=await page.locator('#monthToggle').boundingBox();
   await page.locator('#monthToggle').click();
   assert.deepEqual(await page.locator('#monthToggle').boundingBox(),detailedWeekBox);
