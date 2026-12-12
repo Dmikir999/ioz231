@@ -8,7 +8,7 @@ on:
         required: false
         type: string
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    - cron: '2-59/5 * * * *'
   push:
     branches: [main]
 

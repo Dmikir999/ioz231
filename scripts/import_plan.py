@@ -264,7 +264,7 @@ def verified_plan(previous, semester, excel, wall, excel_history, clock, force):
     if should_publish(old, payload, now, force=force):
         snapshots.append(('schedule', payload))
     else:
-        LOG.info('Unchanged schedule; timestamp-only publication deferred until 15-minute heartbeat')
+        LOG.info('Unchanged schedule; timestamp-only publication deferred until 4-minute heartbeat')
     LOG.info('Source check completed at %s: Excel=%s VK=%s', now.isoformat(), excel.live, vk_ok)
     LOG.info(
         'Loaded %d %s lessons, %d applied changes, %d review notices',
