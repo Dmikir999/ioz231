@@ -2,10 +2,10 @@
   "schema_version": 1,
   "group": "ИОЗ-232",
   "updated_at": "2026-12-12T11:09:40.968585+03:00",
-  "checked_at": "2026-12-12T14:56:22.069123+03:00",
-  "excel_checked_at": "2026-12-12T14:56:22.069123+03:00",
-  "vk_checked_at": "2026-12-12T14:56:22.069123+03:00",
-  "sources_checked_at": "2026-12-12T14:56:22.069123+03:00",
+  "checked_at": "2026-12-12T21:43:32.312658+03:00",
+  "excel_checked_at": "2026-12-12T21:43:32.312658+03:00",
+  "vk_checked_at": "2026-12-12T21:43:32.312658+03:00",
+  "sources_checked_at": "2026-12-12T21:43:32.312658+03:00",
   "source": "https://cloud.mail.ru/public/TKBt/bHWaZqMQA",
   "vk": "https://vk.com/dekanat_ign",
   "semester_start": "2026-09-01",
@@ -1387,10 +1387,10 @@
       "source_sheet": "4иоз",
       "source_row": 50,
       "id": "f46955ab9f7595",
+      "parallel_id": "b700aed4a46902",
       "previous_room": "3503",
       "changed": true,
-      "change_url": "https://vk.com/wall-70091881_20417",
-      "parallel_id": "b700aed4a46902"
+      "change_url": "https://vk.com/wall-70091881_20417"
     },
     {
       "group": "ИОЗ-232",
@@ -1422,10 +1422,10 @@
       "source_sheet": "4иоз",
       "source_row": 52,
       "id": "de5e677279ed6d",
+      "parallel_id": "f8978a31424614",
       "previous_room": "3503",
       "changed": true,
-      "change_url": "https://vk.com/wall-70091881_20417",
-      "parallel_id": "f8978a31424614"
+      "change_url": "https://vk.com/wall-70091881_20417"
     },
     {
       "group": "ИОЗ-232",
@@ -3146,8 +3146,8 @@
       "first_seen_at": "2026-12-11T14:55:55.149481+03:00",
       "last_examined": {
         "post_revision": "c7cb77c55887f23238821b4282635c9bdf53887582e7fef3d0b6c4ca89dd9bfd",
-        "excel_revision": "d8f82dafe6b7881426b4d8e0b2718b2da69ee3e9fa3eaa339ed4ef0563d3f30f",
-        "at": "2026-12-11T14:55:55.149481+03:00"
+        "excel_revision": "f9464e63d65c4b740e320b42206b32f7ab5b5dc1f6a263007abb670723fb2135",
+        "at": "2026-12-12T21:43:32.312658+03:00"
       }
     },
     {
@@ -3160,8 +3160,8 @@
       "first_seen_at": "2026-12-11T14:55:55.149481+03:00",
       "last_examined": {
         "post_revision": "859790ed1099a29b81b6757c51ff6b295d8098843ea7e036f021a97cd79ac7ed",
-        "excel_revision": "d8f82dafe6b7881426b4d8e0b2718b2da69ee3e9fa3eaa339ed4ef0563d3f30f",
-        "at": "2026-12-11T14:55:55.149481+03:00"
+        "excel_revision": "f9464e63d65c4b740e320b42206b32f7ab5b5dc1f6a263007abb670723fb2135",
+        "at": "2026-12-12T21:43:32.312658+03:00"
       }
     },
     {
@@ -3174,8 +3174,8 @@
       "first_seen_at": "2026-12-11T14:55:55.149481+03:00",
       "last_examined": {
         "post_revision": "9854791b4fa3e0f9d7b2fba6594b632167166b9f4cab13df6bc06817d340431a",
-        "excel_revision": "d8f82dafe6b7881426b4d8e0b2718b2da69ee3e9fa3eaa339ed4ef0563d3f30f",
-        "at": "2026-12-11T14:55:55.149481+03:00"
+        "excel_revision": "f9464e63d65c4b740e320b42206b32f7ab5b5dc1f6a263007abb670723fb2135",
+        "at": "2026-12-12T21:43:32.312658+03:00"
       }
     }
   ],
