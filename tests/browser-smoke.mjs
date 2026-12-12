@@ -513,7 +513,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
      await p.waitForFunction(([id,selector])=>{const a=document.getElementById(id).getBoundingClientRect(),b=document.querySelector(selector).getBoundingClientRect();return Math.abs(a.x-b.x)<=1&&Math.abs(a.y-b.y)<=1&&Math.abs(a.width-b.width)<=1&&Math.abs(a.height-b.height)<=1},[await picker.getAttribute('id'),button]);
      const a=await picker.boundingBox(),b=await p.locator(button).boundingBox();
      assert.ok(a&&b&&a.width>=43.5&&a.height>=43.5,'Native picker covers its button');
-     assert.equal(await picker.evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el}),true);
+     assert.equal(await picker.evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('select')===el}),true);
     }
     const a=await mode.boundingBox(),b=await subject.boundingBox();
     assert.ok(a.x+a.width<=b.x+1,'Native pickers do not overlap');
