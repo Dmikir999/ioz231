@@ -862,7 +862,7 @@ def expand_explicit_cancellation(op):
 
 
 def reconcile(entries, post, periods=None, *, previous_base=(), previous_schedule=(),
-              excel_history=(), neighbor=(), context=DEFAULT_CONTEXT) -> tuple[list, PostReport]:
+              excel_history=(), neighbor=(), context=DEFAULT_CONTEXT, approvals=()) -> tuple[list, PostReport]:
     """Atomic per-post, never applies data to disk; no hypothetical group remapping."""
     # The cache only contains relevant public bulletins. Refuse attachments,
     # missing identity, unparsed group scope and partial publications.
@@ -876,6 +876,17 @@ def reconcile(entries, post, periods=None, *, previous_base=(), previous_schedul
     if post.get('owner_id')!=-70091881 or not isinstance(post.get('id'),int) or not post.get('date'):
         return copy.deepcopy(entries),{'status':'review','reason':'Некорректный источник публикации','operations':[]}
     parsed=parse_post(post)
+    if approvals and context == DEFAULT_CONTEXT and post.get('state', 'active') == 'active':
+        from scripts.vk_language import HYBRID_REQUIRED
+        from scripts.vk_live import fingerprint
+        ops = parsed['operations']
+        if (ops and not parsed['unparsed'] and not post.get('is_deleted') and not post.get('is_pinned')
+                and all(o['text_issues'] == [HYBRID_REQUIRED] for o in ops)
+                and fingerprint(post, ops) in approvals):
+            # The model cannot change any parsed field or clear any other guard.
+            for op in ops:
+                op['flags'].remove(HYBRID_REQUIRED)
+                op['text_issues'].remove(HYBRID_REQUIRED)
     def includes_group(groups):
         return any(g == context.group or g.startswith(context.group + '.') for g in groups)
     target=[op for op in parsed['operations'] if includes_group(op['groups'])]

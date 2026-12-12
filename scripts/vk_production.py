@@ -30,7 +30,7 @@ def change_events(before,after,post,url):
 
 
 def apply_verified_changes(entries,posts,periods=None,*,previous_base=(),previous_schedule=(),journal=None,outcomes=None,
-                           excel_history=(), neighbor=(), context=DEFAULT_CONTEXT):
+                           excel_history=(), neighbor=(), context=DEFAULT_CONTEXT, approvals=()):
     if any(row.get('group') != context.group for row in entries):
         raise ValueError('Смешанные данные групп')
     schedule=copy.deepcopy(entries);notices=[];applied=[]
@@ -46,7 +46,7 @@ def apply_verified_changes(entries,posts,periods=None,*,previous_base=(),previou
         url=f"https://vk.com/wall{p.get('owner_id','')}_{p['id']}"
         try:
             candidate,report=reconcile(schedule,p,periods,previous_base=previous_base,previous_schedule=previous_schedule,
-                                       excel_history=timeline, neighbor=neighbor, context=context)
+                                       excel_history=timeline, neighbor=neighbor, context=context, approvals=approvals)
             if report['status']=='applicable':
                 # Preserve all original lesson identities; no generated lessons.
                 before=sorted(e['id'] for e in schedule)

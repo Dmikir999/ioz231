@@ -174,6 +174,9 @@ def run(*, include_groups=False, require_groups=False):
     force = os.getenv('FORCE_SNAPSHOT') == '1'
     timeline = []
     primary_failed = False
+    decisions = {}
+    saved = {}
+    verdict_path = DATA/'vk-approvals.json'
     try:
         if include_groups and switching and not excel.live:
             raise RuntimeError('Не подтверждён новый семестр ИОЗ-231')
@@ -181,6 +184,11 @@ def run(*, include_groups=False, require_groups=False):
             files = outage_plan(previous, semester, excel, wall, now, force)
         else:
             timeline = load_excel_history(ROOT, pending_base or base, periods) if wall.relevant and not switching else []
+            if os.getenv('VK_HYBRID_LIVE') == '1' and excel.live and wall.checked and wall.ok:
+                from scripts.vk_live import approvals
+                saved = read_json(verdict_path, {})
+                decisions = dict(saved) if isinstance(saved, dict) else {}
+                wall = replace(wall, approvals=approvals(wall.relevant, decisions))
             files = verified_plan(previous, semester, excel, wall, timeline, lambda: datetime.now(TZ), force)
         if require_groups:
             candidate = dict(files).get('schedule', old)
@@ -206,6 +214,8 @@ def run(*, include_groups=False, require_groups=False):
         from scripts.additional_groups import plan_groups
         staged.extend(plan_groups(ROOT, config, source, periods, now, workbook[0] if workbook else None,
                                   wall, force=force, required=require_groups, primary_entries=excel.entries if excel.live and not excel.warnings else ()))
+    if not primary_failed and decisions != saved:
+        staged.append((verdict_path, decisions))
     write_snapshots(staged)
     if not primary_failed and (path := os.getenv('VK_OBSERVATION_PATH')):
         from scripts.vk_observation import write_observation
