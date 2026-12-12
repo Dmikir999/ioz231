@@ -1,0 +1,58 @@
+name: VK independent recognition audit
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 15 * * *'
+permissions:
+  contents: read
+concurrency: vk-ai-audit
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      OLLAMA_HOST: 127.0.0.1:19431
+      OLLAMA_NO_CLOUD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: .vk-ai
+          key: vk-reader-v1-${{ github.run_id }}
+          restore-keys: vk-reader-v1-
+      - name: Check for new revisions before loading model
+        id: pending
+        run: |
+          python -m scripts.vk_ai_audit --benchmark
+          python -m scripts.vk_ai_audit --calls 0 > "$RUNNER_TEMP/pending.json"
+          if grep -q deferred "$RUNNER_TEMP/pending.json"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Read public VK texts with pinned Qwen on CPU
+        if: steps.pending.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 2 https://github.com/ollama/ollama/releases/download/v0.40.22/ollama-linux-amd64.tar.zst -o "$RUNNER_TEMP/ollama.tar.zst"
+          echo "6145ff43ff5238ad5ff4ddec271f45ab87e6f068dd6be8c288b95417e78c4bc2  $RUNNER_TEMP/ollama.tar.zst" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/ollama"
+          tar -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$RUNNER_TEMP/ollama"
+          export PATH="$RUNNER_TEMP/ollama/bin:$PATH"
+          ollama serve > "$RUNNER_TEMP/server.log" 2>&1 &
+          trap 'kill "$!"' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 "http://$OLLAMA_HOST/api/version"
+          ollama pull qwen3:4b-instruct-2507-q4_K_M
+          curl -fsS "http://$OLLAMA_HOST/api/tags" | grep -q 0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0
+          python -m scripts.vk_ai_audit --calls 12 > "$RUNNER_TEMP/audit.json"
+      - name: Show review statuses only
+        run: |
+          if test -f "$RUNNER_TEMP/audit.json"; then
+            cat "$RUNNER_TEMP/audit.json"
+            if grep -q unavailable "$RUNNER_TEMP/audit.json"; then exit 1; fi
+          else
+            cat "$RUNNER_TEMP/pending.json"
+          fi

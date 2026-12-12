@@ -1,0 +1,1349 @@
+[
+  {
+    "post": {
+      "id": 20278,
+      "date": 1791384222,
+      "owner_id": -70091881,
+      "text": "❗ #ИСТ_231 — занятия доц. Палеолога перенесены с понедельника 19.10 на понедельник 30.11, V-VI парах, ауд. 3508."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ИСТ-231"
+        ],
+        "teachers": [
+          "Палеолога"
+        ],
+        "source_dates": [
+          "2026-10-19"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-11-30"
+        ],
+        "destination_pairs": [
+          5,
+          6
+        ],
+        "rooms": [
+          "3508"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 20343,
+      "date": 1792674988,
+      "owner_id": -70091881,
+      "text": "❗ #СК_251м — занятие проф. Алексейчевой перенесено с субботы 12.12 на VIII пару в среду 09.12."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "СК-251М"
+        ],
+        "teachers": [
+          "Алексейчевой"
+        ],
+        "source_dates": [
+          "2026-12-12"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-12-09"
+        ],
+        "destination_pairs": [
+          8
+        ],
+        "rooms": []
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19784,
+      "date": 1772799253,
+      "owner_id": -70091881,
+      "text": "‼ #ИОЗ_232, подгруппа 4 — занятия ст.пр. Пыхтиной перенесено с субботы 07.03 на среду 20.05, III-IV пары, ауд. 3508."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ИОЗ-232.4"
+        ],
+        "teachers": [
+          "Пыхтиной"
+        ],
+        "source_dates": [
+          "2026-03-07"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-05-20"
+        ],
+        "destination_pairs": [
+          3,
+          4
+        ],
+        "rooms": [
+          "3508"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19994,
+      "date": 1778753091,
+      "owner_id": -70091881,
+      "text": "‼ #СОЦ_241 — занятия доц. Сахаровой перенесены с III-IV пар в четверг 21.05.2026 на I-II пары в пятницу 29.05.2026, ауд. 3213. Занятия доц. Головачевой перенесены с I-II пар в пятницу 29.05.2026 на III-IV пары в четверг 21.05.2026, ауд. 3304; III пара в пятницу 29.05.2026 осталась.\n \nЗанятия проф. Федулова перенесены с V пары в четверг 21.05.2026 и с II пары в четверг 04.06.2026 на III-IV пары понедельник 15.06.2026, ауд. 3404."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "СОЦ-241"
+        ],
+        "teachers": [
+          "Сахаровой"
+        ],
+        "source_dates": [
+          "2026-05-21"
+        ],
+        "source_pairs": [
+          3,
+          4
+        ],
+        "destination_dates": [
+          "2026-05-29"
+        ],
+        "destination_pairs": [
+          1,
+          2
+        ],
+        "rooms": [
+          "3213"
+        ]
+      },
+      {
+        "type": "transfer",
+        "groups": [
+          "СОЦ-241"
+        ],
+        "teachers": [
+          "Головачевой"
+        ],
+        "source_dates": [
+          "2026-05-29"
+        ],
+        "source_pairs": [
+          1,
+          2
+        ],
+        "destination_dates": [
+          "2026-05-21"
+        ],
+        "destination_pairs": [
+          3,
+          4
+        ],
+        "rooms": [
+          "3304"
+        ]
+      },
+      {
+        "type": "transfer",
+        "groups": [
+          "СОЦ-241"
+        ],
+        "teachers": [
+          "Федулова"
+        ],
+        "source_dates": [
+          "2026-05-21",
+          "2026-06-04"
+        ],
+        "source_pairs": [
+          5,
+          2
+        ],
+        "destination_dates": [
+          "2026-06-15"
+        ],
+        "destination_pairs": [
+          3,
+          4
+        ],
+        "rooms": [
+          "3404"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 20286,
+      "date": 1791457754,
+      "owner_id": -70091881,
+      "text": "❗ #ИОЗ_251 — занятия доц. Рагимова перенесены с вторника 20.10 на пятницу 13.11, III пара, ауд. 3303."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ИОЗ-251"
+        ],
+        "teachers": [
+          "Рагимова"
+        ],
+        "source_dates": [
+          "2026-10-20"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-11-13"
+        ],
+        "destination_pairs": [
+          3
+        ],
+        "rooms": [
+          "3303"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 20323,
+      "date": 1792164295,
+      "owner_id": -70091881,
+      "text": "❗ #ИСТ_231 — занятия проф. Ершовой перенесены с вторника 01.12 на пятницу 04.12, VII-VIII пары, ауд. 3607."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ИСТ-231"
+        ],
+        "teachers": [
+          "Ершовой"
+        ],
+        "source_dates": [
+          "2026-12-01"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-12-04"
+        ],
+        "destination_pairs": [
+          7,
+          8
+        ],
+        "rooms": [
+          "3607"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 20302,
+      "date": 1791552599,
+      "owner_id": -70091881,
+      "text": "❗ #УЧИСТ_261 — занятия доц. Щербаковой для 1-й подгруппы перенесены со среды 14.10 на среду 25.11, III-IV пара, ауд. 3507. Занятие ст.пр. Пыхтиной для 2-й подгруппы перенесены с IV пары в среду 14.10 на четверг 17.12, I пара, ауд. 2310."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "УЧИСТ-261.1"
+        ],
+        "teachers": [
+          "Щербаковой"
+        ],
+        "source_dates": [
+          "2026-10-14"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-11-25"
+        ],
+        "destination_pairs": [
+          3,
+          4
+        ],
+        "rooms": [
+          "3507"
+        ]
+      },
+      {
+        "type": "transfer",
+        "groups": [
+          "УЧИСТ-261.2"
+        ],
+        "teachers": [
+          "Пыхтиной"
+        ],
+        "source_dates": [
+          "2026-10-14"
+        ],
+        "source_pairs": [
+          4
+        ],
+        "destination_dates": [
+          "2026-12-17"
+        ],
+        "destination_pairs": [
+          1
+        ],
+        "rooms": [
+          "2310"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 20385,
+      "date": 1793632740,
+      "owner_id": -70091881,
+      "text": "‼ #ИЯЗ_221 — занятия доц. Пучковой перенесены с вторника 03.11 на V-VI пары во вторник 10.11, ауд. 3304; занятия ст.пр. Носова с вторника 03.11 на V-VI пары во вторник 10.11, ауд. 3308; занятия доц. Щулепниковой с вторника 03.11 на V-VI пары во вторник 24.11, ауд. 3506."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ИЯЗ-221"
+        ],
+        "teachers": [
+          "Пучковой"
+        ],
+        "source_dates": [
+          "2026-11-03"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-11-10"
+        ],
+        "destination_pairs": [
+          5,
+          6
+        ],
+        "rooms": [
+          "3304"
+        ]
+      },
+      {
+        "type": "transfer",
+        "groups": [
+          "ИЯЗ-221"
+        ],
+        "teachers": [
+          "Носова"
+        ],
+        "source_dates": [
+          "2026-11-03"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-11-10"
+        ],
+        "destination_pairs": [
+          5,
+          6
+        ],
+        "rooms": [
+          "3308"
+        ]
+      },
+      {
+        "type": "transfer",
+        "groups": [
+          "ИЯЗ-221"
+        ],
+        "teachers": [
+          "Щулепниковой"
+        ],
+        "source_dates": [
+          "2026-11-03"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-11-24"
+        ],
+        "destination_pairs": [
+          5,
+          6
+        ],
+        "rooms": [
+          "3506"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 20031,
+      "date": 1779807471,
+      "owner_id": -70091881,
+      "text": "‼ #ИОЗ_241, подгруппа 2 — занятия ст.пр. Пыхтиной перенесены с IV пары в среду 27.05 и I пары в пятницу 29.05 на III-IV пары в понедельник 01.06, ауд. 3306."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ИОЗ-241.2"
+        ],
+        "teachers": [
+          "Пыхтиной"
+        ],
+        "source_dates": [
+          "2026-05-27",
+          "2026-05-29"
+        ],
+        "source_pairs": [
+          4,
+          1
+        ],
+        "destination_dates": [
+          "2026-06-01"
+        ],
+        "destination_pairs": [
+          3,
+          4
+        ],
+        "rooms": [
+          "3306"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19896,
+      "date": 1775826061,
+      "owner_id": -70091881,
+      "text": "❗ #ПОБИ_251 —занятия доц. Басик перенесены со среды 22.04 на среду 13.05, III-IV пары, ауд. 3503."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ПОБИ-251"
+        ],
+        "teachers": [
+          "Басик"
+        ],
+        "source_dates": [
+          "2026-04-22"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-05-13"
+        ],
+        "destination_pairs": [
+          3,
+          4
+        ],
+        "rooms": [
+          "3503"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19767,
+      "date": 1772199774,
+      "owner_id": -70091881,
+      "text": "‼ #ПОБИ_252, подгруппа 6 — занятия доц. Кузнецовой перенесены со среду 04.03 на среду 13.05, I-II пары, ауд. 3405."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ПОБИ-252.6"
+        ],
+        "teachers": [
+          "Кузнецовой"
+        ],
+        "source_dates": [
+          "2026-03-04"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-05-13"
+        ],
+        "destination_pairs": [
+          1,
+          2
+        ],
+        "rooms": [
+          "3405"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 20052,
+      "date": 1780498912,
+      "owner_id": -70091881,
+      "text": "❗ #ИЯЗ_221 — занятия доц. Беляевой перенесены с пятницы 05.06 на четверг 11.06: III-IV пары с 2п/г, V-VI пар с 1п/г."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ИЯЗ-221.2"
+        ],
+        "teachers": [
+          "Беляевой"
+        ],
+        "source_dates": [
+          "2026-06-05"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-06-11"
+        ],
+        "destination_pairs": [
+          3,
+          4
+        ],
+        "rooms": []
+      },
+      {
+        "type": "transfer",
+        "groups": [
+          "ИЯЗ-221.1"
+        ],
+        "teachers": [
+          "Беляевой"
+        ],
+        "source_dates": [
+          "2026-06-05"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-06-11"
+        ],
+        "destination_pairs": [
+          5,
+          6
+        ],
+        "rooms": []
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 20236,
+      "date": 1790678109,
+      "owner_id": -70091881,
+      "text": "❗ #ИСТ_251 — занятие доц. Сахаровой перенесено с четверга 01.10 на четверг 15.10."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ИСТ-251"
+        ],
+        "teachers": [
+          "Сахаровой"
+        ],
+        "source_dates": [
+          "2026-10-01"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-10-15"
+        ],
+        "destination_pairs": [],
+        "rooms": []
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19800,
+      "date": 1773474986,
+      "owner_id": -70091881,
+      "text": "‼ #ИЯЗ_241 — занятия доц. Рагимовой перенесены со среды 18.03 на среду 13.05, III-IV пары, ауд. 3606."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ИЯЗ-241"
+        ],
+        "teachers": [
+          "Рагимовой"
+        ],
+        "source_dates": [
+          "2026-03-18"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-05-13"
+        ],
+        "destination_pairs": [
+          3,
+          4
+        ],
+        "rooms": [
+          "3606"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 20294,
+      "date": 1791537020,
+      "owner_id": -70091881,
+      "text": "❗ #ИСТ_241 — занятия проф. Омельянчука перенесены со среды 14.10 на среду 23.12, III-IV пары, ауд. 3205."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ИСТ-241"
+        ],
+        "teachers": [
+          "Омельянчука"
+        ],
+        "source_dates": [
+          "2026-10-14"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-12-23"
+        ],
+        "destination_pairs": [
+          3,
+          4
+        ],
+        "rooms": [
+          "3205"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19827,
+      "date": 1774272567,
+      "owner_id": -70091881,
+      "text": "‼ #ИСТ_231 — занятия ст.пр. Водолазова перенесены с субботы 28.03 на субботу 23.05."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ИСТ-231"
+        ],
+        "teachers": [
+          "Водолазова"
+        ],
+        "source_dates": [
+          "2026-03-28"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-05-23"
+        ],
+        "destination_pairs": [],
+        "rooms": []
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19908,
+      "date": 1776175615,
+      "owner_id": -70091881,
+      "text": "❗ #ИОЗ_242, подгруппа 4 — занятия асс. Несериной перенесены с пятницу 17.04 на пятницу 22.05, I-II пары, ауд. 3517."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ИОЗ-242.4"
+        ],
+        "teachers": [
+          "Несериной"
+        ],
+        "source_dates": [
+          "2026-04-17"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-05-22"
+        ],
+        "destination_pairs": [
+          1,
+          2
+        ],
+        "rooms": [
+          "3517"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19801,
+      "date": 1773475182,
+      "owner_id": -70091881,
+      "text": "‼ #ИСТ_251 — занятие доц. Кокаревой перенесено с субботы 20.06 на субботу 06.06, IV пара."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ИСТ-251"
+        ],
+        "teachers": [
+          "Кокаревой"
+        ],
+        "source_dates": [
+          "2026-06-20"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-06-06"
+        ],
+        "destination_pairs": [
+          4
+        ],
+        "rooms": []
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 20387,
+      "date": 1793637420,
+      "owner_id": -70091881,
+      "text": "❗ #ИОЗ_252, подгруппа 3 — занятия ст.пр. Тарапаты перенесено с IV пары в пятницу 06.11 на III пара в пятницу 13.11, ауд. 3507."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ИОЗ-252.3"
+        ],
+        "teachers": [
+          "Тарапаты"
+        ],
+        "source_dates": [
+          "2026-11-06"
+        ],
+        "source_pairs": [
+          4
+        ],
+        "destination_dates": [
+          "2026-11-13"
+        ],
+        "destination_pairs": [
+          3
+        ],
+        "rooms": [
+          "3507"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19780,
+      "date": 1772695295,
+      "owner_id": -70091881,
+      "text": "‼ #ИОЗ_241, #ИОЗ_242 — перенесены практическое занятие для группы ИОЗ-241 с пятницы 03.04 II-й пары на среду 11.03 III-й парой, а практическое занятие для группы ИОЗ-242 с пятницы 10.04 I-й пары на среду 11.03 IV парой. Ауд. 3205."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ИОЗ-241"
+        ],
+        "teachers": [],
+        "source_dates": [
+          "2026-04-03"
+        ],
+        "source_pairs": [
+          2
+        ],
+        "destination_dates": [
+          "2026-03-11"
+        ],
+        "destination_pairs": [
+          3
+        ],
+        "rooms": [
+          "3205"
+        ]
+      },
+      {
+        "type": "transfer",
+        "groups": [
+          "ИОЗ-242"
+        ],
+        "teachers": [],
+        "source_dates": [
+          "2026-04-10"
+        ],
+        "source_pairs": [
+          1
+        ],
+        "destination_dates": [
+          "2026-03-11"
+        ],
+        "destination_pairs": [
+          4
+        ],
+        "rooms": [
+          "3205"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19900,
+      "date": 1776069093,
+      "owner_id": -70091881,
+      "text": "❗ #ОИ_251м — занятие доц. Челноковой перенесено с понедельника 11.05 на четверг 14.05."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ОИ-251М"
+        ],
+        "teachers": [
+          "Челноковой"
+        ],
+        "source_dates": [
+          "2026-05-11"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-05-14"
+        ],
+        "destination_pairs": [],
+        "rooms": []
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19933,
+      "date": 1776764471,
+      "owner_id": -70091881,
+      "text": "❗ #ЗФАН_252 — занятие проф. Черненькой перенесено с I пары в пятницу 24.04 на I пару в пятницу 22.05, ауд. 3605"
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ЗФАН-252"
+        ],
+        "teachers": [
+          "Черненькой"
+        ],
+        "source_dates": [
+          "2026-04-24"
+        ],
+        "source_pairs": [
+          1
+        ],
+        "destination_dates": [
+          "2026-05-22"
+        ],
+        "destination_pairs": [
+          1
+        ],
+        "rooms": [
+          "3605"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19911,
+      "date": 1776264692,
+      "owner_id": -70091881,
+      "text": "❗ #СОЦ_251 — занятия доц. Кокаревой перенесены с суббот 18.04 и 02.05 на субботы 16.05. и 23.05."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "СОЦ-251"
+        ],
+        "teachers": [
+          "Кокаревой"
+        ],
+        "source_dates": [
+          "2026-04-18",
+          "2026-05-02"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-05-16",
+          "2026-05-23"
+        ],
+        "destination_pairs": [],
+        "rooms": []
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19925,
+      "date": 1776433105,
+      "owner_id": -70091881,
+      "text": "❗ #СОЦ_251, подгруппа 1 — занятия асс. Андреева перенесены с субботы 02.05 на субботу 23.05, III-IV пары, ауд. 3604."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "СОЦ-251.1"
+        ],
+        "teachers": [
+          "Андреева"
+        ],
+        "source_dates": [
+          "2026-05-02"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-05-23"
+        ],
+        "destination_pairs": [
+          3,
+          4
+        ],
+        "rooms": [
+          "3604"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 20026,
+      "date": 1779703187,
+      "owner_id": -70091881,
+      "text": "‼ #ИСТ_241 — занятия проф. Омельянчука перенесены с субботы 20.06 на среду 17.06, I-III пары, ауд. 3403."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ИСТ-241"
+        ],
+        "teachers": [
+          "Омельянчука"
+        ],
+        "source_dates": [
+          "2026-06-20"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-06-17"
+        ],
+        "destination_pairs": [
+          1,
+          2,
+          3
+        ],
+        "rooms": [
+          "3403"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19783,
+      "date": 1772794067,
+      "owner_id": -70091881,
+      "text": "‼ #ИОЗ_231 — занятие доц. Набокиной перенесено со среды 11.03 на III-ю пару в среду 20.05, ауд. 3603."
+    },
+    "expected": [
+      {
+        "type": "transfer",
+        "groups": [
+          "ИОЗ-231"
+        ],
+        "teachers": [
+          "Набокиной"
+        ],
+        "source_dates": [
+          "2026-03-11"
+        ],
+        "source_pairs": [],
+        "destination_dates": [
+          "2026-05-20"
+        ],
+        "destination_pairs": [
+          3
+        ],
+        "rooms": [
+          "3603"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19730,
+      "date": 1771214425,
+      "owner_id": -70091881,
+      "text": "💎Внимание, изменение аудиторий на 16 февраля, понедельник: \n \n- #ИСТ_221 — занятия доц. Рагимова в ауд. 3406."
+    },
+    "expected": [
+      {
+        "type": "room",
+        "groups": [
+          "ИСТ-221"
+        ],
+        "teachers": [
+          "Рагимова"
+        ],
+        "source_dates": [
+          "2026-02-16"
+        ],
+        "source_pairs": [],
+        "destination_dates": [],
+        "destination_pairs": [],
+        "rooms": [
+          "3406"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19683,
+      "date": 1769486458,
+      "owner_id": -70091881,
+      "text": "💎Внимание, изменение аудиторий на 27 января, вторник: \n \n- #ИСТ_241.1 — экзамен доц. Ртищева в ауд. 3407."
+    },
+    "expected": [
+      {
+        "type": "room",
+        "groups": [
+          "ИСТ-241.1"
+        ],
+        "teachers": [
+          "Ртищева"
+        ],
+        "source_dates": [
+          "2026-01-27"
+        ],
+        "source_pairs": [],
+        "destination_dates": [],
+        "destination_pairs": [],
+        "rooms": [
+          "3407"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19843,
+      "date": 1774938618,
+      "owner_id": -70091881,
+      "text": "💎 Изменение аудиторий на 31 марта, вторник: \n \n- #ЗФАН_242.5, #ЗФАН_242.6, #СОЦ_231 - занятия ст.пр. Носов у ауд. 3304."
+    },
+    "expected": [
+      {
+        "type": "room",
+        "groups": [
+          "ЗФАН-242.5",
+          "ЗФАН-242.6",
+          "СОЦ-231"
+        ],
+        "teachers": [
+          "Носов"
+        ],
+        "source_dates": [
+          "2026-03-31"
+        ],
+        "source_pairs": [],
+        "destination_dates": [],
+        "destination_pairs": [],
+        "rooms": [
+          "3304"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 20364,
+      "date": 1793202671,
+      "owner_id": -70091881,
+      "text": "📜 Изменение аудиторий на четверг, 29 октября: \n\n#ИЯЗ_241 — занятие доц. Сахаровой в ауд. 3605, практ. занятия доц. Гореева в ауд. 3406."
+    },
+    "expected": [
+      {
+        "type": "room",
+        "groups": [
+          "ИЯЗ-241"
+        ],
+        "teachers": [
+          "Сахаровой"
+        ],
+        "source_dates": [
+          "2026-10-29"
+        ],
+        "source_pairs": [],
+        "destination_dates": [],
+        "destination_pairs": [],
+        "rooms": [
+          "3605"
+        ]
+      },
+      {
+        "type": "room",
+        "groups": [
+          "ИЯЗ-241"
+        ],
+        "teachers": [
+          "Гореева"
+        ],
+        "source_dates": [
+          "2026-10-29"
+        ],
+        "source_pairs": [],
+        "destination_dates": [],
+        "destination_pairs": [],
+        "rooms": [
+          "3406"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19717,
+      "date": 1770782400,
+      "owner_id": -70091881,
+      "text": "💎 Внимание, изменение аудиторий на 11 февраля, Среда: \n \n- #РЛ_25 - занятия доц. Зверев пройдут в ауд. 3307\n\n- #ЗФАН_231.1 — занятия ассистента Забабуркиной в ауд. 2204"
+    },
+    "expected": [
+      {
+        "type": "room",
+        "groups": [
+          "РЛ-25"
+        ],
+        "teachers": [
+          "Зверев"
+        ],
+        "source_dates": [
+          "2026-02-11"
+        ],
+        "source_pairs": [],
+        "destination_dates": [],
+        "destination_pairs": [],
+        "rooms": [
+          "3307"
+        ]
+      },
+      {
+        "type": "room",
+        "groups": [
+          "ЗФАН-231.1"
+        ],
+        "teachers": [
+          "Забабуркиной"
+        ],
+        "source_dates": [
+          "2026-02-11"
+        ],
+        "source_pairs": [],
+        "destination_dates": [],
+        "destination_pairs": [],
+        "rooms": [
+          "2204"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19855,
+      "date": 1775116846,
+      "owner_id": -70091881,
+      "text": "💎 Изменение аудиторий на 02.04, четверг:\n\n#РЛ_252 — занятие доц. Казмирчук в ауд. 3603\n\n#РЛ_251 — занятие проф. Васильева в ауд. 3604"
+    },
+    "expected": [
+      {
+        "type": "room",
+        "groups": [
+          "РЛ-252"
+        ],
+        "teachers": [
+          "Казмирчук"
+        ],
+        "source_dates": [
+          "2026-04-02"
+        ],
+        "source_pairs": [],
+        "destination_dates": [],
+        "destination_pairs": [],
+        "rooms": [
+          "3603"
+        ]
+      },
+      {
+        "type": "room",
+        "groups": [
+          "РЛ-251"
+        ],
+        "teachers": [
+          "Васильева"
+        ],
+        "source_dates": [
+          "2026-04-02"
+        ],
+        "source_pairs": [],
+        "destination_dates": [],
+        "destination_pairs": [],
+        "rooms": [
+          "3604"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 20056,
+      "date": 1780643001,
+      "owner_id": -70091881,
+      "text": "💎 Изменение аудиторий на 5 июня, пятница:\n\n#СОЦ_241 — занятия ст.пр. Стрелковой в ауд. 3308.\n\n#СОЦ_251 — занятия ст.пр. Лакаева в ауд. 3210.\n\n#РЛ_22 — занятия ст.пр. Лапутиной в ауд. 3506."
+    },
+    "expected": [
+      {
+        "type": "room",
+        "groups": [
+          "СОЦ-241"
+        ],
+        "teachers": [
+          "Стрелковой"
+        ],
+        "source_dates": [
+          "2026-06-05"
+        ],
+        "source_pairs": [],
+        "destination_dates": [],
+        "destination_pairs": [],
+        "rooms": [
+          "3308"
+        ]
+      },
+      {
+        "type": "room",
+        "groups": [
+          "СОЦ-251"
+        ],
+        "teachers": [
+          "Лакаева"
+        ],
+        "source_dates": [
+          "2026-06-05"
+        ],
+        "source_pairs": [],
+        "destination_dates": [],
+        "destination_pairs": [],
+        "rooms": [
+          "3210"
+        ]
+      },
+      {
+        "type": "room",
+        "groups": [
+          "РЛ-22"
+        ],
+        "teachers": [
+          "Лапутиной"
+        ],
+        "source_dates": [
+          "2026-06-05"
+        ],
+        "source_pairs": [],
+        "destination_dates": [],
+        "destination_pairs": [],
+        "rooms": [
+          "3506"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 20088,
+      "date": 1781795880,
+      "owner_id": -70091881,
+      "text": "💎 Изменение аудиторий на 19 июня, пятница: \n \n#СОЦ_241 — занятия в ауд. 3504."
+    },
+    "expected": [
+      {
+        "type": "room",
+        "groups": [
+          "СОЦ-241"
+        ],
+        "teachers": [],
+        "source_dates": [
+          "2026-06-19"
+        ],
+        "source_pairs": [],
+        "destination_dates": [],
+        "destination_pairs": [],
+        "rooms": [
+          "3504"
+        ]
+      }
+    ]
+  },
+  {
+    "post": {
+      "id": 19832,
+      "date": 1774516798,
+      "owner_id": -70091881,
+      "text": "💎 Изменение аудиторий на 26 марта, четверг:\n\n- #СОЦ_221 - занятия проф. Хилханова у ауд. 3517."
+    },
+    "expected": [
+      {
+        "type": "room",
+        "groups": [
+          "СОЦ-221"
+        ],
+        "teachers": [
+          "Хилханова"
+        ],
+        "source_dates": [
+          "2026-03-26"
+        ],
+        "source_pairs": [],
+        "destination_dates": [],
+        "destination_pairs": [],
+        "rooms": [
+          "3517"
+        ]
+      }
+    ]
+  }
+]
