@@ -1,3 +1,4 @@
+import { nativePicker } from './native-picker.mjs';
 import { reducedMotion } from './motion.mjs';
 
 export const subjectShortNames=new Map([
@@ -13,6 +14,8 @@ export const subjectShortNames=new Map([
 ]);
 
 export function createSubjectFilter({ $, getIndex, getSubject, setSubject, onOpen, onSelectionChange }){
+ const picker=nativePicker($('calendarSubjectToggle'),'nativeSubjectPicker','Фильтр по предметам',[['','Все предметы']],chooseCalendarSubject);
+ picker?.addEventListener('pointerdown',dismissSubjectHint,{passive:true});
  function updateSubjectStripEdges(){
   const list=$('calendarSubjectList'),track=$('calendarSubjectTrack');
   track.dataset.left=String(list.scrollLeft>2);
@@ -88,6 +91,21 @@ export function createSubjectFilter({ $, getIndex, getSubject, setSubject, onOpe
   for(const chip of list.querySelectorAll('.subject-chip'))chip.setAttribute('aria-pressed',String(selected?selected.has(chip.dataset.subject):!chip.dataset.subject));
   $('calendarSubjectFilter').dataset.active=String(Boolean(getSubject()));
   const toggle=$('calendarSubjectToggle');toggle.title=selected?'Выбрано: '+[...selected].map(key=>subjectShortNames.get(key)||options.get(key)).join(', '):'Все предметы';
+  if(picker){
+   if(picker.dataset.options!==fingerprint){
+    picker.replaceChildren(...labels.map(([key,label])=>new Option(label,key)));
+    picker.dataset.options=fingerprint;
+   }
+   for(const option of picker.options){
+    const key=option.value;
+    const label=key?(subjectShortNames.get(key)||options.get(key)):'Все предметы';
+    const text=selected?.has(key)?'✓ '+label:label;
+    if(option.text!==text)option.text=text;
+   }
+   // The system menu performs one toggle at a time. Re-arm it for a repeat tap.
+   picker.selectedIndex=selected?-1:0;
+   picker.setAttribute('aria-label','Фильтр по предметам. '+toggle.title);
+  }
   updateSubjectToggleLabel();if($('calendarSubjectStrip').dataset.open==='true')requestAnimationFrame(updateSubjectStripEdges);
  }
  function chooseCalendarSubject(value){
