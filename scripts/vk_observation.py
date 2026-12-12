@@ -29,7 +29,7 @@ def write_observation(path, *, started, revision, previous, semester, excel, wal
     record = dict(schema=1, started=started.isoformat(), revision=revision, originals=raw,
                   wall_checked=wall.checked, excel_live=excel.live, code_tree=os.getenv('VK_CODE_TREE', ''),
                   trigger=os.getenv('GITHUB_EVENT_NAME', 'local'), attempt=int(os.getenv('GITHUB_RUN_ATTEMPT', '1')))
-    record['inputs'] = dict(previous=dict(base=previous.base, posts=previous.posts, schedule=previous.schedule), config=semester.config, switching=semester.switching,
+    record['inputs'] = dict(approvals=list(wall.approvals), previous=dict(base=previous.base, posts=previous.posts, schedule=previous.schedule), config=semester.config, switching=semester.switching,
                             excel=asdict(excel), wall=[public_original(p) for p in wall.originals],
                             looked_up=[public_original(p) for p in wall.looked_up], timeline=timeline)
     record['schedule'] = result
@@ -52,7 +52,7 @@ def replay(record):
     history, warnings = sync_history(previous.known_posts, inputs['wall'], lookup, periods,
                                      applied_links=previous.applied_links(semester.switching))
     ok = not any(p.get('state') == 'unavailable' and in_semester(p, periods) for p in history)
-    wall = WallCheck(history, active_posts(history, periods), ok, True, None, warnings, [])
+    wall = WallCheck(history, active_posts(history, periods), ok, True, None, warnings, [], approvals=tuple(inputs.get('approvals', [])))
     excel = ExcelCheck(**{f.name: inputs['excel'][f.name] for f in fields(ExcelCheck) if f.name in inputs['excel']})
     files = verified_plan(previous, semester, excel,
                           wall, inputs['timeline'], lambda: datetime.fromisoformat(record['started']), True)

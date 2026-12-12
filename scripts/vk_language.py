@@ -1882,7 +1882,82 @@ def archive_operation_has_evidence(op):
     return True
 
 
+# Split a pair of parallel lists only when the whole post matches. Without
+# «соответственно» the order is a hypothesis, never authority to move a class.
+ORDER_REVIEW = 'Соответствие дат и аудиторий по порядку требует сверки'
+HYBRID_REQUIRED = 'Необходима независимая проверка переноса'
+PLURAL_FROM = ('понедельников', 'вторников', 'сред', 'четвергов', 'пятниц', 'суббот', 'воскресений')
+PLURAL_TO = ('понедельники', 'вторники', 'среды', 'четверги', 'пятницы', 'субботы', 'воскресенья')
+PREVIOUS_DAY = ('понедельника', 'вторника', 'среды', 'четверга', 'пятницы', 'субботы', 'воскресенья')
+BULLETIN = r'[❗‼!️ ]*#ИОЗ[_-]231\s*[-–—]\s*'
+ORDERED = re.compile(
+    BULLETIN + r'занятия (?P<teacher>' + RANK + ' ' + NAME + r') перенесены со? '
+    r'(?P<before>\w+) (?P<a>\d\d\.\d\d) и (?P<b>\d\d\.\d\d) на '
+    r'(?P<after>\w+) (?P<c>\d\d\.\d\d) и (?P<d>\d\d\.\d\d), '
+    r'(?P<slots>[IV1-8]+(?:[-–—][IV1-8]+)?) пар(?:а|ы), ауд\. '
+    r'(?P<x>\d{3,5}) и (?P<y>\d{3,5})(?P<explicit> соответственно)?\.?', re.I)
+LAST_WEEKDAY = re.compile(
+    BULLETIN + r'во? (?P<after>\w+) (?P<c>\d\d\.\d\d) пройдут занятия '
+    r'(?P<teacher>' + RANK + ' ' + NAME + r') вместо прошедш(?:ей|его) (?P<before>\w+)\. '
+    r'На (?P<slots>[IV1-8]+(?:[-–—][IV1-8]+)?) пар(?:е|ах)\. Ауд\. (?P<x>\d{3,5})\.?', re.I)
+
+
+def supplemental_transfers(post):
+    if post.get('attachments') or post.get('copy_history') or not post.get('date'):
+        return None
+    text = ' '.join(post.get('text', '').split())
+    ordered = ORDERED.fullmatch(text)
+    m = ordered or LAST_WEEKDAY.fullmatch(text)
+    if not m:
+        return None
+    stamp = post['date']
+    def day(key):
+        value, = date_values(m[key], stamp)
+        return date.fromisoformat(value)
+    try:
+        gate = HYBRID_REQUIRED
+        if ordered:
+            src, dst, rooms = [day('a'), day('b')], [day('c'), day('d')], [m['x'], m['y']]
+            if len(set(src + dst)) != 4 or len(set(rooms)) != 2:
+                return None
+            if (any(PLURAL_FROM[d.weekday()] != m['before'].lower() for d in src)
+                    or any(PLURAL_TO[d.weekday()] != m['after'].lower() for d in dst)):
+                return None
+            if not m['explicit']:
+                gate = ORDER_REVIEW
+        else:
+            pub = datetime.fromtimestamp(stamp, old.TZ).date()
+            if post.get('edited') and datetime.fromtimestamp(post['edited'], old.TZ).date() != pub:
+                return None
+            delta = (pub.weekday() - PREVIOUS_DAY.index(m['before'].lower())) % 7
+            if not delta or day('c') < pub or old.WEEKDAYS[day('c').weekday()] != m['after'].lower():
+                return None
+            src, dst, rooms = [pub - timedelta(days=delta)], [day('c')], [m['x']]
+        ops = []
+        for start, end, room in zip(src, dst, rooms, strict=True):
+            literal = (f"#ИОЗ_231 — занятия {m['teacher']} перенесены с {start:%d.%m} "
+                       f"на {end:%d.%m}, {m['slots']} пары, ауд. {room}.")
+            parsed = _parse_post(dict(post, text=literal))
+            op, = parsed['operations']
+            if (parsed['unparsed'] or op['text_issues'] or op['type'] != 'transfer'
+                    or op['source_dates'] != [start.isoformat()] or op['destination_dates'] != [end.isoformat()]
+                    or op['rooms'] != [room] or len(op['teachers']) != 1
+                    or not op['destination_pairs'] or op['destination_pairs'] != pair_numbers(m['slots'] + ' пары')):
+                return None
+            op['text'] = text.split('231', 1)[1].lstrip(' -–—')
+            op['evidence'] = dict(op['evidence'], block=op['text'], statement=op['text'])
+            op['flags'].append(gate)
+            op['text_issues'].append(gate)
+            ops.append(op)
+        return dict(post_id=post.get('id'), operations=ops, unparsed=[], status='recognized', requires_review=True)
+    except (ValueError, KeyError, TypeError, IndexError, OverflowError, OSError):
+        return None
+
+
 def parse_post(post) -> ParsedPost:
+    supplemental = supplemental_transfers(post)
+    if supplemental:
+        return supplemental
     primary = _parse_post(post)
     if primary['status'] == 'recognized':
         return primary
