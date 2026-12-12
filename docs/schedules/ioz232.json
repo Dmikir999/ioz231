@@ -2,10 +2,10 @@
   "schema_version": 1,
   "group": "ИОЗ-232",
   "updated_at": "2026-12-12T11:09:40.968585+03:00",
-  "checked_at": "2026-12-12T11:09:40.968585+03:00",
-  "excel_checked_at": "2026-12-12T11:09:40.968585+03:00",
-  "vk_checked_at": "2026-12-12T11:09:40.968585+03:00",
-  "sources_checked_at": "2026-12-12T11:09:40.968585+03:00",
+  "checked_at": "2026-12-12T14:56:22.069123+03:00",
+  "excel_checked_at": "2026-12-12T14:56:22.069123+03:00",
+  "vk_checked_at": "2026-12-12T14:56:22.069123+03:00",
+  "sources_checked_at": "2026-12-12T14:56:22.069123+03:00",
   "source": "https://cloud.mail.ru/public/TKBt/bHWaZqMQA",
   "vk": "https://vk.com/dekanat_ign",
   "semester_start": "2026-09-01",
@@ -2120,6 +2120,26 @@
       "group": "ИОЗ-232",
       "date": "2026-12-22",
       "weekday": 1,
+      "time": "18:40",
+      "end": "20:00",
+      "subject": "История отечественной культуры",
+      "kind": "Практика",
+      "teacher": "Доц. А.Ю. Челнокова",
+      "room": "",
+      "source": "vk",
+      "source_sheet": "4иоз",
+      "source_row": 29,
+      "id": "7326aa10d0ca26",
+      "changed": true,
+      "change_url": "https://vk.com/wall-70091881_20514",
+      "previous_date": "2026-12-29",
+      "previous_time": "20:10",
+      "excel_scope_note": "ИОЗ-222"
+    },
+    {
+      "group": "ИОЗ-232",
+      "date": "2026-12-22",
+      "weekday": 1,
       "time": "20:10",
       "end": "21:30",
       "subject": "Логика и теория аргументации",
@@ -2129,7 +2149,11 @@
       "source": "base",
       "source_sheet": "4иоз",
       "source_row": 28,
-      "id": "4455ddd09f19c1"
+      "id": "4455ddd09f19c1",
+      "changed": true,
+      "change_url": "https://vk.com/wall-70091881_20514",
+      "previous_date": "2026-12-29",
+      "previous_time": "18:40"
     },
     {
       "group": "ИОЗ-232",
@@ -2294,25 +2318,11 @@
         "2026-12-11",
         "2026-11-27"
       ]
-    },
-    {
-      "post_id": 20514,
-      "post_owner": -70091881,
-      "text": "❗ #ИОЗ_231, #ИОЗ_232 — занятия доц. Челноковой и проф. Черненькой перенесены с вторника 29.12: для группы ИОЗ-231 на четверг 24.12 пройдут на V паре занятие проф. Черненькой и на VI паре занятие доц. Челноковой; для группы ИОЗ-232 во вторник 22.12 пройдут на VII паре занятие доц. Челноковой и на VIII паре занятие проф. Черненькой. Это будут зачётные занятия.",
-      "timestamp": 1796810823,
-      "edited": 0,
-      "url": "https://vk.com/wall-70091881_20514",
-      "status": "review",
-      "reason": "Исходное занятие не найдено; Исходное занятие не найдено",
-      "lesson_dates": [
-        "2026-12-29",
-        "2026-12-24",
-        "2026-12-22"
-      ]
     }
   ],
   "applied_change_links": [
-    "https://vk.com/wall-70091881_20417"
+    "https://vk.com/wall-70091881_20417",
+    "https://vk.com/wall-70091881_20514"
   ],
   "change_history": [
     {
@@ -2390,6 +2400,84 @@
         "previous_room": "3503",
         "previous_teacher": null,
         "change_url": "https://vk.com/wall-70091881_20417",
+        "changed": true
+      }
+    },
+    {
+      "lesson_id": "4455ddd09f19c1",
+      "post_id": 20514,
+      "url": "https://vk.com/wall-70091881_20514",
+      "published_at": 1796810823,
+      "edited_at": 0,
+      "before": {
+        "date": "2026-12-29",
+        "time": "18:40",
+        "end": "20:00",
+        "room": "3506",
+        "cancelled": null,
+        "subject": "Логика и теория аргументации",
+        "teacher": "Проф. С.В. Черненькая",
+        "kind": "Практика",
+        "previous_date": null,
+        "previous_time": null,
+        "previous_room": null,
+        "previous_teacher": null,
+        "change_url": null,
+        "changed": null
+      },
+      "after": {
+        "date": "2026-12-22",
+        "time": "20:10",
+        "end": "21:30",
+        "room": "3210",
+        "cancelled": null,
+        "subject": "Логика и теория аргументации",
+        "teacher": "Проф. С.В. Черненькая",
+        "kind": "Практика",
+        "previous_date": "2026-12-29",
+        "previous_time": "18:40",
+        "previous_room": null,
+        "previous_teacher": null,
+        "change_url": "https://vk.com/wall-70091881_20514",
+        "changed": true
+      }
+    },
+    {
+      "lesson_id": "7326aa10d0ca26",
+      "post_id": 20514,
+      "url": "https://vk.com/wall-70091881_20514",
+      "published_at": 1796810823,
+      "edited_at": 0,
+      "before": {
+        "date": "2026-12-29",
+        "time": "20:10",
+        "end": "21:30",
+        "room": "3509",
+        "cancelled": null,
+        "subject": "История отечественной культуры",
+        "teacher": "Доц. А.Ю. Челнокова",
+        "kind": "Практика",
+        "previous_date": null,
+        "previous_time": null,
+        "previous_room": null,
+        "previous_teacher": null,
+        "change_url": null,
+        "changed": null
+      },
+      "after": {
+        "date": "2026-12-22",
+        "time": "18:40",
+        "end": "20:00",
+        "room": "",
+        "cancelled": null,
+        "subject": "История отечественной культуры",
+        "teacher": "Доц. А.Ю. Челнокова",
+        "kind": "Практика",
+        "previous_date": "2026-12-29",
+        "previous_time": "20:10",
+        "previous_room": null,
+        "previous_teacher": null,
+        "change_url": "https://vk.com/wall-70091881_20514",
         "changed": true
       }
     }
@@ -2789,9 +2877,12 @@
       "published_at": 1796810823,
       "edited_at": 0,
       "source_state": "active",
-      "status": "review",
-      "lesson_ids": [],
-      "reason": "Исходное занятие не найдено; Исходное занятие не найдено",
+      "status": "applied",
+      "lesson_ids": [
+        "4455ddd09f19c1",
+        "7326aa10d0ca26"
+      ],
+      "reason": "",
       "retained": false
     },
     {
@@ -2848,20 +2939,6 @@
         "excel_revision": "d8f82dafe6b7881426b4d8e0b2718b2da69ee3e9fa3eaa339ed4ef0563d3f30f",
         "at": "2026-12-11T14:55:55.149481+03:00"
       }
-    },
-    {
-      "post_id": 20514,
-      "url": "https://vk.com/wall-70091881_20514",
-      "edited_at": 0,
-      "post_revision": "d6d35d413f3813ff2311b1820530ab0300bf5c08aac8c5fc2c2e15f7dfd2ef4d",
-      "status": "review",
-      "reason": "Исходное занятие не найдено; Исходное занятие не найдено",
-      "first_seen_at": "2026-12-11T14:55:55.149481+03:00",
-      "last_examined": {
-        "post_revision": "d6d35d413f3813ff2311b1820530ab0300bf5c08aac8c5fc2c2e15f7dfd2ef4d",
-        "excel_revision": "d8f82dafe6b7881426b4d8e0b2718b2da69ee3e9fa3eaa339ed4ef0563d3f30f",
-        "at": "2026-12-11T14:55:55.149481+03:00"
-      }
     }
   ],
   "warnings": [
@@ -2904,8 +2981,8 @@
     "vk_freshness": "fresh",
     "excel_live": true,
     "vk_verified": true,
-    "review_count": 36,
-    "applied_count": 1,
+    "review_count": 35,
+    "applied_count": 2,
     "warning_count": 32,
     "error_count": 0
   }
