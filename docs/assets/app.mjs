@@ -26,7 +26,7 @@ const savedGroup=readGroup();
 let activeGroup=savedGroup||DEFAULT_GROUP;
 function setGroupLabel(){ $('activeGroup').textContent=activeGroup;document.title='Расписание '+activeGroup+' · МГПУ';$('groupToggle').setAttribute('aria-label','Сменить группу. Текущая группа: '+activeGroup); }
 setGroupLabel();
-let selected=readSavedDate(),schedule=null,expanded=false,viewMonth=selected.slice(0,7)+'-01',calendarSubject='';
+let selected=readSavedDate(),schedule=null,expanded=false,viewMonth=selected.slice(0,7)+'-01',calendarSubject=null;
 let index = indexSchedule(schedule);
 function setSchedule(value) {
  const nextIndex = indexSchedule(value);
@@ -37,7 +37,7 @@ let monthMode='short';
 try{if(localStorage.getItem('ioz231:calendarMode')==='long')monthMode='long'}catch{}
 const detailed=()=>monthMode==='long';
  const nativeView=nativePicker($('viewToggle'),'nativeViewPicker','Вид календаря',[['short','Компактный'],['long','Подробный']],value=>chooseMonthMode(value));
- const nativeSubject=nativePicker($('calendarSubjectToggle'),'nativeSubjectPicker','Фильтр по предметам',[['','Все предметы']],value=>chooseCalendarSubject(value));
+ const nativeSubject=nativePicker($('calendarSubjectToggle'),'nativeSubjectPicker','Фильтр по предметам',[['','Все предметы']],()=>subjectFilter.applyNativeSelection());
  if(nativeView)nativeView.value=monthMode;
  if(nativeSubject)nativeSubject.addEventListener('pointerdown',()=>dismissSubjectHint(),{passive:true});
 
@@ -318,7 +318,7 @@ const groupPicker=createGroupPicker({$,getGroup:()=>activeGroup,onOpen:()=>{setV
  }catch(error){if(!next)throw error;offline=true}
  if(!usableSchedule(next,group))throw Error('Missing group data');
  scheduleLoader.invalidate();cancelCalendarAnimations();cancelLessonMotion();clearWeekMotion();
- activeGroup=group;calendarSubject='';refreshError=offline;setSchedule(next);setGroupLabel();
+ activeGroup=group;calendarSubject=null;refreshError=offline;setSchedule(next);setGroupLabel();
  writeScheduleCache(next,group);saveGroup(group);
  $('days').replaceChildren();$('monthScroll').replaceChildren();$('monthOverview').replaceChildren();
  $('monthOverview').dataset.multi='false';

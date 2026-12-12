@@ -42,11 +42,16 @@ function plural(n){const a=n%10,b=n%100;return b>=11&&b<=14||a===0||a>=5?'зан
 function monthShift(s,delta){const d=date(s);return iso(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+delta,1,12)))}
 function subjectKey(value){return String(value||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('ru-RU')}
 function calendarKind(value){return /лекци/i.test(value||'')?0:/практик|семинар|лаборатор/i.test(value||'')?1:2}
-function calendarEntries(entries,subject=''){return subject?entries.filter(e=>subjectKey(e.subject)===subject):entries.slice()}
+function matchesSubject(value,filter){
+ if(!filter)return true;
+ const key=subjectKey(value);
+ return filter instanceof Set?filter.has(key):filter===key;
+}
+function calendarEntries(entries,subject=''){return subject?entries.filter(e=>matchesSubject(e.subject,subject)):entries.slice()}
 function buildCalendarCounts(entries,subject=''){
  const result=new Map(),slots=new Map();
  for(const e of entries){
-  if(e.cancelled||!e.date||(subject&&subjectKey(e.subject)!==subject))continue;
+  if(e.cancelled||!e.date||!matchesSubject(e.subject,subject))continue;
   const key=e.parallel_id?JSON.stringify([e.date,e.parallel_id,e.time,e.end]):null;
   const k=calendarKind(e.kind);
   if(key){if(!slots.has(key))slots.set(key,{date:e.date,kinds:new Set()});slots.get(key).kinds.add(k)}
@@ -64,8 +69,8 @@ function emptyScheduleCopy(data,day,start,end,subject){
  if(!data||data.status==='unavailable'||!Array.isArray(data.entries))return {title:'Расписание недоступно',msg:'Проверьте подключение к интернету и обновите страницу.'};
  if((start&&day<start)||(end&&day>end))return {title:'Расписание недоступно',msg:'Эта дата за пределами загруженного семестра.'};
  if(data.periods?.length&&!data.periods.some(([a,b])=>a<=day&&day<=b))return {title:'Перерыв в занятиях',msg:'Согласно учебному календарю, в этот день занятий нет.'};
- if(subject)return {title:'Нет занятий по предмету',msg:'Выберите другую дату или нажмите на счётчик занятий, чтобы сбросить фильтр.'};
+ if(subject)return {title:subject.size>1?'Нет занятий по выбранным предметам':'Нет занятий по предмету',msg:'Выберите другую дату или нажмите на счётчик занятий, чтобы сбросить фильтр.'};
  return {title:'Нет занятий',msg:'На этот день занятий нет.'};
 }
 
-export { fmt, shortFmt, dnames, longNames, todayMoscow, date, iso, daysFrom, monday, weekNavigationTarget, monthFmt, capitalize, calendarLabel, compactCalendarLabel, plural, monthShift, subjectKey, calendarKind, calendarEntries, buildCalendarCounts, calendarCountLabel, emptyScheduleCopy };
+export { fmt, shortFmt, dnames, longNames, todayMoscow, date, iso, daysFrom, monday, weekNavigationTarget, monthFmt, capitalize, calendarLabel, compactCalendarLabel, plural, monthShift, subjectKey, matchesSubject, calendarKind, calendarEntries, buildCalendarCounts, calendarCountLabel, emptyScheduleCopy };
