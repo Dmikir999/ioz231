@@ -53,6 +53,11 @@ def apply_verified_changes(entries,posts,periods=None,*,previous_base=(),previou
                 recovered = recover_scoped_transfer(schedule, p, periods, timeline, scope_evidence, unique.values())
                 if recovered:
                     originals, candidate, report = recovered
+            if report['status']=='review' and scope_evidence and context.group == 'ИОЗ-232':
+                from scripts.vk_reviewed import reviewed_transfer
+                recovered = reviewed_transfer(schedule, p, periods, scope_evidence, unique.values(), context)
+                if recovered:
+                    originals, candidate, report = recovered
             if report['status']=='applicable':
                 # Include only independently verified workbook rows in the identity check.
                 before=sorted(e['id'] for e in originals)

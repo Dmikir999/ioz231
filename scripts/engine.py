@@ -214,7 +214,8 @@ def run(*, include_groups=False, require_groups=False):
     if include_groups:
         from scripts.additional_groups import plan_groups
         staged.extend(plan_groups(ROOT, config, source, periods, now, workbook[0] if workbook else None,
-                                  wall, force=force, required=require_groups, primary_entries=excel.entries if excel.live and not excel.warnings else ()))
+                                  wall, force=force, required=require_groups, primary_scope=excel.scope_evidence,
+                                  primary_entries=excel.entries if excel.live and not excel.warnings else ()))
     if not primary_failed and decisions != saved:
         staged.append((verdict_path, decisions))
     write_snapshots(staged)
