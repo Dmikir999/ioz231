@@ -75,9 +75,13 @@ if __name__=='__main__':
     if not os.getenv('CLOUD_RU_API_KEY'):sys.exit('Secret missing')
     data=json.loads((ROOT/'input.json').read_text())
     assert len(data)==len(set(p['id'] for p in data))==222
+    pairs=json.loads((ROOT/'pairs.json').read_text())
+    assert len(pairs)==len(data)
     jobs=[]
-    for group in (data[:187],data[187:]):
-        jobs.extend(('extract',group[i:i+5]) for i in range(0,len(group),5))
-    with ThreadPoolExecutor(3) as pool:
+    for arm in [0,1]:
+        requests=[dict(p,rows=pair[arm]) for p,pair in zip(data,pairs)]
+        for group in (requests[:187],requests[187:]):
+            jobs.extend((f'check{arm}',group[i:i+7]) for i in range(0,len(group),7))
+    with ThreadPoolExecutor(2) as pool:
         list(pool.map(worker,jobs))
     if STOP.is_set():sys.exit(1)
