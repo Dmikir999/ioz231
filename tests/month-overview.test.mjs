@@ -27,3 +27,22 @@ test('detailed week keeps the grid and filters split tiles until the filter is c
  assert.deepEqual(all.slots,['15:40','20:10']);
  assert.equal(all.byDay.get('2026-12-15|20:10').length,2);
 });
+
+import {calendarEntries,buildCalendarCounts} from '../docs/assets/domain.mjs';
+test('multiple subjects filter daily cards, counts and detailed grid consistently',()=>{
+ const day='2026-12-15';
+ const a={date:day,time:'18:40',end:'20:00',subject:'Логика',kind:'Лекция',parallel_id:'p'};
+ const b={...a,subject:'Этика'};
+ const c={...a,subject:'История',time:'20:10',end:'21:30',parallel_id:null};
+ const rows=[a,b,c];
+ const filter=new Set(['логика','история']);
+ assert.deepEqual(calendarEntries(rows,filter),[a,c]);
+ assert.deepEqual(buildCalendarCounts(rows,filter).get(day),[2,0,0]);
+ const both=new Set(['логика','этика']);
+ assert.deepEqual(buildCalendarCounts(rows,both).get(day),[1,0,0]);
+ for(const week of [null,'2026-12-14']){
+  const model=monthOverviewModel(rows,'2026-12-01',both,week);
+  assert.deepEqual(model.slots,['18:40','20:10']);
+  assert.deepEqual([...model.byDay.values()],[[a,b]]);
+ }
+});

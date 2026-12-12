@@ -1,4 +1,4 @@
-import { date, daysFrom, monday, subjectKey, calendarKind } from './domain.mjs';
+import { date, daysFrom, monday, subjectKey, matchesSubject, calendarKind } from './domain.mjs';
 export function monthOverviewModel(entries,month,subject='',weekStart=null){
  const d=date(month),prefix=month.slice(0,7),start=monday(month);
  const total=Math.ceil(((d.getUTCDay()+6)%7+new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate())/7)*7;
@@ -14,7 +14,7 @@ export function monthOverviewModel(entries,month,subject='',weekStart=null){
   const time=entry.time||'', key=entry.date+'|'+time;
   times.add(time);
   append(layoutByDay,key,entry);
-  if(subject && subjectKey(entry.subject)===subject) append(byDay,key,entry);
+  if(subject && matchesSubject(entry.subject,subject)) append(byDay,key,entry);
  }
  const slots=[...times].sort((a,b)=>a&&b?a.localeCompare(b):a?-1:b?1:0);
  return {slots,byDay,layoutByDay,weeks:Array.from({length:weekStart?1:total/7},(_,w)=>Array.from({length:7},(_,i)=>daysFrom(weekStart||start,w*7+i)))};
@@ -79,7 +79,7 @@ export function renderMonthOverview(root,{month,weekStart=null,selected,schedule
  }else{
  if(entriesInCell.length>1)cell.classList.add('overview-split');for(const entry of entriesInCell){const b=document.createElement('div');b.className='overview-pair';b.dataset.kind=String(calendarKind(entry.kind));b.lang='ru';b.setAttribute('aria-label',[entry.subject,entry.time,entry.kind].filter(Boolean).join(', '));const label=overviewName(entry.subject,subjectShortNames,entriesInCell.length>1);b.append(label);b.title=entry.subject||'Занятие';cell.append(b)}
  }rows.append(cell)}}section.append(rows);frag.append(section)}
- if(!model.slots.length){const note=document.createElement('p');note.className='overview-note';note.textContent=!schedule||schedule.status==='unavailable'?'Расписание пока недоступно':calendarSubject?'Нет занятий по выбранному предмету в выбранном периоде':'Нет занятий в доступном расписании на выбранный период';frag.append(note)}
+ if(!model.slots.length){const note=document.createElement('p');note.className='overview-note';note.textContent=!schedule||schedule.status==='unavailable'?'Расписание пока недоступно':calendarSubject?'В этом периоде нет занятий по фильтру':'Нет занятий в доступном расписании на выбранный период';frag.append(note)}
  root.replaceChildren(frag);
  renderedOverviews.set(root,{header,schedule,month,weekStart,subject:calendarSubject});
  if(!sameMonth||weekStart)root.scrollTop=0;

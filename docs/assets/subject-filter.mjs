@@ -13,6 +13,7 @@ export const subjectShortNames=new Map([
 ]);
 
 export function createSubjectFilter({ $, nativeSubject, getIndex, getSubject, setSubject, onOpen, onSelectionChange }){
+ if(nativeSubject)nativeSubject.multiple=true;
  function updateSubjectStripEdges(){
   const list=$('calendarSubjectList'),track=$('calendarSubjectTrack');
   track.dataset.left=String(list.scrollLeft>2);
@@ -70,8 +71,22 @@ export function createSubjectFilter({ $, nativeSubject, getIndex, getSubject, se
  function refreshCalendarSubject(){
   const list=$('calendarSubjectList');
   const { subjects: options, labels, labelsKey: fingerprint } = getIndex();
-  if(getSubject()&&!options.has(getSubject()))setSubject('');
-  if(nativeSubject){if(nativeSubject.dataset.options!==fingerprint){nativeSubject.replaceChildren(...labels.map(([key,label])=>new Option(label,key)));nativeSubject.dataset.options=fingerprint;}nativeSubject.value=getSubject();}
+  const current=getSubject();
+  if(current){
+   const valid=new Set([...current].filter(key=>options.has(key)));
+   if(valid.size!==current.size)setSubject(valid.size?valid:null);
+  }
+  const selected=getSubject();
+  if(nativeSubject){
+   if(nativeSubject.dataset.options!==fingerprint){
+    nativeSubject.replaceChildren(...labels.map(([key,label])=>new Option(label,key)));
+    nativeSubject.dataset.options=fingerprint;
+   }
+   for(const option of nativeSubject.options){
+    const checked=selected?selected.has(option.value):!option.value;
+    if(option.selected!==checked)option.selected=checked;
+   }
+  }
   if(list.dataset.options!==fingerprint){
    const scroll=list.scrollLeft,fragment=document.createDocumentFragment();
    for(const [key,label] of labels){
@@ -81,24 +96,38 @@ export function createSubjectFilter({ $, nativeSubject, getIndex, getSubject, se
    }
    list.replaceChildren(fragment);list.dataset.options=fingerprint;list.scrollLeft=scroll;
   }
-  for(const chip of list.querySelectorAll('.subject-chip'))chip.setAttribute('aria-pressed',String(chip.dataset.subject===getSubject()));
+  for(const chip of list.querySelectorAll('.subject-chip'))chip.setAttribute('aria-pressed',String(selected?selected.has(chip.dataset.subject):!chip.dataset.subject));
   $('calendarSubjectFilter').dataset.active=String(Boolean(getSubject()));
-  const toggle=$('calendarSubjectToggle');toggle.title=getSubject()?'Предмет: '+options.get(getSubject()):'Все предметы';
+  const toggle=$('calendarSubjectToggle');toggle.title=selected?'Выбрано: '+[...selected].map(key=>subjectShortNames.get(key)||options.get(key)).join(', '):'Все предметы';
   updateSubjectToggleLabel();if($('calendarSubjectStrip').dataset.open==='true')requestAnimationFrame(updateSubjectStripEdges);
+ }
+ function applyNativeSelection(){
+  const next=new Set(Array.from(nativeSubject.selectedOptions,option=>option.value));
+  // Selecting “All” clears earlier choices. The first specific choice replaces “All”.
+  if(next.delete('')&&getSubject())next.clear();
+  applySelection(next);
+ }
+ function applySelection(next){
+  dismissSubjectHint();
+  setSubject(next.size?next:null);
+  onSelectionChange();
  }
  function chooseCalendarSubject(value){
   // Preserve selected day, month scroll and display mode when switching chips.
-  dismissSubjectHint();
-  if(value===getSubject())return;
-  setSubject(value);
-  onSelectionChange();
-  revealSelectedSubject();
+  const current=getSubject();
+  if(!value&&!current)return;
+  // A new Set invalidates the calendar and count caches without mutating previous selections.
+  const next=new Set(current);
+  if(!value)next.clear();
+  else if(next.has(value))next.delete(value);
+  else next.add(value);
+  applySelection(next);
  }
  $('calendarSubjectToggle').addEventListener('click',()=>setSubjectStripOpen($('calendarSubjectStrip').dataset.open!=='true'));
  $('calendarSubjectList').addEventListener('scroll',updateSubjectStripEdges,{passive:true});
  window.addEventListener('resize',updateSubjectStripEdges,{passive:true});
  $('calendarSubjectList').addEventListener('click',e=>{
-  const chip=e.target.closest('.subject-chip');if(chip){chooseCalendarSubject(chip.dataset.subject===getSubject()?'':chip.dataset.subject);setSubjectStripOpen(false);$('calendarSubjectToggle').focus({preventScroll:true})}
+  const chip=e.target.closest('.subject-chip');if(chip)chooseCalendarSubject(chip.dataset.subject);
  });
  $('calendarSubjectStrip').addEventListener('keydown',e=>{
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setSubjectStripOpen(false);$('calendarSubjectToggle').focus({preventScroll:true})}
@@ -110,5 +139,5 @@ export function createSubjectFilter({ $, nativeSubject, getIndex, getSubject, se
   document.addEventListener('pointerdown',e=>{if($('calendarSubjectStrip').dataset.open==='true'&&!e.target.closest('#calendarSubjectStrip,#calendarSubjectToggle'))setSubjectStripOpen(false)},{passive:true});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('calendarSubjectStrip').dataset.open==='true'){e.preventDefault();e.stopImmediatePropagation();setSubjectStripOpen(false);$('calendarSubjectToggle').focus({preventScroll:true})}},true);
  }
- return { bindOutsideDismiss, chooseCalendarSubject, dismissSubjectHint, refreshCalendarSubject, setSubjectStripOpen, syncSubjectHint };
+ return { applyNativeSelection, bindOutsideDismiss, chooseCalendarSubject, dismissSubjectHint, refreshCalendarSubject, setSubjectStripOpen, syncSubjectHint };
 }

@@ -26,10 +26,11 @@ export function indexSchedule(schedule) {
   }
  }
  const labels = [['', 'Все предметы'], ...[...subjects].sort((a,b) => a[1].localeCompare(b[1], 'ru'))];
- const counts = new Map();
+ const counts = new Map(), selections = new WeakMap();
  function calendarCounts(subject = '') {
-  if (!counts.has(subject)) counts.set(subject, buildCalendarCounts(entries, subject));
-  return counts.get(subject);
+  const cache = subject instanceof Set ? selections : counts;
+  if (!cache.has(subject)) cache.set(subject, buildCalendarCounts(entries, subject));
+  return cache.get(subject);
  }
  return { byDay, subjects, labels, labelsKey: JSON.stringify(labels), finalBySubject, latestChanges, calendarCounts };
 }
