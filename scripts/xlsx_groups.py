@@ -4,7 +4,7 @@ from io import BytesIO
 import re
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
-from scripts.xlsx_reader import NS, DAYS, TIME_RX, TYPE_RX, _sheet_rows, _norm, _segments, _expand_segment
+from scripts.xlsx_reader import DEFAULT_LAYOUT, NS, DAYS, TIME_RX, TYPE_RX, _sheet_rows, _norm, _segments, _expand_segment
 from scripts.group_context import GroupContext, DEFAULT_CONTEXT, GROUP_SPECS
 from scripts.validation import validate_entries
 
@@ -71,6 +71,13 @@ def group_cell(rows, merges, rownum, col):
 
 def extract_group(blob, group, periods, *, minimum=40):
     sheet,header,col,rows,merges = locate_group(blob,group)
+    # Both groups choose between the same two electives on the same row.
+    peer_cols = [c for c,v in rows[header].items() if normalized_header(v)=='ИОЗ-231']
+    peer = peer_cols[0] if group=='ИОЗ-232' and len(peer_cols)==1 else None
+    electives = dict(DEFAULT_LAYOUT['elective_pairs'])
+    def group_id(item):
+        return sha256((group+'|'+sheet+'|'+item['id']).encode()).hexdigest()[:14]
+
     before = {c for cells in rows.values() for c in cells if col_number(c)<col_number(col)}
     day_cols = {c for c in before if sum(_norm(row.get(c,'')).rstrip('.') in DAYS for n,row in rows.items() if n>header)>=2}
     time_cols = {c for c in before if sum(bool(TIME_RX.search(_norm(row.get(c,'')))) for n,row in rows.items() if n>header)>=4}
@@ -122,15 +129,28 @@ def extract_group(blob, group, periods, *, minimum=40):
             continue
         if day is None or not start:
             raise ValueError(f'{group}: занятие без подтвержденного дня и времени, строка {rownum}')
+        row_entries = []
         for segment in _segments(cell):
             if not TYPE_RX.search(segment):
                 warnings.append(f'Строка {rownum}: неизвестный формат занятия {segment[:100]!r}')
                 continue
             items=_expand_segment(segment,day,start,end,rownum,warnings,periods,group)
-            for item in items:
-                item['source_sheet']=sheet
-                item['id']=sha256((group+'|'+sheet+'|'+item['id']).encode()).hexdigest()[:14]
-            entries.extend(items)
+            row_entries.extend(items)
+        if peer and any(e['subject'].casefold() in electives.values() for e in row_entries):
+            own = {(e['date'],e['kind'],e['subject'].casefold()):e for e in row_entries}
+            for segment in _segments(row.get(peer,'')):
+                title = TYPE_RX.split(segment, maxsplit=1)[0].strip(' ,.;').casefold()
+                if title not in electives:
+                    continue
+                for other in _expand_segment(segment,day,start,end,rownum,warnings,periods,group):
+                    match = own.get((other['date'],other['kind'],electives[title]))
+                    if match:
+                        match['parallel_id'] = other['parallel_id'] = group_id(other)
+                        row_entries.append(other)
+        for item in row_entries:
+            item['source_sheet']=sheet
+            item['id']=group_id(item)
+        entries.extend(row_entries)
     if warnings:
         raise ValueError(f'{group}: '+ '; '.join(warnings[:5]))
     entries=validate_entries(entries,periods,group=group)

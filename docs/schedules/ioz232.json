@@ -166,6 +166,22 @@
       "weekday": 3,
       "time": "18:40",
       "end": "20:00",
+      "subject": "КВ Образовательное пространство столичного мегаполиса",
+      "kind": "Лекция",
+      "teacher": "Доц. А.А. Козлова",
+      "room": "3405",
+      "source": "base",
+      "source_sheet": "4иоз",
+      "source_row": 50,
+      "id": "926e368133a88b",
+      "parallel_id": "926e368133a88b"
+    },
+    {
+      "group": "ИОЗ-232",
+      "date": "2026-09-03",
+      "weekday": 3,
+      "time": "18:40",
+      "end": "20:00",
       "subject": "КВ Организация проектной деятельности обучающихся при изучении обществознания",
       "kind": "Лекция",
       "teacher": "Доц. М.В. Шенер",
@@ -173,7 +189,24 @@
       "source": "base",
       "source_sheet": "4иоз",
       "source_row": 50,
-      "id": "a0c3660b054ada"
+      "id": "a0c3660b054ada",
+      "parallel_id": "926e368133a88b"
+    },
+    {
+      "group": "ИОЗ-232",
+      "date": "2026-09-03",
+      "weekday": 3,
+      "time": "20:10",
+      "end": "21:30",
+      "subject": "КВ Образовательное пространство столичного мегаполиса",
+      "kind": "Практика",
+      "teacher": "Доц. А.А. Козлова",
+      "room": "3405",
+      "source": "base",
+      "source_sheet": "4иоз",
+      "source_row": 52,
+      "id": "f764d5c605c706",
+      "parallel_id": "f764d5c605c706"
     },
     {
       "group": "ИОЗ-232",
@@ -188,7 +221,8 @@
       "source": "base",
       "source_sheet": "4иоз",
       "source_row": 52,
-      "id": "c2f712f85410b9"
+      "id": "c2f712f85410b9",
+      "parallel_id": "f764d5c605c706"
     },
     {
       "group": "ИОЗ-232",
@@ -511,6 +545,22 @@
       "weekday": 3,
       "time": "18:40",
       "end": "20:00",
+      "subject": "КВ Образовательное пространство столичного мегаполиса",
+      "kind": "Лекция",
+      "teacher": "Доц. А.А. Козлова",
+      "room": "3405",
+      "source": "base",
+      "source_sheet": "4иоз",
+      "source_row": 50,
+      "id": "e3de701e284442",
+      "parallel_id": "e3de701e284442"
+    },
+    {
+      "group": "ИОЗ-232",
+      "date": "2026-09-17",
+      "weekday": 3,
+      "time": "18:40",
+      "end": "20:00",
       "subject": "КВ Организация проектной деятельности обучающихся при изучении обществознания",
       "kind": "Лекция",
       "teacher": "Доц. М.В. Шенер",
@@ -518,7 +568,24 @@
       "source": "base",
       "source_sheet": "4иоз",
       "source_row": 50,
-      "id": "aa34da769720ef"
+      "id": "aa34da769720ef",
+      "parallel_id": "e3de701e284442"
+    },
+    {
+      "group": "ИОЗ-232",
+      "date": "2026-09-17",
+      "weekday": 3,
+      "time": "20:10",
+      "end": "21:30",
+      "subject": "КВ Образовательное пространство столичного мегаполиса",
+      "kind": "Практика",
+      "teacher": "Доц. А.А. Козлова",
+      "room": "3405",
+      "source": "base",
+      "source_sheet": "4иоз",
+      "source_row": 52,
+      "id": "8de463363f6e2a",
+      "parallel_id": "8de463363f6e2a"
     },
     {
       "group": "ИОЗ-232",
@@ -533,7 +600,8 @@
       "source": "base",
       "source_sheet": "4иоз",
       "source_row": 52,
-      "id": "2fd4baf0e381c7"
+      "id": "2fd4baf0e381c7",
+      "parallel_id": "8de463363f6e2a"
     },
     {
       "group": "ИОЗ-232",
@@ -931,6 +999,22 @@
       "weekday": 3,
       "time": "18:40",
       "end": "20:00",
+      "subject": "КВ Образовательное пространство столичного мегаполиса",
+      "kind": "Лекция",
+      "teacher": "Доц. А.А. Козлова",
+      "room": "3405",
+      "source": "base",
+      "source_sheet": "4иоз",
+      "source_row": 50,
+      "id": "28ca0684bc43a7",
+      "parallel_id": "28ca0684bc43a7"
+    },
+    {
+      "group": "ИОЗ-232",
+      "date": "2026-10-01",
+      "weekday": 3,
+      "time": "18:40",
+      "end": "20:00",
       "subject": "КВ Организация проектной деятельности обучающихся при изучении обществознания",
       "kind": "Лекция",
       "teacher": "Доц. М.В. Шенер",
@@ -938,7 +1022,24 @@
       "source": "base",
       "source_sheet": "4иоз",
       "source_row": 50,
-      "id": "5d137de6d5ebf4"
+      "id": "5d137de6d5ebf4",
+      "parallel_id": "28ca0684bc43a7"
+    },
+    {
+      "group": "ИОЗ-232",
+      "date": "2026-10-01",
+      "weekday": 3,
+      "time": "20:10",
+      "end": "21:30",
+      "subject": "КВ Образовательное пространство столичного мегаполиса",
+      "kind": "Практика",
+      "teacher": "Доц. А.А. Козлова",
+      "room": "3405",
+      "source": "base",
+      "source_sheet": "4иоз",
+      "source_row": 52,
+      "id": "11e759043e27ed",
+      "parallel_id": "11e759043e27ed"
     },
     {
       "group": "ИОЗ-232",
@@ -953,7 +1054,8 @@
       "source": "base",
       "source_sheet": "4иоз",
       "source_row": 52,
-      "id": "59f7fb6de893dd"
+      "id": "59f7fb6de893dd",
+      "parallel_id": "11e759043e27ed"
     },
     {
       "group": "ИОЗ-232",
@@ -1261,6 +1363,22 @@
       "weekday": 3,
       "time": "18:40",
       "end": "20:00",
+      "subject": "КВ Образовательное пространство столичного мегаполиса",
+      "kind": "Лекция",
+      "teacher": "Доц. А.А. Козлова",
+      "room": "3405",
+      "source": "base",
+      "source_sheet": "4иоз",
+      "source_row": 50,
+      "id": "b700aed4a46902",
+      "parallel_id": "b700aed4a46902"
+    },
+    {
+      "group": "ИОЗ-232",
+      "date": "2026-11-12",
+      "weekday": 3,
+      "time": "18:40",
+      "end": "20:00",
       "subject": "КВ Организация проектной деятельности обучающихся при изучении обществознания",
       "kind": "Лекция",
       "teacher": "Доц. М.В. Шенер",
@@ -1271,7 +1389,24 @@
       "id": "f46955ab9f7595",
       "previous_room": "3503",
       "changed": true,
-      "change_url": "https://vk.com/wall-70091881_20417"
+      "change_url": "https://vk.com/wall-70091881_20417",
+      "parallel_id": "b700aed4a46902"
+    },
+    {
+      "group": "ИОЗ-232",
+      "date": "2026-11-12",
+      "weekday": 3,
+      "time": "20:10",
+      "end": "21:30",
+      "subject": "КВ Образовательное пространство столичного мегаполиса",
+      "kind": "Практика",
+      "teacher": "Доц. А.А. Козлова",
+      "room": "3405",
+      "source": "base",
+      "source_sheet": "4иоз",
+      "source_row": 52,
+      "id": "f8978a31424614",
+      "parallel_id": "f8978a31424614"
     },
     {
       "group": "ИОЗ-232",
@@ -1289,7 +1424,8 @@
       "id": "de5e677279ed6d",
       "previous_room": "3503",
       "changed": true,
-      "change_url": "https://vk.com/wall-70091881_20417"
+      "change_url": "https://vk.com/wall-70091881_20417",
+      "parallel_id": "f8978a31424614"
     },
     {
       "group": "ИОЗ-232",
@@ -1582,6 +1718,22 @@
       "weekday": 3,
       "time": "18:40",
       "end": "20:00",
+      "subject": "КВ Образовательное пространство столичного мегаполиса",
+      "kind": "Лекция",
+      "teacher": "Доц. А.А. Козлова",
+      "room": "3405",
+      "source": "base",
+      "source_sheet": "4иоз",
+      "source_row": 50,
+      "id": "f2517124ba67cd",
+      "parallel_id": "f2517124ba67cd"
+    },
+    {
+      "group": "ИОЗ-232",
+      "date": "2026-11-26",
+      "weekday": 3,
+      "time": "18:40",
+      "end": "20:00",
       "subject": "КВ Организация проектной деятельности обучающихся при изучении обществознания",
       "kind": "Лекция",
       "teacher": "Доц. М.В. Шенер",
@@ -1589,7 +1741,24 @@
       "source": "base",
       "source_sheet": "4иоз",
       "source_row": 50,
-      "id": "fa33b9377222ec"
+      "id": "fa33b9377222ec",
+      "parallel_id": "f2517124ba67cd"
+    },
+    {
+      "group": "ИОЗ-232",
+      "date": "2026-11-26",
+      "weekday": 3,
+      "time": "20:10",
+      "end": "21:30",
+      "subject": "КВ Образовательное пространство столичного мегаполиса",
+      "kind": "Практика",
+      "teacher": "Доц. А.А. Козлова",
+      "room": "3405",
+      "source": "base",
+      "source_sheet": "4иоз",
+      "source_row": 52,
+      "id": "d0133df70718e5",
+      "parallel_id": "d0133df70718e5"
     },
     {
       "group": "ИОЗ-232",
@@ -1604,7 +1773,8 @@
       "source": "base",
       "source_sheet": "4иоз",
       "source_row": 52,
-      "id": "7ccf2d66ac8054"
+      "id": "7ccf2d66ac8054",
+      "parallel_id": "d0133df70718e5"
     },
     {
       "group": "ИОЗ-232",
@@ -1912,6 +2082,22 @@
       "weekday": 3,
       "time": "18:40",
       "end": "20:00",
+      "subject": "КВ Образовательное пространство столичного мегаполиса",
+      "kind": "Лекция",
+      "teacher": "Доц. А.А. Козлова",
+      "room": "3405",
+      "source": "base",
+      "source_sheet": "4иоз",
+      "source_row": 50,
+      "id": "15a9cb8a704f50",
+      "parallel_id": "15a9cb8a704f50"
+    },
+    {
+      "group": "ИОЗ-232",
+      "date": "2026-12-10",
+      "weekday": 3,
+      "time": "18:40",
+      "end": "20:00",
       "subject": "КВ Организация проектной деятельности обучающихся при изучении обществознания",
       "kind": "Лекция",
       "teacher": "Доц. М.В. Шенер",
@@ -1919,7 +2105,24 @@
       "source": "base",
       "source_sheet": "4иоз",
       "source_row": 50,
-      "id": "12887fa10ee93b"
+      "id": "12887fa10ee93b",
+      "parallel_id": "15a9cb8a704f50"
+    },
+    {
+      "group": "ИОЗ-232",
+      "date": "2026-12-10",
+      "weekday": 3,
+      "time": "20:10",
+      "end": "21:30",
+      "subject": "КВ Образовательное пространство столичного мегаполиса",
+      "kind": "Практика",
+      "teacher": "Доц. А.А. Козлова",
+      "room": "3405",
+      "source": "base",
+      "source_sheet": "4иоз",
+      "source_row": 52,
+      "id": "b8c2dda22c2c2d",
+      "parallel_id": "b8c2dda22c2c2d"
     },
     {
       "group": "ИОЗ-232",
@@ -1934,7 +2137,8 @@
       "source": "base",
       "source_sheet": "4иоз",
       "source_row": 52,
-      "id": "3402cf391069be"
+      "id": "3402cf391069be",
+      "parallel_id": "b8c2dda22c2c2d"
     },
     {
       "group": "ИОЗ-232",
@@ -2221,6 +2425,22 @@
       "weekday": 3,
       "time": "18:40",
       "end": "20:00",
+      "subject": "КВ Образовательное пространство столичного мегаполиса",
+      "kind": "Лекция",
+      "teacher": "Доц. А.А. Козлова",
+      "room": "3405",
+      "source": "base",
+      "source_sheet": "4иоз",
+      "source_row": 50,
+      "id": "fc3ca550efafce",
+      "parallel_id": "fc3ca550efafce"
+    },
+    {
+      "group": "ИОЗ-232",
+      "date": "2026-12-24",
+      "weekday": 3,
+      "time": "18:40",
+      "end": "20:00",
       "subject": "КВ Организация проектной деятельности обучающихся при изучении обществознания",
       "kind": "Лекция",
       "teacher": "Доц. М.В. Шенер",
@@ -2228,7 +2448,24 @@
       "source": "base",
       "source_sheet": "4иоз",
       "source_row": 50,
-      "id": "506484d47b2275"
+      "id": "506484d47b2275",
+      "parallel_id": "fc3ca550efafce"
+    },
+    {
+      "group": "ИОЗ-232",
+      "date": "2026-12-24",
+      "weekday": 3,
+      "time": "20:10",
+      "end": "21:30",
+      "subject": "КВ Образовательное пространство столичного мегаполиса",
+      "kind": "Практика",
+      "teacher": "Доц. А.А. Козлова",
+      "room": "3405",
+      "source": "base",
+      "source_sheet": "4иоз",
+      "source_row": 52,
+      "id": "5d8624dbcc5eca",
+      "parallel_id": "5d8624dbcc5eca"
     },
     {
       "group": "ИОЗ-232",
@@ -2243,7 +2480,8 @@
       "source": "base",
       "source_sheet": "4иоз",
       "source_row": 52,
-      "id": "1ddf1eada7ba5a"
+      "id": "1ddf1eada7ba5a",
+      "parallel_id": "5d8624dbcc5eca"
     },
     {
       "group": "ИОЗ-232",
