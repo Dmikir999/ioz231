@@ -30,15 +30,22 @@ class CloudReader:
     def __call__(self, instruction, facts):
         if instruction != CHECK:
             raise ValueError("Verification only")
+        answer = self.complete(instruction + " T1, T2 и т.д. обозначают преподавателей. Верни только JSON.", facts, 256)
+        if not isinstance(answer, dict) or set(answer) != {"valid"} or type(answer["valid"]) is not bool:
+            self.last = "invalid_response"
+            raise ValueError("Expected boolean")
+        return answer
+
+    def complete(self, prompt, facts, max_tokens):
         self.calls += 1
         self.last = "connection"
         # Fixed origin, no redirects, no fallback model, no raw API logs.
         conn = HTTPSConnection(HOST, timeout=60)
         try:
             body = json.dumps({
-                "model": MODEL, "max_tokens": 256, "temperature": 0.01,
+                "model": MODEL, "max_tokens": max_tokens, "temperature": 0.01,
                 "messages": [
-                    {"role": "system", "content": CHECK + " T1, T2 и т.д. обозначают преподавателей. Верни только JSON."},
+                    {"role": "system", "content": prompt},
                     {"role": "user", "content": json.dumps(facts, ensure_ascii=False)},
                 ],
             }, ensure_ascii=False).encode()
@@ -58,8 +65,6 @@ class CloudReader:
                 raise ValueError("Incomplete answer")
             text = choice["message"]["content"].strip()
             answer = json.loads(text.removeprefix("```json").removesuffix("```").strip())
-            if not isinstance(answer, dict) or set(answer) != {"valid"} or type(answer["valid"]) is not bool:
-                raise ValueError("Expected boolean")
             self.last = "ok"
             return answer
         finally:

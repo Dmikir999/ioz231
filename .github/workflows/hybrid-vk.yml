@@ -1,0 +1,33 @@
+name: VK hybrid shadow
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 7,14 * * *'
+permissions:
+  contents: read
+concurrency: vk-hybrid-shadow
+jobs:
+  shadow:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: .hybrid-audit
+          key: hybrid-v1-${{ github.run_id }}
+          restore-keys: hybrid-v1-
+      - name: Read and mask public VK announcements
+        env:
+          VK_TOKEN: ${{ secrets.VK_TOKEN }}
+        run: python -m scripts.vk_hybrid fetch "$RUNNER_TEMP/feed.json"
+      - name: Compare independent extraction without publishing
+        env:
+          CLOUD_RU_API_KEY: ${{ secrets.CLOUD_RU_API_KEY }}
+        run: python -u -m scripts.vk_hybrid compare "$RUNNER_TEMP/feed.json"
