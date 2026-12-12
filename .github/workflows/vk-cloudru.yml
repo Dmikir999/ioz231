@@ -1,0 +1,29 @@
+name: GigaChat 4 VK verification
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '21 11 * * *'
+permissions:
+  contents: read
+concurrency: vk-cloudru
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: .vk-cloud
+          key: cloudru-v1-${{ github.run_id }}
+          restore-keys: cloudru-v1-
+      - name: Verify public announcements without publishing
+        env:
+          CLOUD_RU_API_KEY: ${{ secrets.CLOUD_RU_API_KEY }}
+        run: python -m scripts.vk_cloudru
