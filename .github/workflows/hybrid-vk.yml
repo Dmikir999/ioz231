@@ -31,3 +31,11 @@ jobs:
         env:
           CLOUD_RU_API_KEY: ${{ secrets.CLOUD_RU_API_KEY }}
         run: python -u -m scripts.vk_hybrid compare "$RUNNER_TEMP/feed.json"
+
+      - name: Save separate sources and frozen predictions
+        if: always() && hashFiles('holdout-report/sources.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: vk-holdout-${{ github.run_id }}-${{ github.run_attempt }}
+          path: holdout-report/
+          retention-days: 90
