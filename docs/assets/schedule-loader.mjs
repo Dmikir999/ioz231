@@ -9,7 +9,8 @@ export function createScheduleLoader({ view, getSchedule, setSchedule, getRefres
   const token=generation,group=getGroup();
   const current=()=>token===generation&&group===getGroup();
   lastFetchAttempt=Date.now();
-  view.start();
+  const wasOffline=getRefreshError();
+  view.start(background);
   loadFlight=(async()=>{
    let ok=false;
    try{
@@ -30,7 +31,7 @@ export function createScheduleLoader({ view, getSchedule, setSchedule, getRefres
     if(!usableSchedule(getSchedule(),group))setSchedule(readScheduleCache(group)||{group,status:'unavailable',entries:[],notices:[]});
     view.failed();
    }finally{
-    if(current())view.finish(ok, !ok && usableSchedule(getSchedule(),group));
+    if(current())view.finish(ok, !ok && usableSchedule(getSchedule(),group),background,ok && wasOffline);
    }
    return ok;
   })().finally(()=>{if(current())loadFlight=null});

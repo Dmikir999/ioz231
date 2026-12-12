@@ -11,7 +11,7 @@ import { bindCalendarGestures } from './gestures.mjs';
 import { createRefresh } from './refresh.mjs';
 import { renderScheduleView } from './schedule-view.mjs';
 import { todayMoscow, date, iso, daysFrom, monday, monthFmt, capitalize, calendarLabel, compactCalendarLabel } from './domain.mjs';
-import { readScheduleCache,writeScheduleCache,fetchSchedule,usableSchedule,isOlderSchedule } from './data.mjs';
+import { freshnessLevel,readScheduleCache,writeScheduleCache,fetchSchedule,usableSchedule,isOlderSchedule } from './data.mjs';
 import {DEFAULT_GROUP,readGroup,saveGroup} from './groups.mjs';
 import {createGroupPicker} from './group-picker.mjs';
 
@@ -167,7 +167,9 @@ function renderCalendar(){
  scroller.replaceChildren(makeMonthPanel(viewMonth,dateSet));scroller.scrollTop=0;
 }
 
+let displayedFreshness;
 function render(){
+ displayedFreshness=freshnessLevel(schedule);
  renderCalendar();
  return renderScheduleView({schedule,index,selected,calendarSubject,refreshError},{chooseCalendarSubject,cancelLessonMotion,syncSubjectHint});
 }
@@ -285,7 +287,10 @@ $('monthModes').addEventListener('click',e=>{const b=e.target.closest('button[da
 bindCalendarGestures({ $, getState, setMonthExpanded, navigateMonth, findMonthPanel, navigateWeek, clearWeekMotion, clearSelectionMotion, trackWeekDrag, settleWeekPair, getWeekPreview });
 let lastCalendarToday=todayMoscow();
 function updateCalendarToday(){
- const current=todayMoscow();if(current===lastCalendarToday)return;
+ const current=todayMoscow();
+ // The clock can cross a warning threshold even when the response is unchanged.
+ if(schedule && displayedFreshness!==freshnessLevel(schedule))render();
+ if(current===lastCalendarToday)return;
  const state=getState(), next=followToday(state,lastCalendarToday,current);
  lastCalendarToday=current;
  if(next!==state){applyCalendarState(next);saveSelectedDate();render()}

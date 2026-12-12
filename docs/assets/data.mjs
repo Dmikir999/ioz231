@@ -5,6 +5,12 @@ function validDate(s){if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))ret
 function validTime(s){return typeof s==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s)}
 function validStamp(s){return typeof s==='string'&&Number.isFinite(Date.parse(s))&&/(?:Z|[+-]\d{2}:\d{2})$/.test(s)&&Date.parse(s)<=Date.now()+300000}
 function fullCheckTime(value){return validStamp(value?.sources_checked_at)?value.sources_checked_at:null}
+export function freshnessLevel(value,now=Date.now()){
+ const stamp=fullCheckTime(value);
+ if(!stamp)return 'unknown';
+ const hours=(now-Date.parse(stamp))/3600000;
+ return hours>=48?'expired':hours>=24?'stale':'fresh';
+}
 function usableSchedule(value,group=DEFAULT_GROUP){
  if(!groupInfo(group))return false;
  if(!value||(value.schema_version!==undefined&&value.schema_version!==1)||value.group!==group||value.status!=='ok'||!Array.isArray(value.entries)||!value.entries.length)return false;

@@ -409,7 +409,12 @@ header .group{font-size:14px;padding:7px 13px}
 /* Disable Safari double-tap zoom while preserving scrolling and pinch zoom. */
 html,body,button,a,summary{touch-action:manipulation}
 .days{touch-action:pan-y pinch-zoom}
-.day strong{font-variant-numeric:tabular-nums}
+/* Keep the disc square and centre the numeral independently of the font's descenders. */
+.day strong{font-variant-numeric:tabular-nums;flex:none;align-self:center;transform-origin:center}
+.day strong>b{font:inherit;font-variant-numeric:tabular-nums;letter-spacing:inherit;margin-inline-start:-.02em;text-box:trim-both cap alphabetic}
+@supports not (text-box:trim-both cap alphabetic){
+ .day strong>b{position:relative;top:-.025em}
+}
 @media(max-width:360px){.controls{flex-wrap:nowrap}.month-toggle .range-label{font-size:12px}.month-toggle strong{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.day,.day strong,.month-toggle svg:last-child{transition:none!important}}
 /* Expanded calendar: a native vertical month list, separate from the weekly strip. */

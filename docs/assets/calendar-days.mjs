@@ -23,7 +23,7 @@ export function createDayButtons({ getSelected, getSubject, selectDate }){
   const dd=date(dt),current=dt===getSelected(),now=todayMoscow(),btn=document.createElement('button');
   btn.type='button';btn.className='day'+(current?' active':'')+(dt===now?' today':'')+(month&&dt.slice(0,7)!==month.slice(0,7)?' outside':'')+(getSubject()&&!dateSet.has(dt)?' filtered-empty':'');
   btn.dataset.date=dt;btn.setAttribute('aria-label',fmt.format(dd)+' '+dd.getUTCFullYear()+calendarCountLabel(dateSet.get(dt)));btn.setAttribute('aria-pressed',String(current));if(dt===now)btn.setAttribute('aria-current','date');
-  btn.innerHTML=(month?'':'<span>'+dnames[dd.getUTCDay()]+'</span>')+'<strong>'+dd.getUTCDate()+'</strong><i class="pair-indicator" aria-hidden="true">'+calendarIndicator(dateSet.get(dt))+'</i>';
+  btn.innerHTML=(month?'':'<span>'+dnames[dd.getUTCDay()]+'</span>')+'<strong><b>'+dd.getUTCDate()+'</b></strong><i class="pair-indicator" aria-hidden="true">'+calendarIndicator(dateSet.get(dt))+'</i>';
   renderedCounts.set(btn, dateSet.get(dt));
   btn.onclick=e=>selectDate(dt,e.detail===0);
   return btn;

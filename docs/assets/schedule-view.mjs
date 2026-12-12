@@ -1,5 +1,5 @@
 import { fmt, shortFmt, date, longNames, capitalize, calendarEntries, calendarKind, todayMoscow, subjectKey, plural, emptyScheduleCopy } from './domain.mjs';
-import { fullCheckTime } from './data.mjs';
+import { fullCheckTime, freshnessLevel } from './data.mjs';
 const checkTimeFormat=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const $=id=>document.getElementById(id);
 const h=s=>String(s??'').replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
@@ -81,9 +81,9 @@ export function renderScheduleView({schedule,index,selected,calendarSubject,refr
  }
  // Parser warnings remain in schedule diagnostics, not in the student-facing banner.
  const checked=fullCheckTime(schedule);
- const age=checked?Math.max(0,Date.now()-Date.parse(checked)):Infinity;
- if(available&&age>=24*3600000){
-  banner+='<div class="alert'+(age>=48*3600000?' danger':'')+'"><strong>'+(checked?'Источники давно не проверялись':'Точное время проверки неизвестно')+'</strong>Перед занятиями сверь расписание с официальными источниками.</div>';
+ const freshness=freshnessLevel(schedule);
+ if(available&&freshness!=='fresh'){
+  banner+='<div class="alert'+(freshness==='expired'||freshness==='unknown'?' danger':'')+'"><strong>'+(checked?'Источники давно не проверялись':'Точное время проверки неизвестно')+'</strong>Перед занятиями сверь расписание с официальными источниками.</div>';
  }
  if(activeNotices.some(n=>n.date===selected||n.lesson_dates?.includes(selected)||(!n.date&&!n.lesson_dates?.length)))banner+='<div class="alert"><strong>Есть изменения, требующие проверки</strong>Сверь их с официальным источником в разделе ниже расписания.</div>';
  if(refreshError&&available)banner='<div class="alert"><strong>Не удалось обновить расписание</strong>Показана последняя сохранённая версия. Проверь подключение и попробуй снова.</div>'+banner;
@@ -116,7 +116,7 @@ export function renderScheduleView({schedule,index,selected,calendarSubject,refr
  for(const [id,label,verified] of [['tableSource','Таблица ИГН',tableVerified],['vkSource','Деканат ВКонтакте',vkVerified]]){
   const link=$(id);
   link.querySelector('.source-check').toggleAttribute('hidden',!verified);
-  link.setAttribute('aria-label',verified?label+', источник проверен':label);
+  link.setAttribute('aria-label',verified?label+(freshness==='fresh'?', источник проверен':', последняя проверка устарела или её время неизвестно'):label);
  }
  const tags=[];
  if(!available)tags.push('<span class="source-tag bad">Расписание недоступно</span>');
