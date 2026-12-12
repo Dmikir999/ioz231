@@ -37,9 +37,7 @@ let monthMode='short';
 try{if(localStorage.getItem('ioz231:calendarMode')==='long')monthMode='long'}catch{}
 const detailed=()=>monthMode==='long';
  const nativeView=nativePicker($('viewToggle'),'nativeViewPicker','Вид календаря',[['short','Компактный'],['long','Подробный']],value=>chooseMonthMode(value));
- const nativeSubject=nativePicker($('calendarSubjectToggle'),'nativeSubjectPicker','Фильтр по предметам',[['','Все предметы']],()=>subjectFilter.applyNativeSelection());
  if(nativeView)nativeView.value=monthMode;
- if(nativeSubject)nativeSubject.addEventListener('pointerdown',()=>dismissSubjectHint(),{passive:true});
 
 function setViewMenu(open,focus=false){if(open)setSubjectStripOpen(false);$('monthModes').hidden=!open;$('viewToggle').setAttribute('aria-expanded',String(open));if(focus)$('viewToggle').focus({preventScroll:true})}
 $('viewToggle').onclick=()=>setViewMenu($('monthModes').hidden);
@@ -80,7 +78,7 @@ function updateCalendarControls(){
 }
 
 const subjectFilter=createSubjectFilter({
- $, nativeSubject, getIndex:()=>index, getSubject:()=>calendarSubject,
+ $, getIndex:()=>index, getSubject:()=>calendarSubject,
  setSubject:value=>{calendarSubject=value}, onOpen:()=>setViewMenu(false),
  onSelectionChange:()=>{
   const oldHeight=measureLessonHeight(),changed=render();
@@ -89,7 +87,6 @@ const subjectFilter=createSubjectFilter({
 });
 function chooseCalendarSubject(value){subjectFilter.chooseCalendarSubject(value)}
 function setSubjectStripOpen(open){subjectFilter.setSubjectStripOpen(open)}
-function dismissSubjectHint(){subjectFilter.dismissSubjectHint()}
 const { refreshCalendarSubject, syncSubjectHint }=subjectFilter;
 const { makeDateButton, updateDateButton } = createDayButtons({
  getSelected:()=>selected, getSubject:()=>calendarSubject, selectDate,

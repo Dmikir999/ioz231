@@ -1613,7 +1613,7 @@ header.schedule-header .group-toggle svg{width:22px;height:22px}
 header.schedule-header::before,header.schedule-header .view-picker,header.schedule-header #calendarSubjectToggle{grid-row:1;align-self:center}
 header.schedule-header .appname{grid-column:1/-1;grid-row:2;margin:var(--space-4) 0 0}
 header.schedule-header .group{grid-column:1/-1;grid-row:3;margin:0}
-header.schedule-header .calendar-subject-strip{grid-row:1;top:calc(100% + 6px)}
+header.schedule-header .calendar-subject-strip{grid-row:1 / 2;top:calc(var(--header-action-height) + 6px)}
 header.schedule-header .subject-hint{grid-row:1 / 2;top:calc(var(--header-action-height) + 14px)}
 header.schedule-header .group-toggle:active{background:var(--control-pressed)}
 @media(hover:hover) and (pointer:fine){header.schedule-header .group-toggle:hover{background:var(--control-hover)}}
