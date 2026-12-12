@@ -65,6 +65,8 @@ jobs:
           node-version: '22'
       - name: Проверить источники
         env:
+          VK_HYBRID_LIVE: ${{ vars.VK_HYBRID_DISABLED == '1' && '0' || '1' }}
+          CLOUD_RU_API_KEY: ${{ vars.VK_HYBRID_DISABLED != '1' && secrets.CLOUD_RU_API_KEY || '' }}
           VK_TOKEN: ${{ secrets.VK_TOKEN }}
           XLSX_DIRECT_URL: ${{ secrets.XLSX_DIRECT_URL }}
           FORCE_SNAPSHOT: ${{ github.event_name == 'workflow_dispatch' && !inputs.recovery_id && '1' || '0' }}
@@ -93,6 +95,7 @@ jobs:
           git config user.name "ioz231-bot"
           git config user.email "ioz231-bot@users.noreply.github.com"
           git add docs/schedule.json data/base.json data/posts.json docs/schedules data/groups
+          if [ -f data/vk-approvals.json ]; then git add data/vk-approvals.json; fi
           if ! git diff --cached --quiet; then
             git commit -m "Автообновление расписания ИОЗ-231"
             git push origin HEAD:refs/heads/main

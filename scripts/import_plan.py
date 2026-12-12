@@ -73,6 +73,7 @@ class WallCheck:
     originals: tuple | list = ()
     looked_up: tuple | list = ()
     transport_checked: bool | None = None
+    approvals: tuple = ()
 
 
 def compatible_schedule(semester, old, *, context=DEFAULT_CONTEXT):
@@ -163,6 +164,7 @@ def verified_plan(previous, semester, excel, wall, excel_history, clock, force):
             excel_history=excel_history,
             neighbor=excel.neighbor,
             context=context,
+            approvals=wall.approvals,
         )
         return result, notices, links, changes, outcomes
 
