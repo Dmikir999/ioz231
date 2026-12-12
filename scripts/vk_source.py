@@ -176,6 +176,30 @@ TARGET_COHORT = GROUP[:-1]
 COHORT_TOKEN = re.compile(r'(?<![А-ЯЁA-Z0-9])ИОЗ[ _‐‑–—−-]*23(?![А-ЯЁA-Z0-9.]|[-–—]\d)', re.I)
 
 
+# Explicit recruitment notices with decorative photos are not timetable
+# bulletins. Keep documents, forwards, empty captions and mixed subjects
+# on review; never use this filter to discard an earlier accepted change.
+RECRUITMENT_HEADER = re.compile(
+    r'^[\s❗‼️⚠️]*(?:(?:СРОЧНАЯ\s+)?ВАКАНСИ[ЯИ]\s+ДЛЯ\s+(?:СТУДЕНТОВ|ВЫПУСКНИКОВ)'
+    r'|ИНФОРМАЦИЯ\s+О\s+ТРУДОУСТРОЙСТВЕ\s+ДЛЯ\s+(?:СТУДЕНТОВ|ОБУЧАЮЩИХСЯ))\b', re.I)
+POSSIBLE_LESSON_CONTENT = re.compile(
+    r'расписани|заняти|лекци|семинар|аудитори|отмен|перенос|перен[её]с|замен|вместо|не\s+буд[еу]т'
+    r'|(?<!\w)пар(?:а|ы|у|е|ой|ам|ах)(?!\w)|(?:\bауд\.\s*\d)', re.I)
+
+
+def clearly_unrelated_photo(post):
+    text = post.get('text') or ''
+    attachments = post.get('attachments') or []
+    return bool(
+        not post.get('copy_history') and attachments
+        and all(isinstance(item, dict) and item.get('type') == 'photo' for item in attachments)
+        and RECRUITMENT_HEADER.match(text)
+        and not POSSIBLE_LESSON_CONTENT.search(text)
+        and not TIMETABLE_CHANGE.search(text)
+        and not EXPLICIT_GROUP.search(text)
+    )
+
+
 def uncertain_scope(post, periods, *, context=DEFAULT_CONTEXT):
     text = ' '.join(post.get('text','').split())
     if not in_semester(post, periods):
@@ -241,6 +265,15 @@ def sync_history(previous, recent, lookup, periods, *, applied_links=(), context
             stale_warnings.append(f'Публикация VK №{ident}: старая версия проигнорирована; сохранена последняя известная правка.')
             continue
         if not context.mentions(post['text']):
+            # Reclassify only fresh or already unresolved recruitment notices.
+            # A changed previously relevant post still follows the normal guards.
+            if (clearly_unrelated_photo(post)
+                    and (not old or old.get('state') in ('attachment_review', 'irrelevant'))
+                    and post_url(post) not in applied_links
+                    and not (old and old.get('retain_applied'))):
+                if old:
+                    known[ident] = {**snapshot(post), 'state': 'irrelevant'}
+                continue
             review_state = ('attachment_review' if has_external_content(post) and in_semester(post,periods)
                             else 'scope_review' if uncertain_scope(post, periods, context=context) else None)
             if review_state:

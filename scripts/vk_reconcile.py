@@ -400,6 +400,7 @@ class TransferEvidence:
     previous_schedule: list | tuple
     timeline: list | tuple
     announced_at: int | float | None
+    neighbor: list | tuple = ()
 
 
 def inferred_source_times(op, rows, expected_count, *, context=DEFAULT_CONTEXT):
@@ -436,6 +437,102 @@ def prior_transfer_times(op, destination_times, evidence, url, *, context=DEFAUL
     return []
 
 
+def late_calendar_snapshot(timeline, announced_at):
+    """The first verified observation is after the bulletin, not a pre-change baseline."""
+    if not timeline or announced_at is None:
+        return None
+    stamps = [stamp for stamp, _ in timeline]
+    if stamps != sorted(set(stamps)) or stamps[0] <= announced_at:
+        return None
+    return timeline[-1][1]
+
+
+def verify_late_calendar_transfer(entries, op, matches, destination_times, room, url, evidence, *, context=DEFAULT_CONTEXT):
+    """Verify calendar facts without claiming a historically proven row identity.
+
+    An explicit transfer says that the original class must not take place at
+    the old date. If the matching destination is already present, preserve
+    its identity. A retained source is cancelled only with independent
+    scope corroboration from another group's current verified workbook rows.
+    """
+    snapshot = late_calendar_snapshot(evidence.timeline, evidence.announced_at)
+    source, destination = op['source_date'], op['destination_date']
+    if (snapshot is None or not source or not destination or source == destination
+            or not destination_times or len(op['teachers']) != 1
+            or op.get('subgroup') or op.get('compensatory')
+            or len(op.get('source_dates', [])) != 1 or len(op.get('destination_dates', [])) != 1):
+        return None
+    if len(op['groups']) > 1 and len(destination_times) > 1:
+        return None
+    if len(op['groups']) > 1 and not op.get('kind'):
+        return None
+    done = sorted(target_rows(entries, op, destination, destination_times, context=context),
+                  key=lambda row: row['time'])
+    observed = sorted(target_rows(snapshot, op, destination, destination_times, context=context),
+                      key=lambda row: row['time'])
+    if ([row['time'] for row in done] != destination_times or done != observed
+            or len({lesson_identity(row) for row in done}) != 1
+            or any(row.get('parallel_id') or row.get('changed') or
+                   row.get('end') != context.ends.get(row['time']) or
+                   (room and row.get('room') != room) for row in done)):
+        return None
+    if any(row not in done and row.get('group') == context.group
+           and row['date'] == destination and row['time'] in destination_times
+           and not row.get('cancelled') for row in entries):
+        return None
+    before = slots(op, 'source', context=context)
+    observed_source = target_rows(snapshot, op, source, before, context=context)
+    if sorted(matches, key=lambda row: row['id']) != sorted(observed_source, key=lambda row: row['id']):
+        return None
+    if matches:
+        # The bulletin explicitly removes the original occurrence. A late
+        # same-group snapshot alone is insufficient; corroborate the shared
+        # announcement against the other named group's actual timetable.
+        if (len(matches) != 1 or len(done) != 1 or not room
+                or op.get('kind') not in ('lecture', 'practice')
+                or len(op['groups']) < 2 or not evidence.neighbor):
+            return None
+        original, replacement = matches[0], done[0]
+        if (original.get('changed') or original.get('parallel_id') or original.get('subgroup')
+                or original.get('end') != context.ends.get(original['time'])
+                or not same_lesson(original, replacement)):
+            return None
+        peer_groups = {row.get('group') for row in evidence.neighbor}
+        if len(peer_groups) != 1:
+            return None
+        peer = next(iter(peer_groups))
+        if peer == context.group or peer not in op['groups']:
+            return None
+        peer_old = target_rows(evidence.neighbor, op, source, before, group=peer, context=context)
+        peer_new = target_rows(evidence.neighbor, op, destination, [], group=peer, context=context)
+        if len(peer_old) != 1 or len(peer_new) != 1:
+            return None
+        pold, pnew = peer_old[0], peer_new[0]
+        if (any(row.get('changed') or row.get('parallel_id') or row.get('subgroup')
+                or row.get('end') != context.ends.get(row['time']) for row in (pold,pnew))
+                or lesson_identity(pold)[1:] != lesson_identity(original)[1:]
+                or lesson_identity(pnew)[1:] != lesson_identity(replacement)[1:]
+                or pnew.get('room') != room):
+            return None
+        if op['kind'] == 'lecture':
+            if (pold['time'],pnew['time']) != (original['time'],replacement['time']):
+                return None
+        elif (not op.get('allocation_detail') or pold['time'] == original['time']
+              or pnew['time'] == replacement['time']):
+            return None
+        if any(row not in (pold,pnew) and not row.get('cancelled')
+               and ((row['date'],row['time']) in ((pold['date'],pold['time']),
+                                                    (pnew['date'],pnew['time'])))
+               for row in evidence.neighbor):
+            return None
+        # No claim that the destination row originated from this source row.
+        # Only the uniquely scoped original occurrence is explicitly cancelled.
+        original.update(cancelled=True, changed=True, change_url=url)
+        return 1, 'Исходная пара снята по общему объявлению; новая подтверждена расписаниями групп'
+    # Verify only the calendar state, not the historical row identity.
+    return 0, 'Календарь соответствует переносу; история исходной пары не установлена'
+
+
 def apply_transfer(entries, op, matches, source_times, destination_times, room, url, evidence, *, context=DEFAULT_CONTEXT):
     source, destination = op['source_date'], op['destination_date']
     if not destination_times or not destination:
@@ -451,6 +548,9 @@ def apply_transfer(entries, op, matches, source_times, destination_times, room, 
         if not source_times and op['teachers']:
             source_times = prior_transfer_times(op, destination_times, evidence, url, context=context)
         if not source_times or len(source_times) != len(destination_times) or not op['teachers']:
+            verified = verify_late_calendar_transfer(entries, op, matches, destination_times, room, url, evidence, context=context)
+            if verified is not None:
+                return verified
             raise ValueError('Исходное занятие не найдено')
         done = target_rows(entries, op, destination, destination_times, context=context)
         if (
@@ -491,6 +591,9 @@ def apply_transfer(entries, op, matches, source_times, destination_times, room, 
                 evidence.announced_at,
             context=context)
         if not confirmed:
+            verified = verify_late_calendar_transfer(entries, op, matches, destination_times, room, url, evidence, context=context)
+            if verified is not None:
+                return verified
             raise ValueError(
                 'Занятие на новой дате найдено, но его связь с исходной парой не подтверждена историей Excel или календаря'
             )
@@ -512,6 +615,9 @@ def apply_transfer(entries, op, matches, source_times, destination_times, room, 
         evidence.previous_schedule,
             context=context):
         return 2, 'Появление новой пары подтверждено историей Excel; исходная снята по объявлению'
+    verified = verify_late_calendar_transfer(entries, op, matches, destination_times, room, url, evidence, context=context)
+    if verified is not None:
+        return verified
     if (
         len(matches) != len(destination_times)
         or len({e['time'] for e in matches}) != len(matches)
@@ -643,7 +749,7 @@ def confirm_undated_slots(entries, op, url, timeline, announced_at, *, context=D
 
 
 def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),previous_schedule=(),
-                      excel_history=(),announced_at=None, context=DEFAULT_CONTEXT):
+                      excel_history=(),announced_at=None, neighbor=(), context=DEFAULT_CONTEXT):
     # Do not mutate an ordinary lesson when the bulletin identifies compensation.
     if op.get('compensatory') or re.search(r'\b(?:компенсационн\w+|восстановительн\w+)\s+(?:заняти\w+|лекци\w+|пар[аы]|практик\w+|семинар\w+)', op.get('text',''), re.I):
         raise ValueError('Компенсационное занятие требует отдельного подтверждения в Excel')
@@ -726,8 +832,14 @@ def resolve_operation(entries, op: Operation, url, periods,*,previous_base=(),pr
     if not source:raise ValueError('Исходная дата отсутствует')
     matches=target_rows(entries,op,source,a, context=context)
     if typ == 'transfer':
-        evidence = TransferEvidence(previous_base, previous_schedule, excel_history, announced_at)
+        evidence = TransferEvidence(previous_base, previous_schedule, excel_history, announced_at, neighbor)
         return apply_transfer(entries, op, matches, a, b, room, url, evidence, context=context)
+    if typ == 'cancel' and not matches and op['teachers'] and op['groups'] == [context.group]:
+        snapshot = late_calendar_snapshot(excel_history, announced_at)
+        if snapshot is not None and not target_rows(snapshot, op, source, a, context=context):
+            # A complete late workbook already lacks the explicitly cancelled
+            # class. This verifies absence, not the historical cancellation.
+            return 0, 'Отменённое занятие отсутствует в проверенном Excel'
     return apply_room_or_cancellation(matches, op, a, room, url, context=context)
 
 
@@ -880,7 +992,7 @@ def reconcile(entries, post, periods=None, *, previous_base=(), previous_schedul
     for op in (item for original in target for item in expand_explicit_cancellation(original)):
         try:
             n,reason=resolve_operation(trial,op,url,periods,previous_base=previous_base,previous_schedule=previous_schedule,
-                                       excel_history=excel_history,announced_at=announced_at, context=context)
+                                       excel_history=excel_history,announced_at=announced_at, neighbor=neighbor, context=context)
             report.append({'type':op['type'],'status':'applicable' if n else 'confirmed','affected':n,'reason':reason})
         except ValueError as exc:
             failed = True

@@ -71,7 +71,7 @@ def plan_groups(root, config, source, periods, now, blob, primary_wall, *, force
                     raise ValueError('No compatible group baseline') from None
                 entries = validate_entries(base['entries'], periods, group=group)
                 context = GroupContext(group, {int(n):tuple(v) for n,v in base.get('pairs', {}).items()})
-            peer = primary_entries if live and group == 'ИОЗ-232' else []
+            peer = primary_entries if live else []
             excel = ExcelCheck(entries, live, pending, [], errors, peer, hashlib.sha256(blob).hexdigest() if live else None)
             previous = PreviousSnapshots(base, posts, old, context)
             known = previous.known_posts
