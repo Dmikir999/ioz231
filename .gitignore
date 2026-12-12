@@ -1,3 +1,4 @@
 .vk-ai/
 __pycache__/
 .vk-cloud/
+.hybrid-audit/

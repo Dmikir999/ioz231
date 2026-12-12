@@ -1,13 +1,14 @@
 name: VK hybrid shadow
 on:
-  push:
-    branches: [experiment/hybrid-live-231]
-    paths: ['.github/workflows/hybrid-vk.yml', 'scripts/vk_hybrid.py']
+  workflow_dispatch:
+  schedule:
+    - cron: '17 7,14 * * *'
 permissions:
   contents: read
 concurrency: vk-hybrid-shadow
 jobs:
   shadow:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -26,14 +27,6 @@ jobs:
         env:
           VK_TOKEN: ${{ secrets.VK_TOKEN }}
         run: python -m scripts.vk_hybrid fetch "$RUNNER_TEMP/feed.json"
-      - name: Check pseudonym order
-        run: |
-          python - <<'PYTHON'
-          import json, os, re
-          for p in json.load(open(os.environ["RUNNER_TEMP"] + "/feed.json")):
-              if p["id"] == 20526:
-                  print("SUMMARY tags", p["id"], re.findall(r'\bT\d+\b',p["prepared"][0]["text"]))
-          PYTHON
       - name: Compare independent extraction without publishing
         env:
           CLOUD_RU_API_KEY: ${{ secrets.CLOUD_RU_API_KEY }}
