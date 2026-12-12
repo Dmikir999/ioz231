@@ -1,13 +1,16 @@
-name: Live VK approval smoke
+name: VK hybrid shadow
 on:
-  push:
-    branches: [feature/vk-live-approval]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 7,14 * * *'
 permissions:
   contents: read
+concurrency: vk-hybrid-shadow
 jobs:
-  smoke:
+  shadow:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -15,22 +18,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Validate two synthetic cases with real model, no schedule writes
+      - uses: actions/cache@v4
+        with:
+          path: .hybrid-audit
+          key: hybrid-v1-${{ github.run_id }}
+          restore-keys: hybrid-v1-
+      - name: Read and mask public VK announcements
+        env:
+          VK_TOKEN: ${{ secrets.VK_TOKEN }}
+        run: python -m scripts.vk_hybrid fetch "$RUNNER_TEMP/feed.json"
+      - name: Compare independent extraction without publishing
         env:
           CLOUD_RU_API_KEY: ${{ secrets.CLOUD_RU_API_KEY }}
-        run: |
-          PYTHONPATH=tests python -u - <<'PY'
-          from test_vk_live import ORDERED, RELATIVE, lessons, apply_verified_changes, approvals
-          from scripts.vk_cloudru import CloudReader
-          from scripts.vk_hybrid import validate
-          class Trace(CloudReader):
-              def complete(self, *args):
-                  obj = super().complete(*args)
-                  print('SUMMARY masked', validate(obj['rows']))
-                  return obj
-          for post, days in [(ORDERED,['2026-03-04','2026-04-29']),(RELATIVE,['2026-12-09'])]:
-              reader=Trace()
-              proof=approvals([post],{},reader)
-              result, notices, urls=apply_verified_changes(lessons(*days),[post],approvals=proof)
-              print('SUMMARY',post['id'],reader.calls,reader.last,len(proof),len(urls),len(notices))
-          PY
+        run: python -u -m scripts.vk_hybrid compare "$RUNNER_TEMP/feed.json"
+
+      - name: Save separate sources and frozen predictions
+        if: always() && hashFiles('holdout-report/sources.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: vk-holdout-${{ github.run_id }}-${{ github.run_attempt }}
+          path: holdout-report/
+          retention-days: 90
