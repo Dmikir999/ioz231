@@ -150,3 +150,78 @@ test('quiet background checks announce failures and recovery without measuring h
  view.finish(true,false);
  assert.equal(elements.refreshStatus.textContent,'Расписание обновлено');
 });
+
+test('conditional refresh reuses only the exact snapshot and handles recovery',async t=>{
+ const {fetchSchedule}=await import('../docs/assets/data.mjs');
+ const {createScheduleLoader}=await import('../docs/assets/schedule-loader.mjs');
+ for(const [key,value] of Object.entries({document:{getElementById:()=>null},location:{protocol:'https:'}})){
+  const descriptor=Object.getOwnPropertyDescriptor(globalThis,key);
+  globalThis[key]=value;
+  t.after(()=>descriptor?Object.defineProperty(globalThis,key,descriptor):delete globalThis[key]);
+ }
+ const replies=[new Response(JSON.stringify(data),{headers:{etag:'"a"'}}),
+  new Response(null,{status:304}),new Response(null,{status:304}),
+  new Response(null,{status:304}),new Response(null,{status:304})];
+ const seen=[];
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  seen.push(options.headers['If-None-Match']);
+  assert.equal(options.cache,'no-store');
+  return replies.shift();
+ });
+ let current=structuredClone(data),error=false,renders=0;
+ const loader=createScheduleLoader({getSchedule:()=>current,getRefreshError:()=>error,
+  setRefreshError:v=>error=v,setSchedule:()=>assert.fail('snapshot replaced'),
+  view:{start(){},finish(){},updated(){renders++;return ()=>{}}}});
+ assert.equal(await loader.load(),true);
+ assert.equal(await loader.load({background:true}),true);
+ assert.equal(renders,0);
+ error=true;
+ assert.equal(await loader.load(),true);
+ assert.equal(error,false);
+ assert.equal(renders,1);
+ await assert.rejects(fetchSchedule(data.group,structuredClone(current)),/HTTP 304/);
+ await assert.rejects(fetchSchedule('ИОЗ-232',current),/HTTP 304/);
+ assert.deepEqual(seen,[undefined,'"a"','"a"',undefined,undefined]);
+});
+
+test('invalidating a pending group cancels its request without reporting a failure',async()=>{
+ const {createScheduleLoader}=await import('../docs/assets/schedule-loader.mjs');
+ let aborted=false;
+ const loader=createScheduleLoader({view:{start(){}},getSchedule:()=>null,getRefreshError:()=>false,
+  request:(_,current,signal)=>new Promise((resolve,reject)=>{
+   signal.addEventListener('abort',()=>{aborted=true;reject(signal.reason)});
+  })});
+ const flight=loader.load();
+ loader.invalidate();
+ assert.equal(await flight,false);
+ assert.equal(aborted,true);
+ assert.equal(loader.isLoading(),false);
+});
+
+test('offline shell handles network and server failures without intercepting schedules',async()=>{
+ const vm=await import('node:vm');
+ const scope='https://example.test/ioz231/';
+ const handlers={};
+ const shell=new Response('saved app');
+ const source=fs.readFileSync(new URL('../docs/sw.js',import.meta.url),'utf8')
+  .replace('__SHELL__',JSON.stringify(['./index.html','./assets/build/styles.css']));
+ let status=503;
+ vm.runInNewContext(source,{
+  self:{registration:{scope},addEventListener:(type,fn)=>handlers[type]=fn},URL,Response,
+  caches:{open:async()=>({match:async()=>shell})},
+  fetch:async()=>{if(!status)throw Error('offline');return new Response('network',{status})}
+ });
+ const visit=(path,mode='navigate')=>{
+  let reply;
+  handlers.fetch({request:{method:'GET',mode,url:scope+path},respondWith:p=>reply=p});
+  return reply;
+ };
+ assert.equal(await visit(''),shell);
+ status=0;
+ assert.equal(await visit('index.html?v=2'),shell);
+ assert.equal(await visit('assets/build/styles.css','cors'),shell);
+ assert.equal(visit('schedule.json?v=2','cors'),undefined);
+ assert.equal(visit('index.html?interface=2','cors'),undefined);
+ status=200;
+ assert.equal(await (await visit('')).text(),'network');
+});

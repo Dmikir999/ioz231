@@ -13,6 +13,7 @@ SITE = ROOT / '_site'
 def build():
     files = sorted(p for p in DOCS.rglob('*') if p.is_file() and p.name != 'schedule.json' and p.parent != DOCS / 'schedules')
     digest = hashlib.sha256()
+    digest.update(Path(__file__).read_bytes())
     for path in files:
         digest.update(str(path.relative_to(DOCS)).encode())
         digest.update(b'\0')
@@ -27,7 +28,16 @@ def build():
     index = SITE / 'index.html'
     html = index.read_text(encoding='utf-8')
     html = html.replace('name="app-build" content="dev"', f'name="app-build" content="{version}"')
-    html = html.replace('./assets/styles.css', f'./assets/{version}/styles.css')
+    # Match the exact cache key used by the offline shell, including on cold reload.
+    html = re.sub(r'\./assets/styles\.css(?:\?v=[^"\s<>]+)?(?=")', f'./assets/{version}/styles.css', html)
+    install = SITE / 'mgpu-install.js'
+    if install.exists():
+        install.write_text(install.read_text(encoding='utf-8').replace(
+            './assets/install-art.svg', f'./assets/{version}/install-art.svg'), encoding='utf-8')
+    # Discover the module graph while parsing the head, before the entry point arrives.
+    hints = [f'<link rel="modulepreload" href="./assets/{version}/{module.name}">'
+             for module in sorted(versioned.glob('*.mjs'))]
+    html = html.replace('</head>', '\n'.join(hints) + '\n</head>', 1)
     html = html.replace('./assets/app.mjs', f'./assets/{version}/app.mjs')
     html = re.sub(r'\./mgpu-install\.js(?:\?v=[^"\s<>]+)?(?=")', f'./mgpu-install.js?v={version}', html)
     index.write_text(html, encoding='utf-8')

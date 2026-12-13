@@ -43,3 +43,20 @@ class OfflineBuildTests(unittest.TestCase):
                 scripts = [p for p in shell if p.startswith('./mgpu-install.js?v=')]
                 self.assertEqual(len(scripts), 1)
                 self.assertIn(f'src="{scripts[0]}"', (site / 'index.html').read_text())
+
+    def test_exact_offline_urls_and_startup_budget(self):
+        import re
+        with tempfile.TemporaryDirectory() as temp:
+            site = Path(temp) / 'site'
+            with patch.object(build_site, 'SITE', site):
+                build_site.build()
+            html = (site / 'index.html').read_text()
+            shell = json.loads(re.search(r'const SHELL=(.*);', (site / 'sw.js').read_text())[1])
+            urls = re.findall(r'(?:href|src)="(\./assets/[^"]+)"', html)
+            self.assertTrue(any(url.endswith('/styles.css') for url in urls))
+            self.assertTrue(set(urls).issubset(shell))
+            self.assertFalse(any('schedule.json' in url or '/schedules/' in url for url in shell))
+            install = (site / 'mgpu-install.js').read_text()
+            self.assertLess(len(install.encode()), 40000)
+            for asset in ('install-art.svg', 'icon-512.png'):
+                self.assertTrue(any(asset in url and url in install for url in shell))

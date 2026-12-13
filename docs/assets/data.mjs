@@ -36,16 +36,35 @@ function usableSchedule(value,group=DEFAULT_GROUP){
 }
 function readScheduleCache(group=DEFAULT_GROUP){try{if(!groupInfo(group))return null;const value=JSON.parse(localStorage.getItem(cacheKey(group))||'null');return usableSchedule(value,group)?value:null}catch{return null}}
 function writeScheduleCache(value,group=DEFAULT_GROUP){if(!usableSchedule(value,group))return;try{localStorage.setItem(cacheKey(group),JSON.stringify(value))}catch{}}
-async function fetchSchedule(group=DEFAULT_GROUP){
+// Keep validators tied to the exact in-memory snapshot, never to the group alone.
+// A reload or a discarded response therefore always requires a full first fetch.
+const validators=new WeakMap();
+async function fetchSchedule(group=DEFAULT_GROUP,current=null,signal){
  const info=groupInfo(group);if(!info)throw Error('Unknown group');
  const embedded=document.getElementById('embedded-data');
  if(group===DEFAULT_GROUP&&location.protocol==='file:'&&embedded)return JSON.parse(embedded.textContent);
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+ const abort=()=>controller.abort();
+ if(signal?.aborted)abort();
+ else signal?.addEventListener('abort',abort,{once:true});
  try{
-  const response=await fetch(info.path+'?v='+Date.now(),{cache:'no-store',signal:controller.signal});
+  const etag=current?.group===group && validators.get(current);
+  const headers=etag?{'If-None-Match':etag}:{};
+  const response=await fetch(info.path+'?v='+Date.now(),{cache:'no-store',headers,signal:controller.signal});
+  if(response.status===304 && etag)return current;
   if(!response.ok)throw Error('HTTP '+response.status);
-  return await response.json();
- }finally{clearTimeout(timeout)}
+  const next=await response.json();
+  const tag=response.headers.get('etag');
+  if(tag && next?.group===group){
+   // A warm start may already have identical validated data from local storage.
+   if(current?.status==='ok' && current.group===group && sameSchedule(next,current)){
+    validators.set(current,tag);
+    return current;
+   }
+   validators.set(next,tag);
+  }
+  return next;
+ }finally{clearTimeout(timeout);signal?.removeEventListener('abort',abort)}
 }
 
 // Only compare authoritative snapshot timestamps when both are available.
@@ -54,6 +73,7 @@ function isOlderSchedule(next,current){
  return validStamp(a)&&validStamp(b)&&Date.parse(a)<Date.parse(b);
 }
 function sameSchedule(next,current){
+ if(next===current)return true;
  return JSON.stringify(next)===JSON.stringify(current);
 }
 
