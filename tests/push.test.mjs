@@ -212,3 +212,22 @@ test('stale publication holds queued work until a verified update',async()=>{
  await ingest(env,group,d,fresh);await drain(env,fresh);
  await deliver(env,queue[1],send,fresh);assert.equal(accepted,1);
 });
+
+test('Apple Web Push omits Topic for diagnostics and changes, other providers retain it',async()=>{
+ const {privateKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+ const env={VAPID:JSON.stringify(privateKey.export({format:'jwk'}))};
+ for(const tag of ['mgpu-test','a'.repeat(43)]){
+  for(const url of ['https://web.push.apple.com/isolated-test',sub.endpoint]){
+   const packet={tag,body:'local only'};
+   const result=await send(env,{...sub,endpoint:url},packet,300,async(_,options)=>{
+    const headers=new Headers(options.headers);
+    assert.equal(headers.get('Topic'),url===sub.endpoint?tag.slice(0,32):null);
+    assert.equal(headers.get('Content-Encoding'),'aes128gcm');
+    assert.equal(headers.get('TTL'),'300');
+    return new Response(null,{status:201});
+   });
+   assert.equal(packet.tag,tag);
+   assert.equal(result.status,201);
+  }
+ }
+});

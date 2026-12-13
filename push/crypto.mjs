@@ -52,7 +52,10 @@ export async function send(env,sub,packet,ttl,transport=fetch){
   headers:{Authorization:'vapid t='+token+'.'+sig+', k='+env.PUBLIC_KEY,
    'Content-Type':'application/octet-stream','Content-Encoding':'aes128gcm',
    TTL:String(Math.min(86400,Math.max(0,Math.floor(ttl)))),Urgency:packet.urgent?'high':'normal',
-   Topic:packet.tag.slice(0,32)},body:await seal(sub.keys,packet)});
+   // Apple rejected the optional collapse topic with BadWebPushTopic.
+   // Keep the notification tag inside the encrypted payload for local deduplication.
+   ...(url.hostname==='web.push.apple.com'?{}:{Topic:packet.tag.slice(0,32)})},
+  body:await seal(sub.keys,packet)});
  await res.body?.cancel();
  return {status:res.status,retry:res.headers.get('Retry-After')};
 }
