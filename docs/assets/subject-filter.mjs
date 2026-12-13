@@ -26,9 +26,18 @@ export function createSubjectFilter({ $, getIndex, getSubject, setSubject, onOpe
   toggle.setAttribute('aria-label',(open?'Скрыть фильтр по предметам':'Показать фильтр по предметам')+(getSubject()?'. '+toggle.title:''));
  }
  const subjectHintKey='ioz231:subjectFilterCoachSeen:v1';
- let subjectHintSeen=false,subjectHintVisible=false;
- try{subjectHintSeen=localStorage.getItem(subjectHintKey)==='1'}catch{}
- function markSubjectHintSeen(){subjectHintSeen=true;try{localStorage.setItem(subjectHintKey,'1')}catch{}}
+ let subjectVisitRecorded=false,subjectHintVisible=false;
+ // Count only the first render with subjects per page load, including cached schedules.
+ function isSecondVisit(){
+  if(subjectVisitRecorded)return false;
+  subjectVisitRecorded=true;
+  try{
+   const state=localStorage.getItem(subjectHintKey);
+   if(state===null)localStorage.setItem(subjectHintKey,'visited');
+   return state==='visited';
+  }catch{return false}
+ }
+ function markSubjectHintSeen(){try{localStorage.setItem(subjectHintKey,'1')}catch{}}
  function dismissSubjectHint(){
   subjectHintVisible=false;markSubjectHintSeen();
   const hint=$('subjectHint'),toggle=$('calendarSubjectToggle');
@@ -38,7 +47,7 @@ export function createSubjectFilter({ $, getIndex, getSubject, setSubject, onOpe
  }
  function syncSubjectHint(hasSubjects){
   if(getSubject()||$('calendarSubjectStrip').dataset.open==='true'){if(subjectHintVisible)dismissSubjectHint();return}
-  if(!hasSubjects||subjectHintSeen||subjectHintVisible)return;
+  if(!hasSubjects||subjectHintVisible||!isSecondVisit())return;
   subjectHintVisible=true;markSubjectHintSeen();
   $('subjectHint').hidden=false;$('calendarSubjectFilter').dataset.coach='true';
   $('calendarSubjectToggle').setAttribute('aria-describedby','subjectHintCopy');

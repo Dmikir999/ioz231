@@ -1623,7 +1623,7 @@ header.schedule-header .subject-hint{grid-row:1 / 2;top:calc(var(--header-action
 header.schedule-header .group-toggle:active{background:var(--control-pressed)}
 @media(hover:hover) and (pointer:fine){header.schedule-header .group-toggle:hover{background:var(--control-hover)}}
 header.schedule-header .group-toggle:focus{outline:none}
-header.schedule-header .group-toggle:focus-visible:not([data-pointer-return]){background:var(--ink);color:var(--surface)}
+header.schedule-header .group-toggle:focus-visible:not([data-pointer-return]){outline:2px solid var(--focus-ink);outline-offset:2px}
 .group-picker button:focus-visible{outline:2px solid var(--focus-ink);outline-offset:2px}
 .group-picker:not([open]),.group-picker [hidden]{display:none!important}
 .group-picker{position:fixed;inset:0;width:100%;max-width:none;height:100%;max-height:none;height:100dvh;margin:0;border:0;border-radius:0;padding:0;background:var(--app-bg);color:var(--ink);box-sizing:border-box;overflow:auto;overscroll-behavior:contain}

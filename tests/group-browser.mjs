@@ -14,7 +14,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
  const browser=await engine.launch();
  try{
  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
- await ctx.addInitScript(()=>{localStorage.setItem('mgpu-install-opt-out-v1','1');localStorage.setItem('ioz231:subjectFilterCoachSeen:v1','1')});
+ await ctx.addInitScript(()=>{localStorage.setItem('mgpu-install-opt-out-v1','1')});
  const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  let fail=false,offline=false;
  // Synthetic responses deliberately isolate frontend behavior from network and real-data tests.
@@ -56,6 +56,8 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
  await page.locator('#groupList button[data-group]').click();await dialog.waitFor({state:'hidden'});
  assert.equal(await page.locator('#activeGroup').textContent(),groups[1]);
  assert.equal(await page.evaluate(()=>localStorage.getItem('mgpu:selectedGroup:v1')),groups[1]);
+ const hint=page.locator('#subjectHint');
+ assert.equal(await hint.isVisible(),false);
  await page.locator('#groupToggle').click();
  await dialog.waitFor({state:'visible'});
  const selected=page.locator('#groupList [aria-current=true]');
@@ -68,7 +70,15 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
  await page.keyboard.press(name==='webkit'&&process.platform==='darwin'?'Alt+Shift+Tab':'Shift+Tab');
  assert.equal(await page.evaluate(()=>document.activeElement?.id),'groupBack');
  assert.notEqual(await page.locator('#groupBack').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
- await page.locator('#groupBack').click();await dialog.waitFor({state:'hidden'});
+ await page.mouse.move(300,500);
+ await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+ await page.waitForFunction(()=>document.activeElement?.id==='groupToggle');
+ const focus=await page.locator('#groupToggle').evaluate(el=>{
+  const style=getComputedStyle(el);
+  return {background:style.backgroundColor,outline:style.outlineStyle};
+ });
+ assert.equal(focus.background,'rgb(255, 255, 255)');
+ assert.notEqual(focus.outline,'none');
  await page.locator('#groupToggle').click();
  fail=true;await page.locator('#groupList button[data-group]').nth(2).click();
  await page.waitForFunction(()=>document.querySelector('#groupStatus').textContent.includes('недоступно'));
@@ -76,8 +86,15 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
  assert.equal(await page.evaluate(()=>localStorage.getItem('mgpu:selectedGroup:v1')),groups[1]);
  fail=false;await page.locator('#groupList button[data-group]').nth(2).click();await dialog.waitFor({state:'hidden'});
  assert.equal(await page.locator('#activeGroup').textContent(),groups[2]);
+ assert.equal(await hint.isVisible(),false);
+ await page.reload();
+ await hint.waitFor({state:'visible',timeout:5000});
+ await page.locator('#subjectHintDismiss').click();
+ await hint.waitFor({state:'hidden'});
  await page.reload();await page.waitForFunction(()=>document.querySelector('#activeGroup').textContent==='ИЯЗ-231');
  assert.equal(await dialog.isVisible(),false);
+ await page.waitForSelector('#calendarSubjectList > *',{state:'attached'});
+ assert.equal(await hint.isVisible(),false);
  await page.locator('#groupToggle').click();await page.locator('#groupList button[data-group]').first().click();await dialog.waitFor({state:'hidden'});
  assert.equal(await page.locator('#activeGroup').textContent(),groups[0]);
  // Cached switching must succeed when the source becomes unavailable.
