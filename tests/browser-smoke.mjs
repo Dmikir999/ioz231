@@ -62,7 +62,9 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    await poster.waitFor();
    const dimensions=await poster.evaluate(async el=>{
     await el.decode();
-    const svg=new DOMParser().parseFromString(decodeURIComponent(el.src.slice('data:image/svg+xml,'.length)),'image/svg+xml');
+    const response=await fetch(el.currentSrc);
+    if(!response.ok)throw Error('Missing poster SVG: '+response.status);
+    const svg=new DOMParser().parseFromString(await response.text(),'image/svg+xml');
     if(svg.querySelector('parsererror'))throw Error('Invalid poster SVG');
     const images=svg.querySelectorAll('image');
     if(images.length!==2)throw Error('Poster must retain the photo and app icon');
