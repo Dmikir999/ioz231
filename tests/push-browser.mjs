@@ -102,12 +102,15 @@ try{
  await page.waitForFunction(()=>!localStorage['mgpu:push:v2']);
  assert.deepEqual(groups(),[]);
  assert.equal(await device(),false);
+ // Stop the revoked v2 document before provisioning a different, legacy installation.
+ // Its pending visibility/sync callbacks must not observe another profile's fixture.
+ await page.goto(new URL('/schedule.json',url).href);
  // A v1 installation has a single subscription different from its visible calendar.
  await page.evaluate(g=>{
   localStorage.permission='granted';localStorage.device='yes';
   localStorage['mgpu:push:v1']=JSON.stringify({owner:'a'.repeat(43),enabled:true,group:g});
  },c);
- await page.reload();await open();await wait(c,true);
+ await page.goto(url);await open();await wait(c,true);
  assert.deepEqual(groups(),[c]);
  assert.equal(await page.evaluate(()=>localStorage.getItem('mgpu:push:v1')),null);
  await page.evaluate(()=>window.hold=true);await bell(b).click();await wait(b,'mixed');
