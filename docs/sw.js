@@ -36,7 +36,14 @@ self.addEventListener('fetch',event=>{
    // Pages caches HTML for 10 minutes. Revalidate navigations so reopening the
    // installed app cannot undo an upgrade loaded via a versioned URL.
    try{response=await fetch(request,{cache:'no-cache'})}catch{}
-   if(response && response.status<500)return response;
+   if(response && response.status<500){
+    if(!response.ok)return response;
+    // Some mobile navigations still reuse fresh HTML from the previous release.
+    // Prefer this worker's verified shell only for a known, superseded build.
+    const html=await response.clone().text().catch(()=>'');
+    const version=html.match(/name="app-build" content="([a-f0-9]{16})"/)?.[1];
+    if(!version||version===BUILD||!await caches.has('ioz231-app-'+version))return response;
+   }
    const cached=await (await caches.open(CACHE)).match(indexURL);
    return cached||response||Response.error();
   })());
