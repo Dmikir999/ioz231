@@ -126,63 +126,80 @@ def prepare(post):
     return facts, base, arms, partial, relative_split(post, text) if not base else []
 
 
+class SchemaIssue(ValueError):
+    """Only locally defined, non-sensitive field codes may enter diagnostics."""
+
+
+FIELDS = ("kind", "date_from", "date_to", "pair_from", "pair_to", "teacher", "room", "group")
+
+
 def validate(rows):
     if not isinstance(rows, list) or len(rows) > 24:
-        raise ValueError("rows")
+        raise SchemaIssue("rows")
     for row in rows:
         if not isinstance(row, list) or len(row) != 8 or not isinstance(row[0], str) or row[0] not in KINDS:
-            raise ValueError("operation")
+            raise SchemaIssue("operation")
         for idx, values in enumerate(row[1:], 1):
             if not isinstance(values, list) or len(values) > 32:
-                raise ValueError("field")
+                raise SchemaIssue(FIELDS[idx] + "_list")
             for x in values:
                 if idx in (3, 4):
                     if type(x) is not int or not 1 <= x <= 8:
-                        raise ValueError("pair")
+                        raise SchemaIssue(FIELDS[idx])
                 elif not isinstance(x, str) or not re.fullmatch({
                     1:r"\d\d-\d\d", 2:r"\d\d-\d\d", 5:r"T\d{1,2}",
                     6:r"\d{3,5}[А-Яа-я]?", 7:r"[А-ЯЁA-Z]{2,12}-\d{2,3}(?:\.\d+)?[МмЗз]?"
                 }[idx], x):
-                    raise ValueError("value")
+                    raise SchemaIssue(FIELDS[idx])
             if len(set(values)) != len(values):
-                raise ValueError("duplicate field")
+                raise SchemaIssue(FIELDS[idx] + "_duplicate")
             if idx in (1, 2):
                 for value in values:
-                    date.fromisoformat('2000-' + value)
+                    try:
+                        date.fromisoformat('2000-' + value)
+                    except ValueError:
+                        raise SchemaIssue(FIELDS[idx] + "_calendar") from None
         if not row[7]:
-            raise ValueError("scope")
+            raise SchemaIssue("scope")
         row[7] = sorted(g.upper() for g in row[7])
         if len(set(row[7])) != len(row[7]):
-            raise ValueError("duplicate scope")
+            raise SchemaIssue("duplicate_scope")
     if len({json.dumps(row) for row in rows}) != len(rows):
-        raise ValueError("duplicate operation")
+        raise SchemaIssue("duplicate_operation")
     return rows
 
 
 def extract(reader, prompt, facts, tokens):
     answer = reader.complete(prompt, facts, tokens)
-    if hasattr(reader, "last"):
-        reader.last = "schema"
+    try:
+        rows = checked_rows(answer, facts.get("text", ""))
+    except SchemaIssue as exc:
+        if hasattr(reader, "last"):
+            reader.last = "schema_" + exc.args[0]
+        raise
+    return rows
+
+
+def checked_rows(answer, text):
     if not isinstance(answer, dict) or set(answer) != {"rows"}:
-        raise ValueError("envelope")
+        raise SchemaIssue("envelope")
     rows = validate(answer["rows"])
-    text = facts.get("text", "")
     if text:
         aliases = set(re.findall(r"\bT[1-9]\d?\b", text))
         rooms = set(re.findall(r"(?<!\d)\d{3,5}[А-Яа-я]?(?!\d)", text))
         subgroups = set(re.findall(r"(?<!\d)(\d{1,2})(?:-й|-я|-ой)?\s*подгрупп", text, re.I))
         subgroups.update(re.findall(r"подгрупп[а-я]*\s*№?\s*(\d{1,2})", text, re.I))
         for row in rows:
-            if not set(row[5]) <= aliases or not set(row[6]) <= rooms:
-                raise ValueError("evidence")
+            if not set(row[5]) <= aliases:
+                raise SchemaIssue("unknown_teacher")
+            if not set(row[6]) <= rooms:
+                raise SchemaIssue("unknown_room")
             for group in row[7]:
                 stem, dot, sub = group.partition('.')
                 if dot and sub not in subgroups:
-                    raise ValueError("subgroup")
+                    raise SchemaIssue("subgroup")
                 if not group_pattern(stem).search(text):
-                    raise ValueError("scope")
-    if hasattr(reader, "last"):
-        reader.last = "ok"
+                    raise SchemaIssue("scope")
     return rows
 
 
@@ -274,6 +291,15 @@ def select(posts, *, supported_only=False):
     return sorted(selected, key=lambda p: (not p["target"], -p["id"]))
 
 
+def prompt_variant(item):
+    facts, base, _, _, relative = item["prepared"]
+    text = facts["text"].casefold()
+    if (relative or len(base) > 1 or len(item["groups"]) > 1
+            or "подгрупп" in text or "вместо прошедш" in text):
+        return "guided"
+    return "base"
+
+
 def audit(posts, reader, cache, budget=20, *, pending=None, save=None):
     pending = {} if pending is None else pending
     failures = 0
@@ -290,7 +316,7 @@ def audit(posts, reader, cache, budget=20, *, pending=None, save=None):
             continue
         saved = (prior or {}).get("checkpoint", {})
         checkpoint = dict(saved) if isinstance(saved, dict) else {}
-        variant = "guided" if "вместо прошедш" in p["prepared"][0]["text"].lower() else "base"
+        variant = prompt_variant(p)
         before = reader.calls
         try:
             prompt = PROMPT + GUIDE if variant == "guided" else PROMPT

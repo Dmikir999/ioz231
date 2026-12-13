@@ -213,3 +213,42 @@ class ComparisonTests(unittest.TestCase):
             self.assertEqual(extract(Fake(expected), "", facts, 640), expected)
             if pid == 20523:
                 self.assertEqual(base,expected)
+
+class ServiceRecoveryTests(unittest.TestCase):
+    @patch.dict("os.environ", CLOUD_RU_API_KEY="test-only")
+    @patch("scripts.vk_cloudru.HTTPSConnection")
+    def test_persistent_rate_limit_does_not_spend_on_retry(self, conn):
+        response = conn.return_value.getresponse.return_value
+        response.status = 429
+        response.getheader.return_value = "1800"
+        state = {}
+        with patch("scripts.vk_meter.time.time",return_value=10):
+            with self.assertRaises(OSError):
+                CloudReader(Meter("shadow",state)).complete("test",{},10)
+        self.assertEqual(state["_not_before"],1810)
+        with patch("scripts.vk_meter.time.time",return_value=1809):
+            with self.assertRaises(QuotaExceeded):
+                CloudReader(Meter("shadow",state)).complete("test",{},10)
+        self.assertEqual(conn.return_value.request.call_count,1)
+        self.assertEqual(state["_usage"]["day"]["calls"],1)
+        with patch("scripts.vk_meter.time.time",return_value=1810):
+            Meter("shadow",state).reserve(b"ok",100)
+
+    def test_diagnostics_contain_only_safe_field_codes(self):
+        for index, value, code in [(1,"12-40","date_from_calendar"),(3,0,"pair_from"),
+                                    (5,"private","teacher"),(6,"9999","unknown_room")]:
+            row = list(LAST[0])
+            row[index] = [value]
+            service = Fake([row])
+            with self.assertRaises(ValueError):
+                extract(service,"",prepare(RELATIVE)[0],100)
+            self.assertEqual(service.last,"schema_"+code)
+
+    def test_multi_target_and_multiple_events_receive_guidance(self):
+        from scripts.vk_hybrid import prompt_variant
+        def variant(groups,base,text=""):
+            return prompt_variant(dict(groups=groups,prepared=({"text":text},base,[],False,[])))
+        self.assertEqual(variant(["ИОЗ-231"],LAST),"base")
+        self.assertEqual(variant(["ИОЗ-231","ИОЗ-232"],LAST),"guided")
+        self.assertEqual(variant(["ИЯЗ-231"],LAST+LAST),"guided")
+        self.assertEqual(variant(["ИЯЗ-231"],LAST,"для подгруппы"),"guided")

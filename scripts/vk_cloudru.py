@@ -97,6 +97,8 @@ class CloudReader:
             })
             resp = conn.getresponse()
             self.last = "HTTP_" + str(resp.status)
+            if resp.status == 429 and self.meter:
+                self.meter.throttle(resp.getheader("Retry-After"))
             if resp.status != 200:
                 raise OSError("Cloud request failed")
             self.last = "invalid_response"
