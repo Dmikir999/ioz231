@@ -1691,6 +1691,4 @@ header.schedule-header .group-toggle:focus-visible:not([data-pointer-return]){ba
 .group-row [data-filled] path:first-child{fill:currentColor}
 .group-row button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
 @media(max-width:360px){.group-row button[data-group]{padding-left:12px;gap:4px;flex-wrap:wrap}}
-@media(prefers-color-scheme:dark){
- .group-picker{--surface:#242426;--ink:#f5f5f7;--muted:#bbbcc2;--control-pressed:#353538;background:#121214;color:var(--ink);color-scheme:dark}
-}
+.group-picker{color-scheme:light}
