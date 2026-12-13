@@ -1,7 +1,7 @@
 """Small fixed comparison. Never imported by the publication path.
 
-#20382, #20505 and #20514 come from saved group snapshots. #20517 and
-#20523 use the masked RECENT transcript of Actions run 48965424117.
+Masked VK originals from observation 49121039750. Preserve ranks, spelling
+and dates, even when the rolling semester archive changes.
 Only the day and masked text are sent. Labels are for local scoring only.
 """
 import json
@@ -33,16 +33,15 @@ def cases():
     for item in json.loads(FIXTURE.read_text()):
         day = datetime.fromtimestamp(item["date"], TZ).date()
         facts = {"day": day.isoformat(), "text": item["text"]}
-        post = dict(id=item["id"], text=item["text"], date=item["date"], owner_id=OWNER)
-        if "archived_rules" in item:
-            # Runs 48966026169 and 49072510257. No raw names exist in this transcript.
-            base, arms, partial = item["archived_rules"], [], False
-        else:
-            # Freeze input even after the rolling semester archive changes.
-            text = item["text"]
-            for n, name in enumerate(("Иванова", "Петрова", "Сидорова"), 1):
-                text = text.replace("T"+str(n), name)
-            _, base, arms, partial, _ = prepare(dict(post, text=text))
+        # Restore neutral names locally for the original language parser.
+        text = item["text"]
+        for n, name in enumerate(("Иванова", "Петрова", "Сидорова"), 1):
+            text = text.replace("T"+str(n), name)
+        post = dict(id=item["id"], text=text, date=item["date"], owner_id=OWNER,
+                    edited=item.get("edited"))
+        masked, base, arms, partial, _ = prepare(post)
+        if masked != facts:
+            raise ValueError("fixture masking mismatch")
         yield item["id"], (facts, base, arms, partial, relative_split(post, facts["text"])), item["expected"]
 
 

@@ -197,3 +197,19 @@ class ComparisonTests(unittest.TestCase):
         for key in ("MODEL","REVISION"):
             with patch("scripts.vk_live."+key, "changed"):
                 self.assertFalse(approvals([RELATIVE],cache,allow_calls=False))
+
+    def test_invented_subgroup_is_rejected(self):
+        item = list(LAST[0])
+        item[7] = ["ИОЗ-231.7"]
+        with self.assertRaises(ValueError):
+            extract(Fake([item]), "", prepare(RELATIVE)[0], 640)
+
+    def test_comparison_does_not_send_labels(self):
+        from scripts.vk_compare_prompts import cases
+        for pid, prepared, expected in cases():
+            facts, base = prepared[:2]
+            self.assertEqual(set(facts), {"text", "day"})
+            self.assertNotRegex(facts['text'], 'Иванова|Сидорова|Петрова|@|https?://')
+            self.assertEqual(extract(Fake(expected), "", facts, 640), expected)
+            if pid == 20523:
+                self.assertEqual(base,expected)

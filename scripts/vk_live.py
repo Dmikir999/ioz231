@@ -40,6 +40,7 @@ def fingerprint(post, operations):
 def approvals(posts, cache, reader=None, *, allow_calls=True):
     """Only store a verdict for the exact revision. Never store generated fields."""
     accepted = []
+    candidates = cached = waiting = 0
     offline = not allow_calls
     for post in sorted(posts, key=lambda p: p['date'], reverse=True):
         if (post.get('owner_id') != OWNER or post.get('state', 'active') != 'active' or post.get('is_deleted')
@@ -54,6 +55,7 @@ def approvals(posts, cache, reader=None, *, allow_calls=True):
                     or not set(op['destination_pairs']) <= DEFAULT_CONTEXT.slots.keys()
                     for op in ops)):
                 continue
+            candidates += 1
             key = fingerprint(post, ops)
             previous = cache.get(key)
             if due(previous):
@@ -105,6 +107,10 @@ def approvals(posts, cache, reader=None, *, allow_calls=True):
                 else:
                     cache[key] = True if matched else retry(previous, "conflict")
                 LOG.info("VK hybrid %d agreement=%s", post['id'], cache[key] is True)
+            elif previous is True:
+                cached += 1
+            else:
+                waiting += 1
             if cache[key] is True:
                 accepted.append(key)
         except (HTTPException, OSError, ValueError, KeyError, TypeError, IndexError,
@@ -112,7 +118,7 @@ def approvals(posts, cache, reader=None, *, allow_calls=True):
             LOG.warning("VK hybrid %s fallback=%s", post.get('id'), type(error).__name__)
             if isinstance(error, (HTTPException, OSError)) and reader is not None:
                 offline = True
-    if reader is not None and getattr(reader, 'meter', None):
-        LOG.info("AI live calls=%d approvals=%d totals=%s",
-                 reader.calls, len(accepted), cache.get('_usage', {}))
+    LOG.info("AI live candidates=%d calls=%d approvals=%d cached=%d waiting=%d totals=%s",
+             candidates, getattr(reader, 'calls', 0), len(accepted), cached, waiting,
+             cache.get('_usage', {}) if reader and getattr(reader, 'meter', None) else {})
     return tuple(accepted)

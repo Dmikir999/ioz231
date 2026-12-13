@@ -161,7 +161,7 @@ def validate(rows):
 
 def extract(reader, prompt, facts, tokens):
     answer = reader.complete(prompt, facts, tokens)
-    if isinstance(reader, CloudReader):
+    if hasattr(reader, "last"):
         reader.last = "schema"
     if not isinstance(answer, dict) or set(answer) != {"rows"}:
         raise ValueError("envelope")
@@ -170,13 +170,18 @@ def extract(reader, prompt, facts, tokens):
     if text:
         aliases = set(re.findall(r"\bT[1-9]\d?\b", text))
         rooms = set(re.findall(r"(?<!\d)\d{3,5}[А-Яа-я]?(?!\d)", text))
+        subgroups = set(re.findall(r"(?<!\d)(\d{1,2})(?:-й|-я|-ой)?\s*подгрупп", text, re.I))
+        subgroups.update(re.findall(r"подгрупп[а-я]*\s*№?\s*(\d{1,2})", text, re.I))
         for row in rows:
             if not set(row[5]) <= aliases or not set(row[6]) <= rooms:
                 raise ValueError("evidence")
             for group in row[7]:
-                if not group_pattern(group.split('.')[0]).search(text):
+                stem, dot, sub = group.partition('.')
+                if dot and sub not in subgroups:
+                    raise ValueError("subgroup")
+                if not group_pattern(stem).search(text):
                     raise ValueError("scope")
-    if isinstance(reader, CloudReader):
+    if hasattr(reader, "last"):
         reader.last = "ok"
     return rows
 

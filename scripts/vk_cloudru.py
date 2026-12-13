@@ -100,7 +100,7 @@ class CloudReader:
             if resp.status != 200:
                 raise OSError("Cloud request failed")
             self.last = "invalid_response"
-            response = json.loads(resp.read(131072))
+            response = json.loads(resp.read(131072), object_pairs_hook=unique_object)
             if self.meter:
                 self.meter.settle(response.get("usage"))
             if len(response["choices"]) != 1:
@@ -109,6 +109,7 @@ class CloudReader:
             if choice.get("finish_reason") != "stop":
                 self.last = "incomplete_response"
                 raise ValueError("Incomplete answer")
+            self.last = "content"
             text = choice["message"]["content"].strip()
             answer = json.loads(text.removeprefix("```json").removesuffix("```").strip(), object_pairs_hook=unique_object)
             self.last = "ok"
