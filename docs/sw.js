@@ -8,7 +8,7 @@ const urls=new Set(SHELL.map(path=>new URL(path,self.registration.scope).href));
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);
-  await cache.addAll(SHELL.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})));
+  await cache.addAll(SHELL.map(path=>new Request(new URL(path,self.registration.scope),{cache:path==='./index.html'?'reload':'default'})));
   const index=await cache.match(indexURL);
   if(!index||(await index.text()).includes('name="app-build" content="'+BUILD+'"')===false){
    await caches.delete(CACHE);
@@ -30,7 +30,13 @@ self.addEventListener('fetch',event=>{
  const url=new URL(request.url);
  if(url.origin!==scopeURL.origin||!url.pathname.startsWith(scopeURL.pathname))return;
  if(request.mode==='navigate'&&(url.pathname===scopeURL.pathname||url.pathname===new URL(indexURL).pathname)){
-  event.respondWith(fetch(request).catch(async()=>{const cached=await (await caches.open(CACHE)).match(indexURL);return cached||Response.error()}));
+  event.respondWith((async()=>{
+   let response;
+   try{response=await fetch(request)}catch{}
+   if(response && response.status<500)return response;
+   const cached=await (await caches.open(CACHE)).match(indexURL);
+   return cached||response||Response.error();
+  })());
   return;
  }
  // Only explicit versioned shell files are cache-first. JSON and version probes are network-only.
