@@ -8,6 +8,7 @@ on:
     - cron: '17 7,14 * * *'
 permissions:
   contents: read
+  actions: read
 concurrency: vk-hybrid-shadow
 jobs:
   shadow:
@@ -26,6 +27,15 @@ jobs:
           path: .hybrid-audit
           key: hybrid-v2-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: hybrid-v2-
+      - name: Check missing or interrupted runs before using the cloud budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          start=$(TZ=Europe/Moscow date +%Y-%m-01)
+          since=$(date -u -d "$start -1 day" +%F)
+          gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/actions/workflows/hybrid-vk.yml/runs?branch=main&created=%3E%3D$since&per_page=100" |
+            python -m scripts.vk_budget_guard shadow
       - name: Compare two instructions on fixed masked inputs within the shadow quota
         if: github.event_name == 'push'
         env:

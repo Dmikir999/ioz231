@@ -1,4 +1,4 @@
-name: Сверка публикаций ВК с расписанием ИОЗ-231
+name: Сверка публикаций ВК с расписанием трёх групп
 on:
   workflow_dispatch:
   push:
@@ -30,6 +30,7 @@ jobs:
           printf "VK_GAP_WATCH "
           cat "$RUNNER_TEMP/vk-gap-watch.json"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: vk-gap-watch
           path: ${{ runner.temp }}/vk-gap-watch.json

@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 import sys
 
-from scripts.vk_observation import replay
+from scripts.vk_observation import digest, replay
 
 FIELDS = ('group', 'date', 'time', 'end', 'subject', 'teacher', 'kind', 'room', 'cancelled')
 USED = {20383, 20384, 20417, 20465}
@@ -37,13 +37,17 @@ def classify(label, schedule):
     days = label.get('days')
     if not days:
         return 'unverified_automatic'
+    def comparable(row):
+        if 'state_digest' in row:
+            return row['state_digest']
+        return digest(state(row))
     expected = []
     for day, rows in days.items():
         for row in rows:
             if row.get('date') != day or not set(FIELDS).issubset(row):
                 raise ValueError(f'Неполная разметка расписания для поста {ident}')
-            expected.append(state(row))
-    actual = [state(r) for r in schedule['entries'] if r['date'] in days]
+            expected.append(comparable(row))
+    actual = [comparable(r) for r in schedule['entries'] if r['date'] in days]
     # Require exact source and destination days even when another post affected
     # the same calendar. Extra operations or a wrong attribution also fail.
     if any(e[side]['date'] not in days for e in changes for side in ('before', 'after')):
@@ -52,7 +56,7 @@ def classify(label, schedule):
     if not isinstance(expected_effects, list):
         return 'unverified_automatic'
     def effect(e):
-        return (e['lesson_id'], state(dict(e['before'], group='ИОЗ-231')), state(dict(e['after'], group='ИОЗ-231')),
+        return (e['lesson_id'], comparable(dict(e['before'], group='ИОЗ-231')), comparable(dict(e['after'], group='ИОЗ-231')),
                 e['after'].get('previous_date'), e['after'].get('previous_time'))
     for e in expected_effects:
         if any(not (set(FIELDS) - {'group'}).issubset(e[side]) for side in ('before', 'after')):
@@ -70,8 +74,8 @@ def instant(value):
 
 
 def first_tick(stamp):
-    # update.yml is scheduled at minutes 07, 22, 37 and 52.
-    return ((stamp - 7 * MINUTE) // (15 * MINUTE) + 1) * (15 * MINUTE) + 7 * MINUTE
+    # update.yml runs at minutes 02, 07, ..., 57.
+    return ((stamp - 2 * MINUTE) // (5 * MINUTE) + 1) * (5 * MINUTE) + 2 * MINUTE
 
 
 def load_record(record):
@@ -241,7 +245,9 @@ def main():
     for path in args.directory.rglob('*.json.gz'):
         with gzip.open(path, 'rt', encoding='utf-8') as stream:
             record = json.load(stream)
-        if record.get('schema') != 1:
+        if record.get('schema') == 2 and args.replay_with:
+            raise ValueError('Для повтора нужны локальные исходники, публичный отчёт содержит только хеши')
+        if record.get('schema') not in (1, 2):
             raise ValueError(f'Неизвестная версия записи {path.name}')
         record['started_epoch'] = instant(record['started'])
         # Keep the whole semester index small. Load full evidence only for scored runs.

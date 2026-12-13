@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency: vk-cloudru
 jobs:
   verify:
@@ -21,6 +22,15 @@ jobs:
           path: .vk-cloud
           key: cloudru-v2-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: cloudru-v2-
+      - name: Check missing or interrupted runs before using the cloud budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          start=$(TZ=Europe/Moscow date +%Y-%m-01)
+          since=$(date -u -d "$start -1 day" +%F)
+          gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/actions/workflows/vk-cloudru.yml/runs?branch=main&created=%3E%3D$since&per_page=100" |
+            python -m scripts.vk_budget_guard control
       - name: Verify public announcements without publishing
         env:
           CLOUD_RU_API_KEY: ${{ secrets.CLOUD_RU_API_KEY }}

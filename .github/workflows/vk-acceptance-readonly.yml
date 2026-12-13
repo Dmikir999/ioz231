@@ -33,12 +33,12 @@ jobs:
           from pathlib import Path
           from scripts.domain import TZ
           from scripts.vk_source import fetch_vk_history
-          from scripts.vk_observation import public_original
+          from scripts.vk_observation import public_original, source_receipt
           first_day = os.getenv('SINCE') or json.loads(Path('semester.json').read_text())['periods'][0][0]
           start = datetime.combine(date.fromisoformat(first_day), time.min, tzinfo=TZ)
           scanned = datetime.now(TZ)
           posts = fetch_vk_history(since=int(start.timestamp()))
-          originals = [public_original(p) for p in posts if start.timestamp() <= p.get('date', 0) <= scanned.timestamp()]
+          originals = [source_receipt(public_original(p)) for p in posts if start.timestamp() <= p.get('date', 0) <= scanned.timestamp()]
           originals.sort(key=lambda p: (p['date'], p['id']))
           export = dict(start=start.isoformat(), through=scanned.isoformat(), originals=originals)
           (Path(os.environ['RUNNER_TEMP'])/'vk-originals.json').write_text(json.dumps(export, ensure_ascii=False))
@@ -87,7 +87,6 @@ jobs:
         with:
           name: vk-shadow-replay
           path: |
-            ${{ runner.temp }}/vk-observation.json.gz
             ${{ runner.temp }}/stable.json
             ${{ runner.temp }}/candidate.json
           retention-days: 90

@@ -1610,12 +1610,88 @@ def split_scoped_move(block, stamp):
     return result
 
 
+# Whole clauses only. The new evidence must never unlock the calendar resolver.
+COMPOUND_REVIEW = 'Составное объявление требует независимой сверки с Excel'
+_RANKED = RANK + r'\s*(?:[А-ЯЁ]\.\s*){0,2}' + NAME
+_SLOTS = PAIR + r'(?:\s*[-–—]\s*' + PAIR + r')?'
+_ARM = rf'на ({_SLOTS}) пар(?:е|ах) в ауд\.\s*(\d{{3,5}})'
+_PARALLEL = re.compile(
+    rf'во? {WEEKDAY_WORD} ({NUMERIC_DATE}) {_ARM} пройд(?:ут|[её]т) заняти[ея] ({_RANKED}),'
+    rf' а {_ARM} (?:пройд(?:ут|[её]т) )?заняти[ея] ({_RANKED})\.?', re.I)
+_REMOVED_ADDED = re.compile(
+    rf'убраны занятия ({_RANKED}) с {WEEKDAY_WORD} ({NUMERIC_DATE}) и добавлены во? '
+    rf'{WEEKDAY_WORD} ({NUMERIC_DATE}(?: и {NUMERIC_DATE})*)\.?', re.I)
+_TWO_MOVES = re.compile(
+    rf'занятия ({_RANKED}) перенесены со? {WEEKDAY_WORD} ({NUMERIC_DATE}) на {WEEKDAY_WORD} '
+    rf'({NUMERIC_DATE}), ({_SLOTS}) пары, ауд\.\s*(\d{{3,5}})\. а занятия со? '
+    rf'[а-яё]{{4,14}} ({NUMERIC_DATE}) перенесены на {WEEKDAY_WORD} ({NUMERIC_DATE}), '
+    rf'({_SLOTS}) пары, ауд\.\s*(\d{{3,5}})\.?', re.I)
+_SUB_ORDER = re.compile(
+    rf'перенес[её]нные ранее занятия ({_RANKED}) во? {WEEKDAY_WORD} ({NUMERIC_DATE}) '
+    rf'пройдут в другой последовательности: ({_SLOTS}) пары (\d)-я подгруппа и '
+    rf'({_SLOTS}) пары (\d)-я подгруппа\. у (\d)-й подгруппы {_ARM} пройдут '
+    rf'компенсационные занятия ({_RANKED})\.?', re.I)
+
+
+def compound_evidence(body, stamp, sub):
+    def row(kind, teacher, source='', destination='', slots='', room='', subgroup=sub):
+        op = archive_review_operation(kind, teacher=teacher)
+        for side, fragment in [('source', source), ('destination', destination)]:
+            days = date_values(fragment, stamp)
+            op[side + '_dates'] = days
+            op[side + '_date'] = days[0] if len(days) == 1 else None
+        op.update(destination_pairs=pair_numbers(slots + ' пары') if slots else [],
+                  rooms=[room] if room else [], subgroup=subgroup,
+                  flags=[COMPOUND_REVIEW], text_issues=[COMPOUND_REVIEW])
+        return op
+
+    if m := re.fullmatch(
+            rf'(?:(завтрашн(?:ие|ее)|сегодняшн(?:ие|ее)) )?(?:заняти[ея]|зач[её]т|экзамен|пара) '
+            rf'({_RANKED}) перенес[её]н[аыо]? на (?:{WEEKDAY_WORD} )?({NUMERIC_DATE})\.?', body, re.I):
+        try:
+            parse_statement(body, '', stamp)
+        except ValueError:
+            pass
+        else:
+            return None  # Preserve earlier successful resolutions.
+        anchor = ('завтра' if m[1].lower().startswith('завтра') else 'сегодня') if m[1] else ''
+        return [row('transfer', m[2], anchor, m[3])]
+    if m := re.fullmatch(
+            rf'({NUMERIC_DATE}) \({WEEKDAY_WORD}\) (?:пара|заняти[ея]) ({_RANKED}) '
+            r'перенес[её]н[аыо]?\. о дате переноса сообщим позже\.?', body, re.I):
+        return [row('pending', m[2], m[1])]
+    if m := re.fullmatch(
+            rf'(?:компенсационные )?занятия ({_RANKED}) пройдут во? {WEEKDAY_WORD} '
+            rf'({NUMERIC_DATE}), ({_SLOTS}) пары, ауд\.\s*(\d{{3,5}})\. во? {WEEKDAY_WORD} '
+            rf'({NUMERIC_DATE}) (?:практ\.|практического|лекционного) занятия не будет[.!]?', body, re.I):
+        return [row('scheduled', m[1], '', m[2], m[3], m[4]), row('cancel', None, m[5])]
+    if not sub and (m := re.fullmatch(
+            rf'во? {WEEKDAY_WORD} ({NUMERIC_DATE}) на ({_SLOTS}) пар(?:е|ах) пройдут занятия '
+            rf'({_RANKED}) для ([1-9])\s*п/г в ауд\.\s*(\d{{3,5}}), а на ({_SLOTS}) '
+            rf'пар(?:ах|е) занятия ({_RANKED})\.?', body, re.I)):
+        return [row('scheduled', m[3], '', m[1], m[2], m[5], 'подгруппа ' + m[4]),
+                row('scheduled', m[7], '', m[1], m[6])]
+    if m := _PARALLEL.fullmatch(body):
+        return [row('scheduled', m[i+2], '', m[1], m[i], m[i+1]) for i in (2, 5)]
+    if m := _REMOVED_ADDED.fullmatch(body):
+        return [row('cancel', m[1], m[2]), row('scheduled', m[1], '', m[3])]
+    if m := _TWO_MOVES.fullmatch(body):
+        # The second sentence omits the teacher. Do not copy one across.
+        return [row('transfer', m[1], *m.groups()[1:5]), row('transfer', None, *m.groups()[5:])]
+    if not sub and (m := _SUB_ORDER.fullmatch(body)):
+        if m[4] == m[6] or m[7] not in (m[4], m[6]) or '0' in (m[4], m[6]):
+            return None
+        return [row('scheduled', m[1], '', m[2], m[i], subgroup='подгруппа ' + m[i+1])
+                for i in (3, 5)] + [row('scheduled', m[10], '', m[2], m[8], m[9], 'подгруппа ' + m[7])]
+    return None
+
+
 def _parse_post(post, *, extended=False) -> ParsedPost:
     operations=[];unparsed=[]
     table = None
     appointment = None
     def incomplete_table(pending):
-        prior, _, has_rows = pending
+        prior, _, has_rows, _ = pending
         if not has_rows:
             unparsed.append(dict(groups=list(prior.groups), text=prior.body,
                                  reason='Заголовок таблицы без однозначно привязанных строк',
@@ -1648,25 +1724,36 @@ def _parse_post(post, *, extended=False) -> ParsedPost:
                     unparsed.append(dict(groups=list(prior.groups),text=prior.body,reason='Заголовок компенсаций без строк',evidence=prior.evidence(prior.body)))
                 appointment=None
         table_header = re.fullmatch(r'занятия\s+на\s+('+NUMERIC_DATE+r')\s*:', body, re.I)
+        if not table_header:
+            table_header = re.fullmatch(rf'({NUMERIC_DATE}) \({WEEKDAY_WORD}\):', body, re.I)
         if table_header and not block.scope_issue:
             if table:
                 incomplete_table(table)
-            table = (block, table_header[1], False)
+            table = (block, table_header[1], False, body[0].isdigit())
             continue
         if table:
             pending = table
-            prior, when, has_rows = pending
+            prior, when, has_rows, dated = pending
             row = re.fullmatch(r'('+PAIR+r'(?:\s*[-–—]\s*'+PAIR+r')?)\s+пар(?:а|ы)\s*[-–—]\s*('+NAMED_TEACHER+r')[.!]?', body, re.I)
+            if dated:
+                row = re.fullmatch(
+                    rf'({_SLOTS}) пар[аы] [-–—] (?:занятие|лекция|практика) '
+                    rf'(?:\((?:лк|пр)\.?\) )?({_RANKED})'
+                    r'(?: в рамках курса (?:«[^»]+»|"[^"]+"))?[,]? (?:в )?ауд\.\s*(\d{3,5})\.?', body, re.I)
             table = None
             if (row and not block.scope_issue and block.line == prior.line + 1
                     and block.groups == prior.groups and block.subgroup == prior.subgroup
                     and block.group_text == prior.group_text):
                 try:
                     op = parse_statement(f'Занятия {row[2]} пройдут {when} на {row[1]} парах', header, post['date'])
+                    if dated:
+                        op['rooms'] = [row[3]]
+                        op['flags'].append(COMPOUND_REVIEW)
+                        op['text_issues'].append(COMPOUND_REVIEW)
                     evidence = block.evidence(body)
                     evidence['table_date'] = when
                     operations.append(dict(op,groups=groups,subgroup=sub,text=body,evidence=evidence))
-                    table = (block, when, True)
+                    table = (block, when, True, dated)
                     continue
                 except ValueError as exc:
                     incomplete_table(pending)
@@ -1679,6 +1766,14 @@ def _parse_post(post, *, extended=False) -> ParsedPost:
                 operations.extend(tagged_transfers)
             else:
                 unparsed.append({'groups':groups,'text':body,'reason':block.scope_issue,'evidence':block.evidence(body)})
+            continue
+        try:
+            compound = compound_evidence(body, post['date'], sub) if not header else None
+        except ValueError:
+            compound = None
+        if compound:
+            operations.extend(dict(op, groups=groups, text=body, evidence=block.evidence(body))
+                              for op in compound)
             continue
         try:
             common_practice = common_lecture_and_group_practice(block, post['date'])

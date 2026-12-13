@@ -120,6 +120,8 @@ def prepare(post):
     facts = {"day": datetime.fromtimestamp(post["date"], TZ).date().isoformat(), "text": text}
     arms = ops[0].get("destination_assignments", []) if len(ops) == 1 else []
     partial = bool(parsed["unparsed"] or any(o["type"] not in KINDS for o in parsed["operations"]))
+    # Never mark an evidence-only extraction as a confirmed match.
+    partial = partial or any(o.get("text_issues") for o in ops)
     # A proposed ordering or inferred relative date still needs review even
     # when the shadow model agrees. Production performs its own two checks.
     partial = partial or any(ORDER_REVIEW in op['flags'] or HYBRID_REQUIRED in op['flags'] for op in ops)
@@ -227,7 +229,7 @@ def evaluate(prepared, reader, *, prompt=PROMPT, checkpoint=None):
     facts, base, arms, partial, relative = prepared
     saved = checkpoint if checkpoint is not None else {}
     if 'first' in saved:
-        first = validate(saved['first'])
+        first = checked_rows({"rows": saved['first']}, facts.get("text", ""))
     else:
         try:
             first = extract(reader, prompt, facts, 1600)
@@ -274,6 +276,11 @@ def select(posts, *, supported_only=False):
                 facts, base, _, partial, relative = prepared
                 # Production owns these transfers. Straightforward single operations need no second reader.
                 parsed = parse_post(p)
+                if (not base and not relative and not re.search(
+                        r'перен[оеё]с|отмен|вместо|замен|не будет|не состо|пройд|назнач|'
+                        r'добав|убран|компенсац|ауд\.|парах|дистанцион|освобожд|сдвин|'
+                        r'\d{1,2}[./]\d{1,2}', facts['text'], re.I)):
+                    continue
                 if any(HYBRID_REQUIRED in o["flags"] for o in parsed["operations"]):
                     continue
                 if (not partial and not relative and len(base) == 1 and len(base[0][7]) == 1
