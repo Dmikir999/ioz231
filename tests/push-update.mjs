@@ -14,7 +14,7 @@ const server=createServer(async(req,res)=>{
   const file=resolve(root,'.'+(path==='/'?'/index.html':path.replace(release,id)));
   if(!file.startsWith(root+sep))throw Error();
   const data=await readFile(file);
-  res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
+  res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream','Cache-Control':path==='/'?'public, max-age=600':'no-store'});
   res.end(['/sw.js','/index.html','/'].includes(path)?data.toString().replaceAll(id,release):data);
  }catch{res.writeHead(404);res.end()}
 });
@@ -32,12 +32,19 @@ try{
   await cache.put('./push-group',new Response('ИОЗ-231'));
  });
  await page.waitForFunction(()=>navigator.serviceWorker.controller);
+ // Prime the browser HTTP cache for the unversioned launch URL.
+ await page.evaluate(async()=>{await (await fetch('/')).text()});
  release=id;
  await page.evaluate(async()=>{
   const ready=await navigator.serviceWorker.ready;
   const changed=new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',()=>resolve(),{once:true}));
   await ready.update();await changed;
  });
+ // A normal new launch must see the current shell even while old HTML is fresh.
+ const reopened=await ctx.newPage();
+ await reopened.goto(origin);
+ assert.equal(await reopened.locator('meta[name=app-build]').getAttribute('content'),id);
+ await reopened.close();
  await ctx.setOffline(true);
  await page.reload();
  await page.locator('[data-bell]').first().waitFor();

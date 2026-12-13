@@ -33,7 +33,9 @@ self.addEventListener('fetch',event=>{
  if(request.mode==='navigate'&&(url.pathname===scopeURL.pathname||url.pathname===new URL(indexURL).pathname)){
   event.respondWith((async()=>{
    let response;
-   try{response=await fetch(request)}catch{}
+   // Pages caches HTML for 10 minutes. Revalidate navigations so reopening the
+   // installed app cannot undo an upgrade loaded via a versioned URL.
+   try{response=await fetch(request,{cache:'no-cache'})}catch{}
    if(response && response.status<500)return response;
    const cached=await (await caches.open(CACHE)).match(indexURL);
    return cached||response||Response.error();

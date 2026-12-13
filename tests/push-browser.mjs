@@ -56,6 +56,12 @@ try{
  await page.evaluate(()=>{window.deny=false;Notification.permission='default';window.hold=true});
  await bell(a).evaluate(b=>{b.click();b.click()});
  await wait(a,'mixed');assert.deepEqual(groups(),[]);
+ const appearance=async g=>bell(g).locator('path').first().evaluate(path=>{
+  const style=getComputedStyle(path);
+  return [style.fill===style.color,style.strokeDasharray];
+ });
+ assert.deepEqual(await appearance(a),[true,'none']);
+ assert.deepEqual(await appearance(b),[false,'none']);
  await page.evaluate(()=>window.hold=false);await wait(a,true);
  assert.equal(await page.evaluate(()=>window.prompts),2);
  assert.equal(await page.locator('#activeGroup').textContent(),b);
@@ -114,10 +120,17 @@ try{
  assert.deepEqual(groups(),[c]);
  assert.equal(await page.evaluate(()=>localStorage.getItem('mgpu:push:v1')),null);
  await page.evaluate(()=>window.hold=true);await bell(b).click();await wait(b,'mixed');
+ assert.deepEqual(await appearance(b),[true,'none']);
  await page.waitForTimeout(330);await bell(b).click();await wait(b,false);
  await page.evaluate(()=>window.hold=false);
  await page.waitForFunction(()=>!JSON.parse(localStorage['mgpu:push:v2']).dirty);
  assert.deepEqual(groups(),[c]);
+ await page.evaluate(()=>window.fail=true);await bell(a).click();
+ await page.getByText(/Подключение ИОЗ-231 задерживается/).waitFor();
+ assert.deepEqual(await appearance(a),[false,'none']);
+ assert.deepEqual(await appearance(c),[true,'none']);
+ await page.evaluate(()=>{window.fail=false;dispatchEvent(new Event('online'))});
+ await wait(a,true);assert.deepEqual(groups(),[a,c]);
  assert.deepEqual(errors,[]);
  console.log(engine.name(),'isolated UI → Worker → SQLite passed');
 }finally{await browser.close()}
