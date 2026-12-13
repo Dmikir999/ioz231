@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DatabaseSync} from 'node:sqlite';
+import {database} from './push-db.mjs';
 import {readFileSync} from 'node:fs';
 import {createECDH,randomBytes,generateKeyPairSync,verify} from 'node:crypto';
 import {snapshot,changes,paths,stillCurrent,pack,quietUntil} from '../push/events.mjs';
@@ -26,14 +26,14 @@ for(const grp of paths.keys())for(const [field,value,label] of [
 test('semantic changes, merged fields and no technical churn',()=>{
  assert.deepEqual(delta({id:'b',subject:' Курс ',room:'101 ',source:'vk'}),[]);
  const [item]=delta({date:'2026-02-02',time:'14:20',room:'123'});
- for(const s of ['02.02','14:20','123','101'])assert.ok(item.body.includes(s));
+ for(const s of ['2 февраля','14:20','123','101'])assert.ok(item.body.includes(s));
 });
 test('baseline, partial, wrong group, expired, bulk, semester, stale queue',async()=>{
  const d=doc(),a=snapshot(d,group,now);
  for(const p of [{source_live:false},{vk_ok:false},{group:'ИОЗ-232'},{entries:[]},{entries:[...d.entries,...d.entries]}])
   assert.throws(()=>snapshot({...d,...p},group,now));
  const b={...a,stamp:now,rows:a.rows.map(r=>({...r,room:'102'}))};
- for(const prev of [null,b,{...a,semester:'x'},{...a,stamp:now-86400001}])assert.deepEqual(changes(prev,b,now),[]);
+ for(const prev of [null,b,{...a,semester:'x'}])assert.deepEqual(changes(prev,b,now),[]);
  assert.deepEqual(changes(a,b,now+86400000*2),[]);
  const {guard}=await pack(changes(a,b,now)[0],b,'v');
  assert.equal(stillCurrent(guard,a,'w'),false);
@@ -61,13 +61,8 @@ test('endpoint boundaries, signed encrypted packet without transport',async()=>{
  });
 });
 function setup(){
- const db=new DatabaseSync(':memory:');db.exec(readFileSync('push/schema.sql','utf8'));
- const queue=[];
- function prepare(q,args=[]){
-  const stmt=db.prepare(q);
-  return {bind:(...v)=>prepare(q,v),first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})};
- }
- const env={MODE:'live',DB:{prepare,batch:ss=>ss.map(s=>s.run())},JOBS:{sendBatch:bs=>queue.push(...bs.flatMap(b=>b.body))},LIMIT:{limit:()=>({success:true})}};
+ const {db,DB}=database(),queue=[];
+ const env={MODE:'live',DB,JOBS:{sendBatch:bs=>queue.push(...bs.flatMap(b=>b.body))},LIMIT:{limit:()=>({success:true})}};
  const owner=b64(randomBytes(32));
  const api=(path,data={},origin='https://dmikir999.github.io')=>worker.fetch(new Request('https://example.org/'+path,{method:'POST',
   headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({owner,group,subscription:sub,...data})}),env);
@@ -125,11 +120,95 @@ test('SW isolates group and expiry, opens only the application or the official w
  await click(p);
  assert.equal(message.type,'open');assert.equal(message.date,p.date);assert.equal(opened.length,2);
 });
-test('reviews require explicit matching group and official source',()=>{
+test('unconfirmed reviews never produce a notification',()=>{
  const d=doc(),a=snapshot(d,group,now);
  d.checked_at=new Date(now).toISOString();
- for(const [text,expected] of [['ИОЗ-2310',0],['ИЯЗ-231',0],['ИОЗ-231',1]]){
+ for(const [text,expected] of [['ИОЗ-2310',0],['ИЯЗ-231',0],['ИОЗ-231',0]]){
   d.notices=[{status:'review',post_owner:-70091881,post_id:100,text,url:'https://vk.com/wall-70091881_100',timestamp:now/1000,lesson_dates:['2026-01-02']}];
   assert.equal(changes(a,snapshot(d,group,now),now).length,expected);
  }
+});
+
+test('migration preserves legacy audience and first subscription date, rejects old writes',async()=>{
+ const {db,api}=setup();
+ db.exec('DROP TRIGGER legacy_insert; DROP TRIGGER legacy_update; DROP TRIGGER clear_groups; DROP TABLE memberships');
+ await api('subscribe');db.exec('UPDATE subs SET since=7');
+ const migrate=()=>db.exec(readFileSync('push/002-groups.sql','utf8'));
+ migrate();migrate();
+ const status=async()=>await (await api('status')).json();
+ assert.deepEqual((await status()).groups,[group]);
+ const groups=[group,'ИОЗ-232'];
+ assert.equal((await api('sync',{groups,seq:1})).status,200);
+ migrate();
+ assert.deepEqual((await status()).groups.sort(),groups);
+ const since=db.prepare('SELECT since FROM memberships WHERE grp=?');
+ assert.equal(since.get(group).since,7);assert.ok(since.get(groups[1]).since>7);
+ for(const path of ['subscribe','remove'])assert.equal((await api(path)).status,409);
+ assert.equal((await api('sync',{groups:[groups[1]],seq:3})).status,200);
+ assert.equal((await api('sync',{groups,seq:2})).status,409);
+ assert.deepEqual((await status()).groups,[groups[1]]);
+ assert.equal((await api('sync',{groups:[],seq:4})).status,200);
+ assert.equal((await api('sync',{groups,seq:3})).status,409);
+ assert.deepEqual((await status()).groups,[]);
+ for(const invalid of [['bad'],[group,group],null])assert.equal((await api('sync',{groups:invalid,seq:5})).status,400);
+});
+test('multi-group fanout and last-minute opt-out are isolated',async()=>{
+ const {db,api,env,queue}=setup();
+ const groups=[group,'ИОЗ-232'];
+ await api('sync',{groups,seq:1});
+ db.exec('UPDATE memberships SET since=1');
+ for(const g of paths.keys()){
+  const d=doc(g);await ingest(env,g,d,now);
+  d.checked_at=new Date(now).toISOString();d.entries[0].teacher='Б';
+  await ingest(env,g,d,now);
+ }
+ await drain(env,now);assert.equal(queue.length,2);
+ await api('sync',{groups:[group],seq:2});
+ const sent=[];
+ for(const job of queue)await deliver(env,job,(_env,_sub,p)=>{sent.push(p.group);return {status:201}},now);
+ assert.deepEqual(sent,[group]);
+});
+test('fresh corrections after a long outage preserve the baseline and supersede stale jobs',async()=>{
+ const {db,env,api,queue}=setup();
+ await api('sync',{groups:[group],seq:1});db.exec('UPDATE memberships SET since=1');
+ const d=doc();await ingest(env,group,d,now);
+ d.entries[0].room='222';d.checked_at=new Date(now).toISOString();
+ await assert.rejects(ingest(env,group,d,now+7200000),/snapshot/);
+ const later=now+86400000;
+ d.checked_at=new Date(later).toISOString();await ingest(env,group,d,later);
+ await drain(env,later);assert.equal(queue.length,1);
+ d.entries[0].room='333';d.checked_at=new Date(later+1000).toISOString();
+ await ingest(env,group,d,later+1000);await drain(env,later+1000);
+ const sent=[];
+ for(const job of queue)await deliver(env,job,(_env,_sub,p)=>{sent.push(p.body);return {status:201}},later+1000);
+ assert.equal(sent.length,1);assert.match(sent[0],/222 → 333/);
+});
+test('distinct dates open distinct days and same-day changes are grouped',()=>{
+ const d=doc(),a=snapshot(d,group,now);
+ const r=a.rows[0];
+ const items=changes(a,{...a,stamp:now,rows:[{...r,room:'102'},{...r,id:'b',time:'15:40',end:'17:00'},{...r,id:'c',date:'2026-01-03'}]},now);
+ assert.equal(items.length,2);assert.match(items[0].title,/: 2/);assert.equal(items[1].date,'2026-01-03');
+});
+
+test('offline opt-out followed by rejoin does not replay earlier changes',async()=>{
+ const {db,api}=setup();
+ const groups=[group,'ИОЗ-232'];
+ await api('sync',{groups,seq:1});
+ db.exec('UPDATE memberships SET since=1');
+ const {since}=await (await api('sync',{groups,reset:[group],seq:2})).json();
+ assert.ok(since[group]>1);assert.equal(since[groups[1]],1);
+});
+test('stale publication holds queued work until a verified update',async()=>{
+ const {db,api,env,queue}=setup();
+ await api('sync',{groups:[group],seq:1});db.exec('UPDATE memberships SET since=1');
+ const d=doc();await ingest(env,group,d,now);
+ d.checked_at=new Date(now).toISOString();d.entries[0].room='222';
+ await ingest(env,group,d,now);await drain(env,now);
+ let accepted=0;
+ const send=()=>{accepted++;return {status:201}};
+ await deliver(env,queue[0],send,now+3600001);assert.equal(accepted,0);
+ const fresh=now+4000000;
+ d.checked_at=new Date(fresh).toISOString();
+ await ingest(env,group,d,fresh);await drain(env,fresh);
+ await deliver(env,queue[1],send,fresh);assert.equal(accepted,1);
 });

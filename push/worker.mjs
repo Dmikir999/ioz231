@@ -1,3 +1,4 @@
+import {syncGroups,status} from './groups.mjs';
 import {paths,site,snapshot,changes,pack,stillCurrent,quietUntil} from './events.mjs';
 import {hash,subscription,send} from './crypto.mjs';
 import {tick} from './probe.mjs';
@@ -30,17 +31,19 @@ async function api(req,env){
  }
  if(path==='/metrics'&&env.ADMIN&&req.headers.get('Authorization')==='Bearer '+env.ADMIN){
   const summary=await env.DB.batch([
-   env.DB.prepare('SELECT grp,count(*) AS total FROM subs GROUP BY grp'),
+   env.DB.prepare('SELECT grp,count(*) AS total FROM memberships GROUP BY grp'),
    env.DB.prepare('SELECT name,val FROM monitor'),
    env.DB.prepare('SELECT state,count(*) AS total,sum(attempts) AS attempts FROM jobs GROUP BY state'),
    env.DB.prepare('SELECT grp,stamp FROM snapshots'),
-   env.DB.prepare('SELECT grp,created,stamp,expiry,review FROM events ORDER BY created DESC LIMIT 20')]);
+   env.DB.prepare('SELECT grp,created,stamp,expiry,review FROM events ORDER BY created DESC LIMIT 20'),
+   env.DB.prepare("SELECT count(*) AS pending,min(due) AS oldestDue FROM jobs WHERE state IN ('ready','queued','sending')"),
+   env.DB.prepare('SELECT count(*) AS devices FROM subs WHERE pilot=0')]);
   return reply(200,{mode:mode(env),data:summary.map(r=>r.results)});
  }
  if(req.method==='GET'&&path==='/config'){
-  return reply(200,{mode:mode(env),key:env.PUBLIC_KEY||''});
+  return reply(200,{mode:mode(env),key:env.PUBLIC_KEY||'',protocol:2});
  }
- if(from!==origin||(mode(env)==='shadow'&&path!=='/remove'))return reply(403);
+ if(from!==origin||(mode(env)==='shadow'&&!['/remove','/sync','/status'].includes(path)))return reply(403);
  if(req.method==='OPTIONS')return reply(200);
  if(req.method!=='POST'||req.headers.get('Content-Type')!=='application/json'||!req.body)return reply(400);
  if(!(await env.LIMIT.limit({key:req.headers.get('cf-connecting-ip')||'unknown'})).success)return reply(429);
@@ -48,8 +51,14 @@ async function api(req,env){
  try{data=await new Response(limited(req.body)).json()}catch{return reply(400)}
  if(!data||typeof data.owner!=='string'||!/^[-_a-zA-Z0-9]{43}$/.test(data.owner))return reply(400);
  const owner=await hash(data.owner);
+ if(path==='/status')return status(env,owner,reply);
+ if(path==='/sync'){
+  if(mode(env)==='shadow'&&data.groups?.length)return reply(503);
+  return syncGroups(env,owner,data,reply);
+ }
+ if(await sql(env,'SELECT seq FROM push_versions WHERE owner=?',owner).first()&&path!=='/test')return reply(409);
  if(path==='/remove'){
-  await sql(env,'DELETE FROM subs WHERE owner=?',owner).run();
+  await sql(env,'DELETE FROM subs WHERE owner=? AND grp<>?',owner,'@v2').run();
   return reply(200);
  }
  if(path==='/subscribe'){
@@ -60,11 +69,11 @@ async function api(req,env){
   // One high-entropy device capability, never an identity supplied by another user.
   try{
    await sql(env,`INSERT INTO subs(id,owner,subscription,grp,since,renewed,quiet,reviews,pilot)
-    VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(owner) DO UPDATE SET
+    SELECT ?,?,?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM push_versions WHERE owner=?) ON CONFLICT(owner) DO UPDATE SET
     since=CASE WHEN grp=excluded.grp AND id=excluded.id THEN since ELSE excluded.since END,
     id=excluded.id,grp=excluded.grp,renewed=excluded.renewed,subscription=excluded.subscription,
     quiet=excluded.quiet,reviews=excluded.reviews,pilot=excluded.pilot`,
-    id,owner,JSON.stringify(sub),data.group,now,now,Number(data.quiet===true),Number(data.reviews===true),Number(mode(env)!=='live')).run();
+    id,owner,JSON.stringify(sub),data.group,now,now,Number(data.quiet===true),Number(data.reviews===true),Number(mode(env)!=='live'),owner).run();
   }catch{return reply(409)}
   return reply(200,{id});
  }
@@ -72,8 +81,10 @@ async function api(req,env){
   const now=Date.now();
   const row=await sql(env,'UPDATE subs SET tested=? WHERE owner=? AND tested<? RETURNING *',now,owner,now-minute).first();
   if(!row)return reply(429);
-  const packet={title:'Проверка уведомлений · '+row.grp,body:'Это тест. Расписание не изменилось.',
-   tag:'mgpu-test',test:true,group:row.grp,expiry:now+5*minute};
+  const target=(await sql(env,'SELECT grp FROM memberships WHERE owner=? ORDER BY grp LIMIT 1',owner).first())?.grp;
+  if(!target)return reply(404);
+  const packet={title:'Проверка уведомлений · '+target,body:'Это тест. Расписание не изменилось.',
+   tag:'mgpu-test',test:true,group:target,expiry:now+5*minute};
   const result=await send(env,JSON.parse(row.subscription),packet,300);
   if([404,410].includes(result.status))await sql(env,'DELETE FROM subs WHERE id=?',row.id).run();
   await log(env,'test_status',result.status);
@@ -87,20 +98,22 @@ export async function ingest(env,group,doc,now=Date.now()){
  const next=snapshot(doc,group,now);
  const old=await sql(env,'SELECT * FROM snapshots WHERE grp=?',group).first();
  if(old&&old.stamp>=next.stamp)return;
+ // Keep the last confirmed baseline until a fresh publication arrives.
+ if(now-next.stamp>3600000)throw Error('snapshot');
  const revision=await hash(JSON.stringify([next.semester,next.rows,next.reviews]));
  const diff=old&&old.revision!==revision?changes(JSON.parse(old.payload),next,now):[];
  const statements=[sql(env,`INSERT INTO snapshots(grp,stamp,revision,payload) VALUES(?,?,?,?)
   ON CONFLICT(grp) DO UPDATE SET stamp=excluded.stamp,revision=excluded.revision,payload=excluded.payload
-  WHERE snapshots.stamp<excluded.stamp`,group,next.stamp,revision,JSON.stringify(next))];
+  WHERE snapshots.stamp=? AND snapshots.stamp<excluded.stamp`,group,next.stamp,revision,JSON.stringify(next),old?.stamp??-1)];
  for(const item of diff){
   const {id,packet,guard}=await pack(item,next,revision);
   statements.push(sql(env,`INSERT OR IGNORE INTO events
    SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM snapshots WHERE grp=? AND stamp=? AND revision=?)`,
    id,group,next.stamp,now,item.expiry,Number(!!item.review),JSON.stringify(packet),JSON.stringify(guard),group,next.stamp,revision));
-  if(mode(env)==='live'){
+  if(mode(env)==='live'&&!item.review){
    statements.push(sql(env,`INSERT OR IGNORE INTO jobs(event,device,due)
-    SELECT ?,id,? FROM subs WHERE pilot=0 AND grp=? AND since<? AND renewed>? AND (reviews=1 OR ?=0)
-    AND EXISTS(SELECT 1 FROM events WHERE id=?)`,id,now,group,next.stamp,now-90*day,Number(!!item.review),id));
+    SELECT ?,s.id,? FROM memberships m JOIN subs s USING(owner) WHERE s.pilot=0 AND m.grp=? AND m.since<? AND s.renewed>?
+    AND EXISTS(SELECT 1 FROM events WHERE id=?)`,id,now,group,next.stamp,now-90*day,id));
   }
  }
  await env.DB.batch(statements);
@@ -108,7 +121,10 @@ export async function ingest(env,group,doc,now=Date.now()){
 async function observe(env,group,stamp){
  if(stamp){
   const last=await sql(env,'SELECT stamp FROM snapshots WHERE grp=?',group).first();
-  if(last?.stamp>=Date.parse(stamp))return;
+  if(last?.stamp>=Date.parse(stamp)){
+   if(Date.now()-last.stamp>3600000)throw Error('snapshot');
+   return;
+  }
  }
  const response=await fetch(site+paths.get(group)+'?push='+Date.now(),{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(12000)});
  if(!response.ok)throw Error('pages'+response.status);
@@ -127,18 +143,23 @@ export function outcome(status,attempt,retry,now){
 }
 export async function deliver(env,{event,device},transport=send,now=Date.now()){
  const row=await sql(env,`SELECT j.attempts,e.packet,e.guard,e.grp,e.stamp,e.expiry,e.review,
-  s.quiet,s.reviews,s.subscription,s.grp AS target,s.since,p.payload,p.revision
+  s.quiet,s.subscription,m.grp AS target,m.since,p.revision,p.stamp AS verifiedAt,
+  CASE WHEN json_extract(e.guard,'$.revision')<>p.revision THEN p.payload END AS payload
   FROM jobs j JOIN events e ON e.id=j.event JOIN snapshots p ON p.grp=e.grp
-  LEFT JOIN subs s ON s.id=j.device WHERE j.event=? AND j.device=? AND j.state='queued'`,event,device).first();
+  LEFT JOIN subs s ON s.id=j.device LEFT JOIN memberships m ON m.owner=s.owner AND m.grp=e.grp WHERE j.event=? AND j.device=? AND j.state='queued'`,event,device).first();
  if(!row)return;
  const done=(state,due=now)=>sql(env,"UPDATE jobs SET state=?,due=? WHERE event=? AND device=? AND state='queued'",state,due,event,device).run();
  const pause=await sql(env,"SELECT val FROM monitor WHERE name='pause'").first();
  if(Number(pause?.val)>now)return done('ready',Number(pause.val));
- if(mode(env)!=='live'||row.grp!==row.target||row.since>=row.stamp||row.review&&!row.reviews||
-    row.expiry<=now||!stillCurrent(JSON.parse(row.guard),JSON.parse(row.payload),row.revision))return done('obsolete');
- const packet=JSON.parse(row.packet);
+ if(mode(env)!=='live'||row.grp!==row.target||row.since>=row.stamp||row.review||
+    row.expiry<=now||row.payload&&!stillCurrent(JSON.parse(row.guard),JSON.parse(row.payload),row.revision))return done('obsolete');
+ if(now-row.verifiedAt>3600000)return done('ready',now+5*minute);
+ const packet={...JSON.parse(row.packet),event};
  if(row.quiet&&!packet.urgent&&quietUntil(now)>now)return done('ready',quietUntil(now));
- const lock=await sql(env,"UPDATE jobs SET state='sending',attempts=attempts+1,due=? WHERE event=? AND device=? AND state='queued'",now+2*minute,event,device).run();
+ const lock=await sql(env,`UPDATE jobs SET state='sending',attempts=attempts+1,due=?
+  WHERE event=? AND device=? AND state='queued' AND EXISTS(
+   SELECT 1 FROM memberships m JOIN subs s USING(owner) JOIN snapshots p ON p.grp=m.grp
+   WHERE s.id=? AND s.pilot=0 AND m.grp=? AND m.since<? AND p.revision=?)`,now+2*minute,event,device,device,row.grp,row.stamp,row.revision).run();
  if(!lock.meta.changes)return;
  let result;
  try{result=await transport(env,JSON.parse(row.subscription),packet,(row.expiry-now)/1000)}
@@ -175,6 +196,7 @@ async function scheduled(env,manual=false){
  if(good.length)await drain(env,now,good);
  if(new Date(now).getUTCMinutes()===0){
   await env.DB.batch([sql(env,'DELETE FROM subs WHERE renewed<?',now-90*day),
+   sql(env,'DELETE FROM push_versions WHERE updated<? AND NOT EXISTS(SELECT 1 FROM subs WHERE subs.owner=push_versions.owner)',now-90*day),
    sql(env,'DELETE FROM jobs WHERE event IN (SELECT id FROM events WHERE expiry<?)',now-7*day),
    sql(env,'DELETE FROM events WHERE expiry<?',now-7*day)]);
  }
