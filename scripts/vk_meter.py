@@ -75,9 +75,21 @@ class Meter:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             write_json(self.path, self.state)
 
+    def throttle(self, header):
+        # This is per workflow. Do not sleep inside the production import.
+        seconds = 900
+        if isinstance(header, str) and header.isascii() and header.isdigit() and len(header) <= 8:
+            seconds = max(seconds, int(header))
+        self.state['_not_before'] = int(time.time()) + seconds
+        self.save()
+
     def reserve(self, body, max_tokens):
+        after = self.state.get('_not_before', 0)
+        if type(after) is not int or after > time.time():
+            raise QuotaExceeded('cooldown')
         # Conservative UTF-8 envelope, including chat framing. Retain it when usage is absent.
-        bound = len(body) + max_tokens + 256
+        # Cloud.ru usage includes generated tokens beyond the visible answer.
+        bound = len(body) + max(4096, max_tokens) + 256
         now = datetime.now(TZ)
         keys = (now.strftime('%Y-%m-%d'), now.strftime('%Y-%m'))
         record = self.state.get('_usage', {})
