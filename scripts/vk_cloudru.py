@@ -2,14 +2,16 @@
 import hashlib
 import json
 import os
+import logging
 import re
 import sys
 from datetime import date
-from http.client import HTTPSConnection
+from http.client import HTTPSConnection, HTTPException
 from pathlib import Path
 
 from scripts.vk_ai import CHECK, CONTACT, TYPES, verify_rules
-from scripts.vk_language import parse_post
+from scripts.vk_language import TEACHER, BARE_TEACHER, parse_post
+from scripts.vk_meter import Meter, REVISION, load_state
 from scripts.vk_source import active_posts
 
 MODEL = "GigaChat/GigaChat-4-708B-A41"
@@ -17,10 +19,46 @@ HOST = "foundation-models.api.cloud.ru"
 CACHE = Path(".vk-cloud/status.json")
 
 
+SENSITIVE = re.compile(
+    r"(?i)@[\w.]+|\b(?:vk\.com|vk\.ru|t\.me|www\.)\S*|\[(?:club|public)\d+\|[^\]]*\]"
+    r"|\b(?:id|club)\d{4,}|(?:\+?\d[ ().-]*){10,}|[A-Za-z0-9_=-]{32,}")
+INITIALS = re.compile(r"(?:[А-ЯЁ]\.\s*){1,2}([А-ЯЁ][а-яё-]+)")
+POSTFIX = re.compile(r"\b([А-ЯЁ][а-яё-]+)\s+(?:[А-ЯЁ]\.\s*){1,2}")
+PERSON = re.compile(r"\b[А-ЯЁ][а-яё-]+\s+[А-ЯЁ][а-яё-]+\b")
+
+
+def mask(text, ops):
+    if re.search(r"\bT\d+\b", text):
+        return None
+    if re.search(r"(?i)\b(?:bearer|password|api[_-]?key|токен|пароль)\b", text):
+        return None
+    text = SENSITIVE.sub("[контакт]", CONTACT.sub("[контакт]", text))
+    names = {name for op in ops for name in op["teachers"]}
+    for pattern in (TEACHER, BARE_TEACHER, INITIALS, POSTFIX):
+        names.update(m[1] for m in pattern.finditer(text))
+    ordered = sorted(names, key=lambda n: (text.find(n), -len(n), n))
+    tags = {name: f"T{i}" for i, name in enumerate(ordered, 1)}
+    for name in sorted(tags, key=len, reverse=True):
+        text = re.sub(r"(?<!\w)" + re.escape(name) + r"(?!\w)", tags[name], text, flags=re.I)
+    text = re.sub(r"(?:[А-ЯЁ]\.\s*){1,2}(?=T\d)", "", text)
+    text = re.sub(r"(?<=\d)\s+(?:[А-ЯЁ]\.\s*){1,2}(?=\s|$)", " ", text)
+    if PERSON.search(text) or any(re.search(r"(?<!\w)"+re.escape(n)+r"(?!\w)", text, re.I) for n in names):
+        return None
+    return text, tags
+
+
+def unique_object(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate key")
+    return result
+
+
 class CloudReader:
     provider = "cloudru:" + MODEL
 
-    def __init__(self):
+    def __init__(self, meter=None):
+        self.meter = meter
         self.key = os.environ.get("CLOUD_RU_API_KEY", "").strip()
         if not self.key:
             raise SystemExit("CLOUD_RU_API_KEY missing")
@@ -37,7 +75,6 @@ class CloudReader:
         return answer
 
     def complete(self, prompt, facts, max_tokens):
-        self.calls += 1
         self.last = "connection"
         # Fixed origin, no redirects, no fallback model, no raw API logs.
         conn = HTTPSConnection(HOST, timeout=60)
@@ -49,6 +86,11 @@ class CloudReader:
                     {"role": "user", "content": json.dumps(facts, ensure_ascii=False)},
                 ],
             }, ensure_ascii=False).encode()
+            if self.meter:
+                self.last = "budget"
+                self.meter.reserve(body, max_tokens)
+            self.calls += 1
+            self.last = "connection"
             conn.request("POST", "/v1/chat/completions", body, {
                 "Content-Type": "application/json",
                 "Authorization": "Bearer " + self.key,
@@ -58,13 +100,18 @@ class CloudReader:
             if resp.status != 200:
                 raise OSError("Cloud request failed")
             self.last = "invalid_response"
-            response = json.loads(resp.read(131072))
+            response = json.loads(resp.read(131072), object_pairs_hook=unique_object)
+            if self.meter:
+                self.meter.settle(response.get("usage"))
+            if len(response["choices"]) != 1:
+                raise ValueError("choices")
             choice = response["choices"][0]
             if choice.get("finish_reason") != "stop":
                 self.last = "incomplete_response"
                 raise ValueError("Incomplete answer")
+            self.last = "content"
             text = choice["message"]["content"].strip()
-            answer = json.loads(text.removeprefix("```json").removesuffix("```").strip())
+            answer = json.loads(text.removeprefix("```json").removesuffix("```").strip(), object_pairs_hook=unique_object)
             self.last = "ok"
             return answer
         finally:
@@ -72,18 +119,17 @@ class CloudReader:
 
 
 def prepare(post):
-    if (post.get("attachments") or post.get("copy_history")
+    if (post.get("is_deleted") or post.get("is_pinned") or post.get("attachments") or post.get("copy_history")
             or post.get("state", "active") != "active" or len(post["text"]) > 2200):
         return None
     parsed = parse_post(post)
     ops = parsed["operations"]
     if parsed["unparsed"] or not ops or any(op["type"] not in TYPES for op in ops):
         return None
-    text = CONTACT.sub("[контакт]", post["text"])
-    names = sorted({n for op in ops for n in op["teachers"]}, key=lambda n: (-len(n), n))
-    aliases = {name: f"T{i}" for i, name in enumerate(names, 1)}
-    for name in names:
-        text = re.sub(r"(?<!\w)" + re.escape(name) + r"(?!\w)", aliases[name], text, flags=re.I)
+    prepared = mask(post["text"], ops)
+    if not prepared:
+        return None
+    text, aliases = prepared
     masked = [dict(op, teachers=[aliases[n] for n in op["teachers"]]) for op in ops]
     return dict(post, text=text), masked
 
@@ -95,19 +141,30 @@ def run(posts, reader, cache, max_calls=12):
         if not prepared:
             continue
         masked, ops = prepared
-        revision = [reader.provider, CHECK, post["id"], post["date"], post.get("edited"), masked["text"], ops]
+        revision = [REVISION, reader.provider, CHECK, post["id"], post["date"], post.get("edited"), masked["text"], ops]
         key = hashlib.sha256(json.dumps(revision, sort_keys=True).encode()).hexdigest()
-        if key in cache:
+        if cache.get(key) in ("checked", "review"):
             print("VK", post["id"], "cached", cache[key])
             continue
-        result = verify_rules(masked, ops, reader, {}, budget)
+        if getattr(reader, 'meter', None) and reader.calls + 2 > reader.meter.limits[0]:
+            break
+        try:
+            result = verify_rules(masked, ops, reader, {}, budget)
+        except HTTPException:
+            print("Cloud.ru error transport")
+            return 1
         status = result["status"]
         if status == "unavailable":
+            if reader.last == "budget":
+                print("DEFER budget")
+                return 0
             print("Cloud.ru error", reader.last)
             return 1
         if status == "deferred":
             break
         cache[key] = status
+        if getattr(reader, 'meter', None):
+            reader.meter.save()
         print("VK", post["id"], status)
     return 0
 
@@ -116,12 +173,14 @@ def main():
     periods = [(date.fromisoformat(a), date.fromisoformat(b))
                for a, b in json.loads(Path("semester.json").read_text())["periods"]]
     posts = active_posts(json.loads(Path("data/posts.json").read_text())["items"], periods)
-    cache = json.loads(CACHE.read_text()) if CACHE.exists() else {}
-    reader = CloudReader()
+    logging.basicConfig(level=logging.INFO)
+    cache = load_state(CACHE)
+    if cache is None or os.getenv("VK_HYBRID_DISABLED") == "1":
+        return 0
+    reader = CloudReader(Meter("control", cache, CACHE))
     code = run(posts, reader, cache)
-    CACHE.parent.mkdir(exist_ok=True)
-    CACHE.write_text(json.dumps(dict(list(cache.items())[-256:])))
-    print("Cloud.ru requests", reader.calls)
+    reader.meter.save()
+    print("Cloud.ru requests", reader.calls, cache.get("_usage", {}))
     return code
 
 

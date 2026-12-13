@@ -1,14 +1,12 @@
 name: GigaChat 4 VK verification
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '21 11 * * *'
 permissions:
   contents: read
 concurrency: vk-cloudru
 jobs:
   verify:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && vars.VK_HYBRID_DISABLED != '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 14
     steps:
@@ -18,12 +16,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: .vk-cloud
-          key: cloudru-v1-${{ github.run_id }}
-          restore-keys: cloudru-v1-
+          key: cloudru-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: cloudru-v2-
       - name: Verify public announcements without publishing
         env:
           CLOUD_RU_API_KEY: ${{ secrets.CLOUD_RU_API_KEY }}
         run: python -m scripts.vk_cloudru
+      - name: Save masked checkpoints and usage even on partial failure
+        if: always() && hashFiles('.vk-cloud/*.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .vk-cloud
+          key: cloudru-v2-${{ github.run_id }}-${{ github.run_attempt }}
