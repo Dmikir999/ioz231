@@ -7,7 +7,8 @@ from http.client import HTTPException
 
 from scripts.group_context import DEFAULT_CONTEXT
 from scripts.vk_cloudru import CloudReader, MODEL
-from scripts.vk_hybrid import PROMPT, prepare, validate
+from scripts.vk_hybrid import PROMPT, prepare, extract
+from scripts.vk_meter import Meter, REVISION, QuotaExceeded, due, retry
 from scripts.vk_language import HYBRID_REQUIRED, parse_post
 from scripts.vk_source import OWNER
 
@@ -32,7 +33,7 @@ LOG = logging.getLogger('ioz231')
 
 def fingerprint(post, operations):
     fields = [post.get(k) for k in ('owner_id', 'id', 'date', 'edited', 'text')]
-    payload = ['live-1', MODEL, PROMPTS, fields, operations]
+    payload = [REVISION, MODEL, PROMPTS, fields, operations]
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
@@ -54,21 +55,56 @@ def approvals(posts, cache, reader=None, *, allow_calls=True):
                     for op in ops)):
                 continue
             key = fingerprint(post, ops)
-            if key not in cache:
+            previous = cache.get(key)
+            if due(previous):
+                disputed = previous is False or (isinstance(previous, dict)
+                            and previous.get("reason") == "conflict")
                 if offline:
                     continue
                 if reader is None:
                     if not os.getenv('CLOUD_RU_API_KEY', '').strip():
                         continue
-                    reader = CloudReader()
+                    reader = CloudReader(Meter("live", cache))
                 if reader.calls + 2 > 4:
                     continue
-                facts, base, _, _, _ = prepare(post)
+                prepared = prepare(post)
+                if not prepared:
+                    continue
+                facts, base, _, _, _ = prepared
                 if len(base) != len(ops) or any(t in facts['text'] for op in ops for t in op['teachers']):
                     continue
-                cache[key] = all(validate(reader.complete(prompt, facts, 640)['rows']) == base
-                                 for prompt in PROMPTS)
-                LOG.info("VK hybrid %d agreement=%s", post['id'], cache[key])
+                try:
+                    matched = True
+                    start = 1 if isinstance(previous, dict) and previous.get("first_ok") is True else 0
+                    for stage, prompt in enumerate(PROMPTS[start:], start):
+                        if extract(reader, prompt, facts, 640) != base:
+                            matched = False
+                            break
+                except QuotaExceeded:
+                    if stage == 1:
+                        cache[key] = dict(previous or {"attempts": 1, "after": 0},
+                                          first_ok=True, reason="conflict" if disputed else "budget")
+                    LOG.info("VK hybrid deferred by budget")
+                    offline = True
+                    continue
+                except (ValueError, KeyError, TypeError, IndexError, AttributeError,
+                        RecursionError, OverflowError, HTTPException, OSError) as exc:
+                    if isinstance(exc, (OSError, HTTPException)):
+                        offline = True
+                        if not getattr(reader, 'meter', None):
+                            raise
+                    cache[key] = retry(previous, 'conflict' if disputed else 'error')
+                    if stage == 1:
+                        cache[key]["first_ok"] = True
+                    LOG.warning("VK hybrid %d fallback=%s stage=%s", post['id'],
+                                type(exc).__name__, getattr(reader, 'last', 'schema'))
+                    continue
+                # A later match cannot silently resolve an earlier disagreement.
+                if matched and disputed:
+                    cache[key] = {"reason": "manual"}
+                else:
+                    cache[key] = True if matched else retry(previous, "conflict")
+                LOG.info("VK hybrid %d agreement=%s", post['id'], cache[key] is True)
             if cache[key] is True:
                 accepted.append(key)
         except (HTTPException, OSError, ValueError, KeyError, TypeError, IndexError,
@@ -76,4 +112,7 @@ def approvals(posts, cache, reader=None, *, allow_calls=True):
             LOG.warning("VK hybrid %s fallback=%s", post.get('id'), type(error).__name__)
             if isinstance(error, (HTTPException, OSError)) and reader is not None:
                 offline = True
+    if reader is not None and getattr(reader, 'meter', None):
+        LOG.info("AI live calls=%d approvals=%d totals=%s",
+                 reader.calls, len(accepted), cache.get('_usage', {}))
     return tuple(accepted)

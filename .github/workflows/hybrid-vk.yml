@@ -1,5 +1,8 @@
 name: VK hybrid shadow
 on:
+  push:
+    branches: [main]
+    paths: ['tests/fixtures/vk_masked_comparison.json']
   workflow_dispatch:
   schedule:
     - cron: '17 7,14 * * *'
@@ -23,11 +26,18 @@ jobs:
           path: .hybrid-audit
           key: hybrid-v2-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: hybrid-v2-
+      - name: Compare two instructions on fixed masked inputs within the shadow quota
+        if: github.event_name == 'push'
+        env:
+          CLOUD_RU_API_KEY: ${{ secrets.CLOUD_RU_API_KEY }}
+        run: python -u -m scripts.vk_compare_prompts
       - name: Read and mask public VK announcements
+        if: github.event_name != 'push'
         env:
           VK_TOKEN: ${{ secrets.VK_TOKEN }}
         run: python -m scripts.vk_hybrid fetch "$RUNNER_TEMP/feed.json"
       - name: Compare independent extraction without publishing
+        if: github.event_name != 'push'
         env:
           CLOUD_RU_API_KEY: ${{ secrets.CLOUD_RU_API_KEY }}
         run: python -u -m scripts.vk_hybrid compare "$RUNNER_TEMP/feed.json"
