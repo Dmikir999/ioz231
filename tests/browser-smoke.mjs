@@ -276,6 +276,17 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   assert.equal(await page.locator('#weekLabel').evaluate(el=>el.classList.contains('range-label')),false);
   assert.match(await page.locator('#weekLabel').innerText(),/^\p{L}+ \d{4}$/u);
   assert.match(await page.locator('#monthToggle').getAttribute('aria-label'),/Свернуть календарь месяца/);
+  const expandedMonth=await page.locator('#monthOverview').evaluate(el=>{
+   const style=getComputedStyle(el),bounds=el.getBoundingClientRect();
+   const weeks=[...el.querySelectorAll('.overview-week')];
+   return {maxHeight:style.maxHeight,overflow:style.overflowY,mask:style.maskImage,
+    contentFits:el.scrollHeight<=el.clientHeight+1,
+    lastWeekFits:weeks.at(-1).getBoundingClientRect().bottom<=bounds.bottom+1};
+  });
+  assert.equal(expandedMonth.maxHeight,'none');
+  assert.equal(expandedMonth.overflow,'visible');
+  assert.equal(expandedMonth.mask,'none');
+  assert.ok(expandedMonth.contentFits&&expandedMonth.lastWeekFits,'All weeks expand within the page');
   await capture('month-detailed');
   assert.equal(await page.locator('#monthOverview .detailed-month-panel').count(),1);
   assert.equal(await page.locator('#monthOverview .day.active').getAttribute('data-date'),selectedBeforeViewSwitch);

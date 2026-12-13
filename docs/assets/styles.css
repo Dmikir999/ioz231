@@ -1080,11 +1080,8 @@ html{scroll-padding-top:var(--status-bar-safe-top)}
 .overview-dialog .overview-detail-date,.overview-detail-meta p,.overview-detail-teacher{font-size:var(--type-meta);line-height:var(--lh-meta)}
 .overview-dialog .overview-close{min-width:44px}
 
-/* Detailed month uses the same bounded scrolling window as the compact month. */
-:is(#monthOverview,.overview-week-preview){position:relative;min-width:0;max-height:min(440px,52vh);max-height:min(440px,52dvh);overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom;scrollbar-width:none;overflow-anchor:none;--month-fade-top:12px;--month-fade-bottom:18px;padding-block:var(--month-fade-top) var(--month-fade-bottom);scroll-padding-block:var(--month-fade-top) var(--month-fade-bottom);-webkit-mask-image:linear-gradient(to bottom,transparent,#000 var(--month-fade-top),#000 calc(100% - var(--month-fade-bottom)),transparent);mask-image:linear-gradient(to bottom,transparent,#000 var(--month-fade-top),#000 calc(100% - var(--month-fade-bottom)),transparent)}
-:is(#monthOverview,.overview-week-preview)::-webkit-scrollbar{display:none}
-@media(min-width:851px){:is(#monthOverview,.overview-week-preview){max-height:min(500px,55vh)}}
-@media(max-width:360px){:is(#monthOverview,.overview-week-preview){max-height:min(360px,48vh);max-height:min(360px,48dvh)}}
+/* Detailed calendars expand in the page to show every week. */
+:is(#monthOverview,.overview-week-preview){position:relative;min-width:0;max-height:none;overflow:visible;touch-action:pan-y pinch-zoom;overflow-anchor:none;--month-fade-top:0px;--month-fade-bottom:0px;padding-block:0;scroll-padding-block:0;-webkit-mask-image:none;mask-image:none}
 :is(#monthOverview,.overview-week-preview) .month-weekday{text-align:center}
 
 /* Calendar format: independent of week/month scale. */
@@ -1492,10 +1489,6 @@ header .view-toggle[aria-expanded=true],header #calendarSubjectToggle[aria-expan
 #monthScroll{max-height:none;overflow:hidden;padding-block:0;scroll-padding-block:0;touch-action:pan-y pinch-zoom}
 :is(#monthScroll,.month-swipe-compact) .month-panel{padding:0;margin:0}
 :is(#monthScroll,.month-swipe-compact) .month-view{align-content:start;min-height:0}
-#monthOverview[data-scale=month]{height:min(440px,52vh);height:min(440px,52dvh);overscroll-behavior-x:none}
-@media(min-width:851px){#monthOverview[data-scale=month]{height:min(500px,55vh)}}
-@media(max-width:360px){#monthOverview[data-scale=month]{height:min(360px,48vh);height:min(360px,48dvh)}}
-
 /* Match the live month and its inert swipe preview; height follows actual week count. */
 .calendar-body>.month-swipe-preview{position:absolute;pointer-events:none;user-select:none;box-sizing:border-box;z-index:1;will-change:transform}
 .calendar-body>.month-swipe-compact{max-height:none;overflow:hidden;padding-block:0;scroll-padding-block:0}
