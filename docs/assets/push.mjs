@@ -96,6 +96,8 @@ export function setupPush(current,onOpen,refresh){
   if(read()?.enabled&&readGroup()===group)save({...s,group,dirty:false,renewed:Date.now(),id});
  }
  function update(){
+  // Never contact production from an offline copy, a fork or a local preview.
+  if(location.origin!=='https://dmikir999.github.io'&&!(pilot&&location.hostname==='127.0.0.1'))return;
   if(!supported){
    if(pilot||read())show();
    else request('config').then(value=>{config=value;show()}).catch(()=>{});
