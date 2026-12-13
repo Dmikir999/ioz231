@@ -8,7 +8,7 @@ permissions:
 concurrency: vk-hybrid-shadow
 jobs:
   shadow:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && vars.VK_HYBRID_DISABLED != '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -18,11 +18,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: .hybrid-audit
-          key: hybrid-v1-${{ github.run_id }}
-          restore-keys: hybrid-v1-
+          key: hybrid-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: hybrid-v2-
       - name: Read and mask public VK announcements
         env:
           VK_TOKEN: ${{ secrets.VK_TOKEN }}
@@ -39,3 +39,9 @@ jobs:
           name: vk-holdout-${{ github.run_id }}-${{ github.run_attempt }}
           path: holdout-report/
           retention-days: 90
+      - name: Save masked checkpoints and usage even on partial failure
+        if: always() && hashFiles('.hybrid-audit/*.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .hybrid-audit
+          key: hybrid-v2-${{ github.run_id }}-${{ github.run_attempt }}
