@@ -6,6 +6,7 @@ on:
       - 'docs/assets/**'
       - 'docs/index.html'
       - 'docs/sw.js'
+      - 'push/**'
       - 'docs/mgpu-install.js'
       - 'tests/**'
       - 'scripts/**'
@@ -36,7 +37,7 @@ jobs:
       - name: Frontend syntax and domain tests
         run: |
           for file in docs/assets/*.mjs; do node --check "$file" || exit 1; done
-          node --test tests/frontend.test.mjs tests/month-overview.test.mjs tests/groups.test.mjs tests/group-snapshots.test.mjs
+          node --test tests/frontend.test.mjs tests/month-overview.test.mjs tests/groups.test.mjs tests/group-snapshots.test.mjs tests/push.test.mjs
       - name: Build site
         run: python -m scripts.build_site
       - name: Install pinned browser test runner
@@ -52,7 +53,7 @@ jobs:
           python -m http.server 8000 --directory _site > /tmp/ioz231-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
-          node tests/browser-smoke.mjs && node tests/group-browser.mjs
+          node tests/browser-smoke.mjs && node tests/group-browser.mjs && node tests/push-browser.mjs
       - name: WebKit browser regression tests
         if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         env:
@@ -62,7 +63,7 @@ jobs:
           python -m http.server 8000 --directory _site > /tmp/ioz231-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
-          node tests/browser-smoke.mjs && node tests/group-browser.mjs
+          node tests/browser-smoke.mjs && node tests/group-browser.mjs && node tests/push-browser.mjs
       - name: Upload visual evidence
         if: always()
         uses: actions/upload-artifact@v4

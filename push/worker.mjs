@@ -1,0 +1,191 @@
+import {paths,site,snapshot,changes,pack,stillCurrent,quietUntil} from './events.mjs';
+import {hash,subscription,send} from './crypto.mjs';
+import {tick} from './probe.mjs';
+const minute=60000,day=86400000;
+const sql=(env,q,...args)=>env.DB.prepare(q).bind(...args);
+const origin=new URL(site).origin;
+const mode=env=>env.MODE==='live'?'live':env.MODE==='pilot'?'pilot':'shadow';
+const log=(env,name,value)=>sql(env,'INSERT OR REPLACE INTO monitor(name,val) VALUES(?,?)',name,String(value)).run();
+function limited(input){
+ return new ReadableStream({
+  async start(c){
+   const reader=input.getReader();let size=0;
+   for(;;){
+    const {value,done}=await reader.read();
+    if(done){c.close();break}
+    if((size+=value.length)>4096){c.error(Error('size'));await reader.cancel();break}
+    c.enqueue(value);
+   }
+  }
+ });
+}
+async function api(req,env){
+ const path=new URL(req.url).pathname,from=req.headers.get('Origin');
+ const headers={'Cache-Control':'no-store','Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Content-Type',
+  'Access-Control-Allow-Methods':'GET,POST,OPTIONS',Vary:'Origin','X-Content-Type-Options':'nosniff'};
+ const reply=(status,data={})=>Response.json(data,{status,headers});
+ if(req.method==='POST'&&path==='/poll'&&env.ADMIN&&req.headers.get('Authorization')==='Bearer '+env.ADMIN){
+  await scheduled(env,true);
+  return reply(200);
+ }
+ if(path==='/metrics'&&env.ADMIN&&req.headers.get('Authorization')==='Bearer '+env.ADMIN){
+  const summary=await env.DB.batch([
+   env.DB.prepare('SELECT grp,count(*) AS total FROM subs GROUP BY grp'),
+   env.DB.prepare('SELECT name,val FROM monitor'),
+   env.DB.prepare('SELECT state,count(*) AS total,sum(attempts) AS attempts FROM jobs GROUP BY state'),
+   env.DB.prepare('SELECT grp,stamp FROM snapshots'),
+   env.DB.prepare('SELECT grp,created,stamp,expiry,review FROM events ORDER BY created DESC LIMIT 20')]);
+  return reply(200,{mode:mode(env),data:summary.map(r=>r.results)});
+ }
+ if(req.method==='GET'&&path==='/config'){
+  return reply(200,{mode:mode(env),key:env.PUBLIC_KEY||''});
+ }
+ if(from!==origin||(mode(env)==='shadow'&&path!=='/remove'))return reply(403);
+ if(req.method==='OPTIONS')return reply(200);
+ if(req.method!=='POST'||req.headers.get('Content-Type')!=='application/json'||!req.body)return reply(400);
+ if(!(await env.LIMIT.limit({key:req.headers.get('cf-connecting-ip')||'unknown'})).success)return reply(429);
+ let data;
+ try{data=await new Response(limited(req.body)).json()}catch{return reply(400)}
+ if(!data||typeof data.owner!=='string'||!/^[-_a-zA-Z0-9]{43}$/.test(data.owner))return reply(400);
+ const owner=await hash(data.owner);
+ if(path==='/remove'){
+  await sql(env,'DELETE FROM subs WHERE owner=?',owner).run();
+  return reply(200);
+ }
+ if(path==='/subscribe'){
+  if(!paths.has(data.group))return reply(400);
+  let sub;
+  try{sub=await subscription(data.subscription)}catch{return reply(400)}
+  const id=await hash(sub.endpoint),now=Date.now();
+  // One high-entropy device capability, never an identity supplied by another user.
+  try{
+   await sql(env,`INSERT INTO subs(id,owner,subscription,grp,since,renewed,quiet,reviews,pilot)
+    VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(owner) DO UPDATE SET
+    since=CASE WHEN grp=excluded.grp AND id=excluded.id THEN since ELSE excluded.since END,
+    id=excluded.id,grp=excluded.grp,renewed=excluded.renewed,subscription=excluded.subscription,
+    quiet=excluded.quiet,reviews=excluded.reviews,pilot=excluded.pilot`,
+    id,owner,JSON.stringify(sub),data.group,now,now,Number(data.quiet===true),Number(data.reviews===true),Number(mode(env)!=='live')).run();
+  }catch{return reply(409)}
+  return reply(200,{id});
+ }
+ if(path==='/test'){
+  const now=Date.now();
+  const row=await sql(env,'UPDATE subs SET tested=? WHERE owner=? AND tested<? RETURNING *',now,owner,now-minute).first();
+  if(!row)return reply(429);
+  const packet={title:'Проверка уведомлений · '+row.grp,body:'Это тест. Расписание не изменилось.',
+   tag:'mgpu-test',test:true,group:row.grp,expiry:now+5*minute};
+  const result=await send(env,JSON.parse(row.subscription),packet,300);
+  if([404,410].includes(result.status))await sql(env,'DELETE FROM subs WHERE id=?',row.id).run();
+  await log(env,'test_status',result.status);
+  if([404,410].includes(result.status))return reply(200,{gone:true});
+  return reply(result.status>=200&&result.status<300?200:502,{accepted:result.status>=200&&result.status<300});
+ }
+ return reply(404);
+}
+
+export async function ingest(env,group,doc,now=Date.now()){
+ const next=snapshot(doc,group,now);
+ const old=await sql(env,'SELECT * FROM snapshots WHERE grp=?',group).first();
+ if(old&&old.stamp>=next.stamp)return;
+ const revision=await hash(JSON.stringify([next.semester,next.rows,next.reviews]));
+ const diff=old&&old.revision!==revision?changes(JSON.parse(old.payload),next,now):[];
+ const statements=[sql(env,`INSERT INTO snapshots(grp,stamp,revision,payload) VALUES(?,?,?,?)
+  ON CONFLICT(grp) DO UPDATE SET stamp=excluded.stamp,revision=excluded.revision,payload=excluded.payload
+  WHERE snapshots.stamp<excluded.stamp`,group,next.stamp,revision,JSON.stringify(next))];
+ for(const item of diff){
+  const {id,packet,guard}=await pack(item,next,revision);
+  statements.push(sql(env,`INSERT OR IGNORE INTO events
+   SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM snapshots WHERE grp=? AND stamp=? AND revision=?)`,
+   id,group,next.stamp,now,item.expiry,Number(!!item.review),JSON.stringify(packet),JSON.stringify(guard),group,next.stamp,revision));
+  if(mode(env)==='live'){
+   statements.push(sql(env,`INSERT OR IGNORE INTO jobs(event,device,due)
+    SELECT ?,id,? FROM subs WHERE pilot=0 AND grp=? AND since<? AND renewed>? AND (reviews=1 OR ?=0)
+    AND EXISTS(SELECT 1 FROM events WHERE id=?)`,id,now,group,next.stamp,now-90*day,Number(!!item.review),id));
+  }
+ }
+ await env.DB.batch(statements);
+}
+async function observe(env,group,stamp){
+ if(stamp){
+  const last=await sql(env,'SELECT stamp FROM snapshots WHERE grp=?',group).first();
+  if(last?.stamp>=Date.parse(stamp))return;
+ }
+ const response=await fetch(site+paths.get(group)+'?push='+Date.now(),{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(12000)});
+ if(!response.ok)throw Error('pages'+response.status);
+ const doc=await response.json();
+ if(stamp&&stamp!==doc.checked_at)throw Error('version');
+ await ingest(env,group,doc);
+}
+export function outcome(status,attempt,retry,now){
+ if(status>=200&&status<300)return ['accepted',now];
+ if([404,410].includes(status))return ['gone',now];
+ const seconds=/^\d+$/.test(retry||'')?Number(retry):0;
+ const wait=Math.max(30000*2**attempt,seconds*1000,Date.parse(retry||'')-now||0);
+ if([401,403].includes(status))return ['ready',now+Math.max(wait,15*minute)];
+ if(!status||[408,429].includes(status)||status>=500)return ['ready',now+wait];
+ return ['rejected',now];
+}
+export async function deliver(env,{event,device},transport=send,now=Date.now()){
+ const row=await sql(env,`SELECT j.attempts,e.packet,e.guard,e.grp,e.stamp,e.expiry,e.review,
+  s.quiet,s.reviews,s.subscription,s.grp AS target,s.since,p.payload,p.revision
+  FROM jobs j JOIN events e ON e.id=j.event JOIN snapshots p ON p.grp=e.grp
+  LEFT JOIN subs s ON s.id=j.device WHERE j.event=? AND j.device=? AND j.state='queued'`,event,device).first();
+ if(!row)return;
+ const done=(state,due=now)=>sql(env,"UPDATE jobs SET state=?,due=? WHERE event=? AND device=? AND state='queued'",state,due,event,device).run();
+ const pause=await sql(env,"SELECT val FROM monitor WHERE name='pause'").first();
+ if(Number(pause?.val)>now)return done('ready',Number(pause.val));
+ if(mode(env)!=='live'||row.grp!==row.target||row.since>=row.stamp||row.review&&!row.reviews||
+    row.expiry<=now||!stillCurrent(JSON.parse(row.guard),JSON.parse(row.payload),row.revision))return done('obsolete');
+ const packet=JSON.parse(row.packet);
+ if(row.quiet&&!packet.urgent&&quietUntil(now)>now)return done('ready',quietUntil(now));
+ const lock=await sql(env,"UPDATE jobs SET state='sending',attempts=attempts+1,due=? WHERE event=? AND device=? AND state='queued'",now+2*minute,event,device).run();
+ if(!lock.meta.changes)return;
+ let result;
+ try{result=await transport(env,JSON.parse(row.subscription),packet,(row.expiry-now)/1000)}
+ catch{result={status:0}}
+ let [state,due]=outcome(result.status,row.attempts,result.retry,now);
+ if(state==='ready'&&(row.attempts>=5||due>=row.expiry))state='exhausted';
+ if(state==='gone')await sql(env,'DELETE FROM subs WHERE id=? AND subscription=?',device,row.subscription).run();
+ if(result.status===401||result.status===403||result.status===429)await log(env,'pause',due);
+ await sql(env,"UPDATE jobs SET state=?,due=? WHERE event=? AND device=? AND state='sending'",state,due,event,device).run();
+}
+export async function drain(env,now=Date.now(),groups=[...paths.keys()]){
+ if(mode(env)!=='live')return;
+ const paused=await sql(env,"SELECT val FROM monitor WHERE name='pause'").first();
+ if(Number(paused?.val)>now)return;
+ const {results}=await sql(env,`UPDATE jobs SET state='queued',due=? WHERE rowid IN
+  (SELECT rowid FROM jobs WHERE state IN ('ready','sending','queued') AND due<=?
+    AND event IN (SELECT id FROM events WHERE grp IN (${groups.map(()=>'?').join(',')}))
+    ORDER BY due LIMIT 300)
+  RETURNING event,device`,now+3*minute,now,...groups).all();
+ const batches=[];
+ for(let i=0;i<results.length;i+=5)batches.push({body:results.slice(i,i+5)});
+ if(batches.length)await env.JOBS.sendBatch(batches);
+}
+async function scheduled(env,manual=false){
+ const now=Date.now();
+ let version={};
+ try{
+  const res=await fetch(site+'published.json?t='+now,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if(res.ok)version=await res.json();
+ }catch{}
+ const results=await Promise.allSettled([manual?null:tick(env,now),...[...paths.keys()].map(g=>observe(env,g,version[g]))]);
+ await log(env,'poll',JSON.stringify({at:now,success:results.map(x=>x.status==='fulfilled'?true:/^(snapshot|pages[0-9]+|version|dispatch)$/.test(x.reason?.message)?x.reason.message:x.reason?.name)}));
+ const good=[...paths.keys()].filter((g,i)=>results[i+1].status==='fulfilled');
+ if(good.length)await drain(env,now,good);
+ if(new Date(now).getUTCMinutes()===0){
+  await env.DB.batch([sql(env,'DELETE FROM subs WHERE renewed<?',now-90*day),
+   sql(env,'DELETE FROM jobs WHERE event IN (SELECT id FROM events WHERE expiry<?)',now-7*day),
+   sql(env,'DELETE FROM events WHERE expiry<?',now-7*day)]);
+ }
+}
+export default {
+ async fetch(req,env){try{return await api(req,env)}catch{return new Response(null,{status:503})}},
+ async scheduled(_,env){await scheduled(env)},
+ async queue(batch,env){
+  for(const msg of batch.messages){
+   for(const job of msg.body)await deliver(env,job);
+   msg.ack();
+  }
+ }
+};
