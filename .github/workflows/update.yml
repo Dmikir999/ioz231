@@ -73,6 +73,7 @@ jobs:
         run: |
           export VK_IMPORT_REVISION="$(git rev-parse HEAD)"
           export VK_CODE_TREE="$(git rev-parse HEAD:scripts)"
+          export VK_PUBLIC_RECEIPT=1
           export VK_OBSERVATION_PATH="$RUNNER_TEMP/vk-observation.json.gz"
           python -m scripts.engine
       - name: Архив первого обновления для независимой проверки ВК

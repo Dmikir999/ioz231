@@ -21,7 +21,7 @@ CACHE = Path(".vk-cloud/status.json")
 
 SENSITIVE = re.compile(
     r"(?i)@[\w.]+|\b(?:vk\.com|vk\.ru|t\.me|www\.)\S*|\[(?:club|public)\d+\|[^\]]*\]"
-    r"|\b(?:id|club)\d{4,}|(?:\+?\d[ ().-]*){10,}|[A-Za-z0-9_=-]{32,}")
+    r"|\b(?:id|club|public|user)\d+\b|(?:\b[\w-]+\.)+(?:ru|com|org|net|рф)\b\S*|(?:\+?\d[ ().-]*){10,}|[A-Za-z0-9_=-]{32,}")
 INITIALS = re.compile(r"(?:[А-ЯЁ]\.\s*){1,2}([А-ЯЁ][а-яё-]+)")
 POSTFIX = re.compile(r"\b([А-ЯЁ][а-яё-]+)\s+(?:[А-ЯЁ]\.\s*){1,2}")
 PERSON = re.compile(r"\b[А-ЯЁ][а-яё-]+\s+[А-ЯЁ][а-яё-]+\b")
@@ -42,6 +42,10 @@ def mask(text, ops):
         text = re.sub(r"(?<!\w)" + re.escape(name) + r"(?!\w)", tags[name], text, flags=re.I)
     text = re.sub(r"(?:[А-ЯЁ]\.\s*){1,2}(?=T\d)", "", text)
     text = re.sub(r"(?<=\d)\s+(?:[А-ЯЁ]\.\s*){1,2}(?=\s|$)", " ", text)
+    # Single untagged surnames and attached initials can survive rank parsing.
+    if re.search(r'\b[А-ЯЁ][а-яё-]{2,}(?:ова|ева|ина|ов|ев|ский|ская|енко|ович|евна|овна)\b'
+                 r'|(?<!\w)[А-ЯЁ]\.[А-ЯЁ]\.|(?:\b[а-яёa-z0-9._-]+)\s*@\s*[\w-]+[.]', text):
+        return None
     if PERSON.search(text) or any(re.search(r"(?<!\w)"+re.escape(n)+r"(?!\w)", text, re.I) for n in names):
         return None
     return text, tags

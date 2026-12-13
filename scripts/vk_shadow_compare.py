@@ -31,7 +31,7 @@ def main():
     print(json.dumps(dict(observed_revision=record['revision'], workbook=record['inputs']['excel'].get('workbook_sha256'),
                           originals=len(record['inputs']['wall']), entries=len(rebuilt['entries']),
                           different_fields=differences, applied=rebuilt['applied_change_links'],
-                          changed_registry=[dict(id=i, before=prior.get(i), after=now.get(i))
+                          changed_registry=[dict(id=i, before=prior.get(i, {}).get("status"), after=now.get(i, {}).get("status"))
                                             for i in sorted(prior.keys() | now.keys()) if prior.get(i) != now.get(i)]),
                      ensure_ascii=False))
     if args.require_identical and differences:

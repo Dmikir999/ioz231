@@ -114,7 +114,12 @@ class Meter:
                 row['key'] = key
             row = dict(row)
             spent = row['input'] + row['output'] + row['reserved']
-            if row['calls'] >= self.limits[i] or spent + bound > self.limits[i+2]:
+            lost = self.state.get('_uncertain_days', [])
+            if not isinstance(lost, list) or any(type(day) is not str for day in lost):
+                raise QuotaExceeded('ledger')
+            days = sum(day.startswith(key) for day in set(lost))
+            if (row['calls'] + days * self.limits[0] >= self.limits[i]
+                    or spent + bound + days * self.limits[2] > self.limits[i+2]):
                 raise QuotaExceeded(window)
             row['calls'] += 1
             row['reserved'] += bound
