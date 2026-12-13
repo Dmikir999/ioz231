@@ -1687,9 +1687,8 @@ header.schedule-header .group-toggle:focus-visible:not([data-pointer-return]){ba
 .group-row button{box-shadow:none;background:transparent;padding-right:6px;min-width:0}
 .group-row [data-bell]{padding:0;justify-content:center;color:var(--muted)}
 .group-row [data-bell] svg{width:23px;height:23px}
-.group-row [aria-pressed=true]{color:var(--ink)}
-.group-row [aria-pressed=true] path:first-child{fill:currentColor}
-.group-row [aria-pressed=mixed] svg{stroke-dasharray:3 3}
+.group-row [data-filled]{color:var(--ink)}
+.group-row [data-filled] path:first-child{fill:currentColor}
 .group-row button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
 @media(max-width:360px){.group-row button[data-group]{padding-left:12px;gap:4px;flex-wrap:wrap}}
 @media(prefers-color-scheme:dark){

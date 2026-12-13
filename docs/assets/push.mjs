@@ -52,6 +52,16 @@ async function registration(){
 }
 export function setupPush(current,onOpen,refresh){
  let lastCheck=0,lastTap=0,lastGroup,checking=false,changing=false,retry,delay=5000,verified=false,again=false;
+ // UI feedback is immediate. Only confirmed groups reach the background filter.
+ const optimistic=new Set();
+ let configPromise,loadedAt=0;
+ function configuration(){
+  if(!configPromise||Date.now()-loadedAt>30000){
+   loadedAt=Date.now();
+   configPromise=request('config').catch(error=>{configPromise=null;throw error});
+  }
+  return configPromise;
+ }
  const status=document.getElementById('groupStatus');
  const say=message=>{status.textContent=message};
  function paint(){
@@ -60,8 +70,10 @@ export function setupPush(current,onOpen,refresh){
   for(const b of document.querySelectorAll('[data-bell]')){
    const g=b.dataset.bell,wanted=s?.groups.includes(g);
    const active=wanted&&supported&&Notification.permission==='granted'&&verified&&s.confirmed.includes(g);
-   b.setAttribute('aria-pressed',active?'true':wanted?'mixed':'false');
-   b.setAttribute('aria-busy',String(!!wanted&&!active&&checking));
+   const pending=optimistic.has(g);
+   b.toggleAttribute('data-filled',pending||!!(wanted&&supported&&Notification.permission==='granted'&&s.confirmed.includes(g)));
+   b.setAttribute('aria-pressed',active?'true':wanted||pending?'mixed':'false');
+   b.setAttribute('aria-busy',String(!active&&(pending||!!wanted&&checking)));
    b.setAttribute('aria-label','Уведомления о заменах для '+g+(wanted&&!active?' — ожидают проверки. Нажмите, чтобы отключить':''));
   }
  }
@@ -100,13 +112,14 @@ export function setupPush(current,onOpen,refresh){
    return;
   }
   if(!sub){verified=false;paint()}
-  const config=await request('config');
+  const config=await configuration();
   if(config.protocol!==2||!(config.mode==='live'||pilot&&config.mode==='pilot'))throw Error('mode');
   if(s.pilot&&config.mode==='live'){
    await commit(seq,{groups:[],confirmed:[],dirty:true,seq:seq+1});again=true;return;
   }
   if(read()?.seq!==seq)return;
-  const server=await request('status',{owner});
+  // A freshly generated device capability cannot have any prior memberships.
+  const server=s.fresh&&seq===1?{seq:0,groups:[]}:await request('status',{owner});
   if(read()?.seq!==seq)return;
   // A prior successful registration that has since expired may still be cached by the browser.
   if(sub&&!server.id&&s.registered&&!s.dirty){
@@ -126,11 +139,12 @@ export function setupPush(current,onOpen,refresh){
   }
   const next=Math.max(seq,server.seq)+1;
   if(!matches||s.dirty||!server.seq||Date.now()-server.renewed>=7*86400000||!!server.pilot!==(config.mode==='pilot')){
-   if(!await commit(seq,{seq:next,dirty:true,pilot:config.mode==='pilot'}))return;
+   if(!await commit(seq,{seq:next,fresh:false,dirty:true,pilot:config.mode==='pilot'}))return;
    const ack=await request('sync',{owner,groups,seq:next,reset:s.reset||[],subscription:sub.toJSON()});
    if(ack.id!==id||ack.seq!==next||ack.groups.length!==groups.length||!groups.every(g=>ack.groups.includes(g)))throw Error('ack');
    if(!await commit(next,{registered:true,dirty:false,confirmed:groups,reset:[],since:ack.since}))return;
   }else if(!await commit(seq,{registered:true,confirmed:groups,dirty:false,since:server.since}))return;
+  for(const g of groups)optimistic.delete(g);
   lastCheck=Date.now();verified=true;
   if(config.mode==='pilot')say('Тестовый режим. Рассылки нет.');
  }
@@ -146,8 +160,10 @@ export function setupPush(current,onOpen,refresh){
    delay=5000;
    if(status.dataset.pending===status.textContent)say('');
   }catch{
-   verified=false;
-   const msg='Нет подтверждения от сервера. Повторим автоматически.';
+   optimistic.clear();configPromise=null;
+   let waiting=[];
+   try{const s=read();waiting=s?.groups.filter(g=>!s.confirmed.includes(g))||[]}catch{}
+   const msg=waiting.length?'Подключение '+waiting.join(', ')+' задерживается. Повторим автоматически. Нажмите ещё раз для отмены.':'Нет подтверждения от сервера. Повторим автоматически.';
    status.dataset.pending=msg;say(msg);
    retry=setTimeout(update,delay);delay=Math.min(300000,delay*2);
   }finally{
@@ -168,18 +184,21 @@ export function setupPush(current,onOpen,refresh){
    const remove=read()?.groups.includes(group);
    if(!remove){
     if(Notification.permission==='denied')return say(denied);
-    if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')
+    optimistic.add(group);paint();
+    if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted'){
+     optimistic.delete(group);
      return say(Notification.permission==='denied'?denied:'Разрешение не получено.');
-   }
+    }
+   }else optimistic.delete(group);
    await lock('intent',async()=>{
-    const s=read()||{owner:encode(crypto.getRandomValues(new Uint8Array(32))),groups:[],confirmed:[],seq:0};
+    const s=read()||{owner:encode(crypto.getRandomValues(new Uint8Array(32))),groups:[],confirmed:[],seq:0,fresh:true};
     const groups=remove?s.groups.filter(g=>g!==group):[...new Set([...s.groups,group])];
     const reset=remove?[...new Set([...(s.reset||[]),group])]:s.reset;
     save({...s,groups,reset,confirmed:s.confirmed.filter(g=>groups.includes(g)),seq:s.seq+1,dirty:true});
     paint();await mark();
    });
    void update();
-  }catch{say('Не удалось сохранить настройку. Проверьте разрешения и повторите.');void update()}
+  }catch{optimistic.delete(group);say('Не удалось сохранить настройку. Проверьте разрешения и повторите.');void update()}
   finally{changing=false;paint()}
  }
  navigator.serviceWorker?.addEventListener('message',e=>{
@@ -201,6 +220,7 @@ export function setupPush(current,onOpen,refresh){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void update()});
  if(allowed)void update();
  function onOpen(){
+  if(allowed&&supported)void configuration().catch(()=>{});
   if(!checking&&(!verified||Date.now()-lastCheck>30000||Notification.permission!=='granted'))void update();
  }
  return {paint,toggle,onOpen};
