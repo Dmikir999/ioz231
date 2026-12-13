@@ -69,6 +69,9 @@ try{
  await bell(c).click();await wait(c,true);assert.deepEqual(groups(),[a,c]);
  for(const [width,height,colorScheme] of [[320,680,'light'],[390,844,'light'],[412,915,'dark'],[1280,860,'light']]){
   await page.setViewportSize({width,height});await page.emulateMedia({colorScheme});
+  for(const selector of ['#groupPicker','.group-row','.group-search']){
+   assert.equal(await page.locator(selector).first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)');
+  }
   assert.ok(await page.locator('.group-row').evaluateAll(rows=>rows.every(r=>r.scrollWidth<=r.clientWidth+1&&r.lastChild.offsetWidth>=44)));
   if(capture)await page.screenshot({path:capture+'/'+engine.name()+'-bells-'+width+'.png'});
  }
