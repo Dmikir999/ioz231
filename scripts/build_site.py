@@ -22,6 +22,13 @@ def build():
     if SITE.exists():
         shutil.rmtree(SITE)
     shutil.copytree(DOCS, SITE)
+    # A tiny publication marker avoids downloading unchanged schedules every minute.
+    published = {}
+    for path in [SITE / 'schedule.json', *sorted((SITE / 'schedules').glob('*.json'))]:
+        if path.is_file():
+            doc = json.loads(path.read_bytes())
+            published[doc['group']] = doc['checked_at']
+    (SITE / 'published.json').write_text(json.dumps(published, ensure_ascii=False), encoding='utf-8')
     assets = SITE / 'assets'
     versioned = assets / version
     shutil.copytree(DOCS / 'assets', versioned)

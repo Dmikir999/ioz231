@@ -1,0 +1,17 @@
+{
+  "name": "mgpu-notify",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {"enabled": false},
+  "triggers": {"crons": ["* * * * *"]},
+  "d1_databases": [{"binding":"DB","database_name":"mgpu-schedule-push","database_id":"2354a4bc-cb0d-4db5-944b-afee0868be58"}],
+  "queues": {
+    "producers": [{"binding":"JOBS","queue":"mgpu-schedule-outbox"}],
+    "consumers": [{"queue":"mgpu-schedule-outbox","max_batch_size":1,"max_batch_timeout":1,"max_retries":3,"max_concurrency":4}]
+  },
+  "ratelimits": [
+    {"name":"LIMIT","namespace_id":"31912","simple":{"limit":30,"period":60}}
+  ]
+}

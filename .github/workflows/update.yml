@@ -3,6 +3,10 @@ run-name: ${{ inputs.recovery_id && format('ioz231-recovery:{0}', inputs.recover
 on:
   workflow_dispatch:
     inputs:
+      probe:
+        description: Быстро проверить источники перед импортом
+        type: boolean
+        default: false
       recovery_id:
         description: Метка автоматического восстановления (для ручного запуска оставить пустой)
         required: false
@@ -21,7 +25,7 @@ concurrency:
 
 jobs:
   check:
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && !inputs.probe
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -43,19 +47,20 @@ jobs:
 
   update:
     needs: check
-    if: always() && !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'push' && (needs.check.result == 'success' || (github.event_name == 'schedule' && needs.check.result == 'skipped'))
+    if: always() && !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'push' && (needs.check.result == 'success' || ((github.event_name == 'schedule' || inputs.probe) && needs.check.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     outputs:
+      needed: ${{ steps.probe.outputs.needed }}
       sha: ${{ steps.commit.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           # Delayed cron runs must start from the current published branch.
           # Manual runs keep the exact SHA checked by the separate check job.
-          ref: ${{ github.event_name == 'schedule' && 'refs/heads/main' || github.sha }}
+          ref: ${{ (github.event_name == 'schedule' || inputs.probe) && 'refs/heads/main' || github.sha }}
           fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
@@ -63,7 +68,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Сравнить отпечатки ВК и Excel
+        id: probe
+        if: inputs.probe
+        env:
+          VK_TOKEN: ${{ secrets.VK_TOKEN }}
+        run: python -m scripts.source_probe
       - name: Проверить источники
+        if: steps.probe.outputs.needed != 'false'
         env:
           VK_HYBRID_LIVE: ${{ vars.VK_HYBRID_DISABLED == '1' && '0' || '1' }}
           CLOUD_RU_API_KEY: ${{ vars.VK_HYBRID_DISABLED != '1' && secrets.CLOUD_RU_API_KEY || '' }}
@@ -86,15 +98,22 @@ jobs:
           retention-days: 90
           if-no-files-found: warn
       - name: Проверить полученные данные
+        if: steps.probe.outputs.needed != 'false'
         run: node --test tests/frontend.test.mjs tests/groups.test.mjs
       - name: Проверить снимки всех групп
+        if: steps.probe.outputs.needed != 'false'
         run: node --test tests/group-snapshots.test.mjs
       - name: Сохранить согласованный снимок
+        if: steps.probe.outputs.needed != 'false'
         id: commit
         shell: bash
         run: |
           git config user.name "ioz231-bot"
           git config user.email "ioz231-bot@users.noreply.github.com"
+          if [ "${{ inputs.probe }}" = "true" ]; then
+            python -m scripts.source_probe record
+            if [ -f data/source-probe.json ]; then git add data/source-probe.json; fi
+          fi
           git add docs/schedule.json data/base.json data/posts.json docs/schedules data/groups
           if [ -f data/vk-approvals.json ]; then git add data/vk-approvals.json; fi
           if ! git diff --cached --quiet; then
@@ -103,6 +122,7 @@ jobs:
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Отчёт о свежести источников
+        if: steps.probe.outputs.needed != 'false'
         run: |
           python - <<'PY'
           import json, os
@@ -119,7 +139,7 @@ jobs:
 
   deploy:
     needs: [check, update]
-    if: always() && !cancelled() && github.ref == 'refs/heads/main' && (needs.check.result == 'success' || (github.event_name == 'schedule' && needs.check.result == 'skipped')) && (needs.update.result == 'success' || (github.event_name == 'push' && needs.update.result == 'skipped'))
+    if: always() && !cancelled() && github.ref == 'refs/heads/main' && (needs.check.result == 'success' || ((github.event_name == 'schedule' || inputs.probe) && needs.check.result == 'skipped')) && needs.update.outputs.needed != 'false' && (needs.update.result == 'success' || (github.event_name == 'push' && needs.update.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
