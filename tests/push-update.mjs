@@ -6,7 +6,8 @@ import {resolve,extname,sep} from 'node:path';
 import assert from 'node:assert/strict';
 const root=resolve('_site');
 const id=(await readFile(root+'/index.html','utf8')).match(/name="app-build" content="([a-f0-9]+)"/)[1];
-let release='0000000000000000';
+const previous='0000000000000000';
+let release=previous;
 const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json'};
 const server=createServer(async(req,res)=>{
  try{
@@ -15,7 +16,7 @@ const server=createServer(async(req,res)=>{
   if(!file.startsWith(root+sep))throw Error();
   const data=await readFile(file);
   res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream','Cache-Control':path==='/'?'public, max-age=600':'no-store'});
-  res.end(['/sw.js','/index.html','/'].includes(path)?data.toString().replaceAll(id,release):data);
+  res.end(['/sw.js','/index.html','/'].includes(path)?data.toString().replaceAll(id,path==='/'?previous:release):data);
  }catch{res.writeHead(404);res.end()}
 });
 const browser=await chromium.launch();
@@ -40,7 +41,8 @@ try{
   const changed=new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',()=>resolve(),{once:true}));
   await ready.update();await changed;
  });
- // A normal new launch must see the current shell even while old HTML is fresh.
+ // Even an upstream that still returns the previous HTML must not roll back the app.
+ assert.ok((await (await fetch(origin)).text()).includes('content="'+previous+'"'));
  const reopened=await ctx.newPage();
  await reopened.goto(origin);
  assert.equal(await reopened.locator('meta[name=app-build]').getAttribute('content'),id);
