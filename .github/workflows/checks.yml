@@ -53,7 +53,7 @@ jobs:
           python -m http.server 8000 --directory _site > /tmp/ioz231-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
-          node tests/browser-smoke.mjs && node tests/group-browser.mjs && node tests/push-browser.mjs
+          node tests/browser-smoke.mjs && node tests/group-browser.mjs && node tests/push-browser.mjs && node tests/push-closed.mjs && node tests/push-update.mjs
       - name: WebKit browser regression tests
         if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         env:

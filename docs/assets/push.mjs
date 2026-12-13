@@ -1,11 +1,19 @@
-import {readGroup} from './groups.mjs';
-const base='https://mgpu-notify.mgpu-ioz231-dmikir999.workers.dev';
-const key='mgpu:push:v1';
+import {groupInfo} from './groups.mjs';
+
+const base=location.hostname==='127.0.0.1'?'/__isolated_push':'https://mgpu-notify.mgpu-ioz231-dmikir999.workers.dev';
+const key='mgpu:push:v2',legacy='mgpu:push:v1';
 const pilot=new URLSearchParams(location.search).get('push-test')==='1';
-function read(){try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
-const save=s=>localStorage.setItem(key,JSON.stringify(s));
-function owner(){
- return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll('+','-').replaceAll('/','_').slice(0,43);
+const allowed=location.origin==='https://dmikir999.github.io'||(pilot&&location.hostname==='127.0.0.1');
+const denied='Разрешите уведомления для расписания в настройках устройства или браузера.';
+const install='На iPhone откройте сайт в Safari, выберите «Поделиться» → «На экран Домой» и запустите с иконки.';
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const supported=isSecureContext&&'serviceWorker'in navigator&&'Notification'in window&&'PushManager'in window&&'indexedDB'in window;
+const lock=(name,fn)=>navigator.locks?navigator.locks.request('mgpu-'+name,fn):fn();
+const encode=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+const read=()=>JSON.parse(localStorage.getItem(key));
+function save(s){
+ const value=JSON.stringify(s);
+ if(localStorage.getItem(key)!==value)localStorage.setItem(key,value);
 }
 async function request(path,data){
  const r=await fetch(base+'/'+path,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',
@@ -13,112 +21,187 @@ async function request(path,data){
  if(!r.ok)throw Error('push');
  return r.json();
 }
-async function mark(group){
- const cache=await caches.open('mgpu-push-settings');
- await cache.put(new URL('./push-group',location.href),new Response(group));
+function migrate(){
+ if(read())return;
+ const old=JSON.parse(localStorage.getItem(legacy));
+ if(!old?.owner)return;
+ const groups=old.enabled&&groupInfo(old.group)?[old.group]:[];
+ save({owner:old.owner,groups,confirmed:old.dirty?[]:groups,seq:0,dirty:true,pilot:old.pilot});
+ localStorage.removeItem(legacy);
+}
+// The SW reads only confirmed groups still wanted on this device.
+async function mark(){
+ const s=read(),groups=s?.groups.filter(g=>s.confirmed.includes(g))||[];
+ const filters=Object.fromEntries(groups.map(g=>[g,s.since?.[g]||0]));
+ await new Promise((resolve,reject)=>{
+  const req=indexedDB.open('mgpu-push',1);
+  req.onupgradeneeded=()=>req.result.createObjectStore('state');
+  req.onerror=()=>reject(req.error);
+  req.onsuccess=()=>{
+   const db=req.result;
+   const tx=db.transaction('state','readwrite');
+   tx.oncomplete=()=>resolve();
+   tx.onabort=()=>reject(tx.error);
+   tx.objectStore('state').put(filters,'groups');
+   db.close();
+  };
+ });
+}
+async function registration(){
+ return Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('sw')),12000))]);
 }
 export function setupPush(current,onOpen,refresh){
- let config,reg,busy=false,pending=false;
- const panel=document.createElement('div');
- panel.className='group-list';panel.id='pushOptions';
- const supported=isSecureContext&&'serviceWorker'in navigator&&'Notification'in window&&'PushManager'in window&&'caches'in window;
- function show(message=''){
-  panel.replaceChildren();
-  const s=read(),enabled=s?.enabled;
-  if(!readGroup()||(!enabled&&!pilot&&config?.mode!=='live'))return panel.remove();
-  document.getElementById('groupStatus').after(panel);
-  function button(label,fn){
-   const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=busy;
-   b.onclick=()=>run(fn);panel.append(b);
+ let lastCheck=0,lastTap=0,lastGroup,checking=false,changing=false,retry,delay=5000,verified=false,again=false;
+ const status=document.getElementById('groupStatus');
+ const say=message=>{status.textContent=message};
+ function paint(){
+  let s;
+  try{s=read()}catch{}
+  for(const b of document.querySelectorAll('[data-bell]')){
+   const g=b.dataset.bell,wanted=s?.groups.includes(g);
+   const active=wanted&&supported&&Notification.permission==='granted'&&verified&&s.confirmed.includes(g);
+   b.setAttribute('aria-pressed',active?'true':wanted?'mixed':'false');
+   b.setAttribute('aria-busy',String(!!wanted&&!active&&checking));
+   b.setAttribute('aria-label','Уведомления о заменах для '+g+(wanted&&!active?' — ожидают проверки. Нажмите, чтобы отключить':''));
   }
-  if(!supported)message='На iPhone добавьте сайт на экран «Домой» и откройте с иконки. Нужна iOS 16.4 или новее. В других браузерах проверьте поддержку Web Push.';
-  else if(enabled){
-   button('Отключить уведомления',disable);
-   if(config?.mode==='live'||config?.mode==='pilot'){
-    button('Проверить на этом устройстве',async()=>{
-     await sync(true);
-     const test=await request('test',{owner:read().owner});
-     if(test.gone){await disable();return 'Подписка истекла. Включите уведомления заново.'}
-     return 'Сервис принял тест. Проверьте уведомления устройства.';
-    });
-    for(const [field,label] of [['quiet','Тихие часы 22–08 МСК'],['reviews','Сообщать о сверках']]){
-     button(label+(s[field]?' · вкл':' · выкл'),async()=>{
-      save({...read(),[field]:!read()[field],dirty:true});await sync(true);
-     });
-    }
-   }
-   message||=s.dirty?'Ожидается синхронизация':config?.mode==='pilot'?'Тестовый режим. Рассылки нет.':'Уведомления для '+s.group;
-  }else if(Notification.permission==='denied')message='Разрешите уведомления в настройках браузера или устройства.';
-  else if(config&&['pilot','live'].includes(config.mode)&&reg){
-   button(config.mode==='pilot'?'Включить тест уведомлений':'Включить уведомления о заменах',enable);
-   message||='Для выбранной группы. При смене группы подписка переключится. Адрес подписки и ключи шифрования сохраняются в Cloudflare.';
-  }else message||='Уведомления пока недоступны.';
-  const p=document.createElement('p');p.className='group-status';p.setAttribute('role','status');p.textContent=message;panel.append(p);
  }
- async function run(fn){
-  if(busy){pending=true;return}
-  busy=true;let message;
-  try{const task=fn();show();message=await task}
-  catch{message='Не удалось синхронизировать уведомления. Проверьте подключение и повторите позже.'}
-  finally{busy=false;show(message);if(pending){pending=false;update()}}
- }
- async function disable(){
-  const s=read();if(!s)return;
-  save({owner:s.owner,enabled:false,dirty:true});
-  await mark('');
-  const sub=await reg?.pushManager.getSubscription();
-  if(sub)await sub.unsubscribe();
-  await request('remove',{owner:s.owner});localStorage.removeItem(key);
-  return 'Уведомления отключены.';
- }
- async function enable(){
-  if(await Notification.requestPermission()!=='granted')return 'Разрешение не получено.';
-  const s={owner:read()?.owner||owner(),enabled:true,dirty:true,group:readGroup(),pilot:config.mode==='pilot'};
-  save(s);
-  const bytes=Uint8Array.from(atob(config.key.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
-  try{
-   await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
-   await sync(true);
-  }catch(e){if(!await reg.pushManager.getSubscription())localStorage.removeItem(key);throw e}
- }
- async function sync(force=false){
-  const s=read(),group=readGroup();
-  if(!s)return;
-  if(!s.enabled||Notification.permission!=='granted'||s.pilot&&config?.mode==='live')return disable();
-  if(!group||group!==current())return;
-  await mark(group);
-  const sub=await reg.pushManager.getSubscription();
-  if(!sub)return disable();
-  const id=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint)))));
-  if(!force&&!s.dirty&&s.group===group&&Date.now()-s.renewed<86400000&&s.id===id)return;
-  save({...s,group,dirty:true});
-  await request('subscribe',{owner:s.owner,quiet:s.quiet,reviews:s.reviews,group,subscription:sub.toJSON()});
-  if(read()?.enabled&&readGroup()===group)save({...s,group,dirty:false,renewed:Date.now(),id});
- }
- function update(){
-  // Never contact production from an offline copy, a fork or a local preview.
-  if(location.origin!=='https://dmikir999.github.io'&&!(pilot&&location.hostname==='127.0.0.1'))return;
-  if(!supported){
-   if(pilot||read())show();
-   else request('config').then(value=>{config=value;show()}).catch(()=>{});
-   return;
-  }
-  if(read()?.enabled&&readGroup()!==read().group)mark(readGroup()||'').catch(()=>{});
-  run(async()=>{
-   reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(reject,12000))]);
-   if(read()&&!read().enabled)return disable();
-   config=await request('config');
-   await sync();
+ async function commit(seq,patch){
+  return lock('intent',async()=>{
+   const s=read();
+   if(s?.seq!==seq)return false;
+   save({...s,...patch});await mark();return true;
   });
  }
+ async function sync(){
+  const s=read();
+  if(!s)return;
+  const {owner,groups,seq}=s;
+
+  if(groups.length&&(Notification.permission!=='granted'||s.pilot&&!pilot)){
+   if(await commit(seq,{groups:[],confirmed:[],dirty:true,seq:seq+1})){
+    say(Notification.permission==='denied'?denied:'Подключите уведомления заново.');again=true;
+   }
+   return;
+  }
+  const reg=await registration();
+  let sub=await reg.pushManager.getSubscription();
+  if(!groups.length){
+   // Local delivery stops even when removal at the server must wait.
+   await lock('intent',async()=>{
+    if(read()?.seq!==seq)return;
+    await mark();
+    if(sub&&!await sub.unsubscribe()&&await reg.pushManager.getSubscription())throw Error('unsubscribe');
+   });
+   if(read()?.seq!==seq)return;
+   if(!await commit(seq,{seq:seq+1}))return;
+   const ack=await request('sync',{owner,groups,seq:seq+1});
+   if(ack.seq!==seq+1||ack.groups.length)throw Error('ack');
+   await lock('intent',()=>{if(read()?.seq===seq+1)localStorage.removeItem(key)});
+   return;
+  }
+  if(!sub){verified=false;paint()}
+  const config=await request('config');
+  if(config.protocol!==2||!(config.mode==='live'||pilot&&config.mode==='pilot'))throw Error('mode');
+  if(s.pilot&&config.mode==='live'){
+   await commit(seq,{groups:[],confirmed:[],dirty:true,seq:seq+1});again=true;return;
+  }
+  if(read()?.seq!==seq)return;
+  const server=await request('status',{owner});
+  if(read()?.seq!==seq)return;
+  // A prior successful registration that has since expired may still be cached by the browser.
+  if(sub&&!server.id&&s.registered&&!s.dirty){
+   verified=false;paint();
+   await sub.unsubscribe();sub=null;
+  }
+  if(!sub){
+   const bytes=Uint8Array.from(atob(config.key.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+   sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+  }
+  if(read()?.seq!==seq)return;
+  const id=encode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint))));
+  const matches=server.id===id&&server.groups.length===groups.length&&groups.every(g=>server.groups.includes(g));
+  if(!matches){
+   await commit(seq,{confirmed:server.id===id?groups.filter(g=>server.groups.includes(g)):[]});
+   paint();
+  }
+  const next=Math.max(seq,server.seq)+1;
+  if(!matches||s.dirty||!server.seq||Date.now()-server.renewed>=7*86400000||!!server.pilot!==(config.mode==='pilot')){
+   if(!await commit(seq,{seq:next,dirty:true,pilot:config.mode==='pilot'}))return;
+   const ack=await request('sync',{owner,groups,seq:next,reset:s.reset||[],subscription:sub.toJSON()});
+   if(ack.id!==id||ack.seq!==next||ack.groups.length!==groups.length||!groups.every(g=>ack.groups.includes(g)))throw Error('ack');
+   if(!await commit(next,{registered:true,dirty:false,confirmed:groups,reset:[],since:ack.since}))return;
+  }else if(!await commit(seq,{registered:true,confirmed:groups,dirty:false,since:server.since}))return;
+  lastCheck=Date.now();verified=true;
+  if(config.mode==='pilot')say('Тестовый режим. Рассылки нет.');
+ }
+ async function update(){
+  if(!allowed||!supported)return;
+  if(checking){again=true;return}
+  clearTimeout(retry);checking=true;
+  try{
+   await lock('intent',migrate);
+   paint();
+   if(!read())return;
+   await lock('network',sync);
+   delay=5000;
+   if(status.dataset.pending===status.textContent)say('');
+  }catch{
+   verified=false;
+   const msg='Нет подтверждения от сервера. Повторим автоматически.';
+   status.dataset.pending=msg;say(msg);
+   retry=setTimeout(update,delay);delay=Math.min(300000,delay*2);
+  }finally{
+   checking=false;paint();
+   if(again){again=false;void update()}
+  }
+ }
+ async function toggle(group){
+  if(changing||!groupInfo(group))return;
+  if(lastGroup===group&&Date.now()-lastTap<300)return;
+  lastGroup=group;lastTap=Date.now();
+  changing=true;say('');
+  try{
+   if(!allowed)return say('Откройте расписание на основном сайте.');
+   if(!supported||ios&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches)
+    return say(ios?install:'Этот браузер не поддерживает уведомления. Откройте сайт в другом браузере.');
+   migrate();
+   const remove=read()?.groups.includes(group);
+   if(!remove){
+    if(Notification.permission==='denied')return say(denied);
+    if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')
+     return say(Notification.permission==='denied'?denied:'Разрешение не получено.');
+   }
+   await lock('intent',async()=>{
+    const s=read()||{owner:encode(crypto.getRandomValues(new Uint8Array(32))),groups:[],confirmed:[],seq:0};
+    const groups=remove?s.groups.filter(g=>g!==group):[...new Set([...s.groups,group])];
+    const reset=remove?[...new Set([...(s.reset||[]),group])]:s.reset;
+    save({...s,groups,reset,confirmed:s.confirmed.filter(g=>groups.includes(g)),seq:s.seq+1,dirty:true});
+    paint();await mark();
+   });
+   void update();
+  }catch{say('Не удалось сохранить настройку. Проверьте разрешения и повторите.');void update()}
+  finally{changing=false;paint()}
+ }
  navigator.serviceWorker?.addEventListener('message',e=>{
-  if(e.data?.type==='renew')update();
-  if(e.data?.group!==current()||readGroup()!==current())return;
-  if(e.data.type==='open')onOpen(e.data.date);
-  if(['open','refresh'].includes(e.data.type))refresh(e.data.stamp);
+  const p=e.data;
+  if(p?.type==='renew')void update();
+  if(!groupInfo(p?.group))return;
+  if(p.type==='open'){
+   if(p.group!==current()||document.getElementById('groupPicker').open){
+    const url=new URL('./',location.href);
+    url.search=new URLSearchParams({group:p.group,day:p.date,published:p.stamp});
+    location.assign(url);return;
+   }
+   onOpen(p.date);
+  }
+  if(p.group===current()&&['open','refresh'].includes(p.type))refresh(p.stamp);
  });
- window.addEventListener('online',()=>{if(read())update()});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&read())update()});
- if(read()||pilot)update();
- return update;
+ window.addEventListener('online',update);
+ window.addEventListener('storage',e=>{if(e.key===key){verified=false;paint();if(!e.newValue||!JSON.parse(e.newValue).dirty)void update()}});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void update()});
+ if(allowed)void update();
+ function onOpen(){
+  if(!checking&&(!verified||Date.now()-lastCheck>30000||Notification.permission!=='granted'))void update();
+ }
+ return {paint,toggle,onOpen};
 }

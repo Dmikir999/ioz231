@@ -14,6 +14,7 @@ self.addEventListener('install',event=>{
    await caches.delete(CACHE);
    throw new Error('App build changed during installation');
   }
+  await self.skipWaiting();
  })());
 });
 self.addEventListener('activate',event=>{
@@ -45,9 +46,31 @@ self.addEventListener('fetch',event=>{
  }
 });
 
-async function pushGroup(){
+async function pushState(key,value){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('mgpu-push',1);
+  req.onupgradeneeded=()=>req.result.createObjectStore('state');
+  req.onerror=()=>reject(req.error);
+  req.onsuccess=()=>{
+   const db=req.result;
+   const tx=db.transaction('state',value===undefined?'readonly':'readwrite');
+   const store=tx.objectStore('state');
+   const op=value===undefined?store.get(key):store.put(value,key);
+   tx.oncomplete=()=>resolve(op.result);
+   tx.onabort=()=>reject(tx.error);
+   db.close();
+  };
+ });
+}
+async function subscribed(group,packet){
+ if(typeof indexedDB!=='undefined'){
+  const groups=await pushState('groups');
+  if(groups)return Object.hasOwn(groups,group)&&(packet.test||packet.stamp>groups[group]);
+ }
  const cache=await caches.open('mgpu-push-settings');
- return (await cache.match(new URL('./push-group',scopeURL)))?.text();
+ const raw=await (await cache.match(new URL('./push-group',scopeURL).href))?.text();
+ if(raw===group)return true; // During upgrade v1 stored one plain string.
+ try{const values=JSON.parse(raw);return Array.isArray(values)&&values.includes(group)}catch{return false}
 }
 async function scheduleWindows(){
  return (await self.clients.matchAll({type:'window'})).filter(c=>{
@@ -55,19 +78,27 @@ async function scheduleWindows(){
   return u.origin===scopeURL.origin&&[scopeURL.pathname,new URL(indexURL).pathname].includes(u.pathname);
  });
 }
-self.addEventListener('push',event=>event.waitUntil((async()=>{
+let pendingPush=Promise.resolve();
+self.addEventListener('push',event=>{
+ pendingPush=pendingPush.catch(()=>{}).then(async()=>{
  let p;try{p=event.data.json()}catch{return}
- if(!p||!['ИОЗ-231','ИОЗ-232','ИЯЗ-231'].includes(p.group)||p.group!==await pushGroup()||
+ if(!p||!['ИОЗ-231','ИОЗ-232','ИЯЗ-231'].includes(p.group)||p.review||!await subscribed(p.group,p)||
     !Number.isFinite(p.expiry)||p.expiry<=Date.now()||typeof p.title!=='string'||typeof p.body!=='string'||
     !p.test&&!/^20\d\d-\d\d-\d\d$/.test(p.date))return;
+ const dedup=p.event&&Number.isSafeInteger(p.stamp)&&/^[\w-]{43}$/.test(p.tag);
+ const slot='receipt/'+p.tag;
+ if(dedup&&await pushState(slot)>=p.stamp)return;
  await self.registration.showNotification(p.title,{body:p.body,tag:p.tag,data:{group:p.group,date:p.date,stamp:p.stamp,expiry:p.expiry,review:p.review}});
+ if(dedup)await pushState(slot,p.stamp);
  for(const c of await scheduleWindows())c.postMessage({type:'refresh',group:p.group,stamp:p.stamp});
-})()));
+ });
+ return event.waitUntil(pendingPush);
+});
 self.addEventListener('notificationclick',event=>event.waitUntil((async()=>{
  event.notification.close();
  const p=event.notification.data;
  const url=new URL(scopeURL);
- const valid=p&&p.group===await pushGroup()&&p.expiry>Date.now()&&/^20\d\d-\d\d-\d\d$/.test(p.date);
+ const valid=p&&await subscribed(p.group,p)&&p.expiry>Date.now()&&/^20\d\d-\d\d-\d\d$/.test(p.date);
  if(valid&&Number.isSafeInteger(p.review)&&p.review>0)return self.clients.openWindow('https://vk.com/wall-70091881_'+p.review);
  if(valid&&Number.isSafeInteger(p.stamp))url.searchParams.set('published',p.stamp);
  if(valid){url.searchParams.set('group',p.group);url.searchParams.set('day',p.date)}

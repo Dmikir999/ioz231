@@ -12,7 +12,7 @@ import { createRefresh } from './refresh.mjs';
 import { renderScheduleView } from './schedule-view.mjs';
 import { todayMoscow, date, iso, daysFrom, monday, monthFmt, capitalize, calendarLabel, compactCalendarLabel } from './domain.mjs';
 import { freshnessLevel,readScheduleCache,writeScheduleCache,fetchSchedule,usableSchedule,isOlderSchedule } from './data.mjs';
-import {DEFAULT_GROUP,readGroup,saveGroup} from './groups.mjs';
+import {DEFAULT_GROUP,readGroup,saveGroup,groupInfo} from './groups.mjs';
 import {setupPush} from './push.mjs';
 import {createGroupPicker} from './group-picker.mjs';
 
@@ -23,6 +23,9 @@ function readSavedDate(){
  return todayMoscow();
 }
 function saveSelectedDate(){try{sessionStorage.setItem(selectedStorageKey,selected)}catch{}}
+const deepLink=new URLSearchParams(location.search);
+const linkedGroup=groupInfo(deepLink.get('group'))?.id;
+if(linkedGroup&&/^20\d{2}-\d{2}-\d{2}$/.test(deepLink.get('day')))saveGroup(linkedGroup);
 const savedGroup=readGroup();
 let activeGroup=savedGroup||DEFAULT_GROUP;
 function setGroupLabel(){ $('activeGroup').textContent=activeGroup;document.title='Расписание '+activeGroup+' · МГПУ';$('groupToggle').setAttribute('aria-label','Сменить группу. Текущая группа: '+activeGroup); }
@@ -322,7 +325,8 @@ setInterval(()=>{if(!document.hidden){updateCalendarToday();backgroundCheck()}},
 const initialBuild=document.querySelector('meta[name="app-build"]')?.content;
 const refresh=createRefresh({ $, load, saveSelectedDate, initialBuild });
 $('refresh').onclick=()=>refresh.startRefresh(window.scrollY<=1,true);
-const groupPicker=createGroupPicker({$,getGroup:()=>activeGroup,onOpen:()=>{if(readGroup())pushUpdate();setViewMenu(false);setSubjectStripOpen(false);},choose:async group=>{
+const push=setupPush(()=>activeGroup,openPushDate,checkPublication);
+const groupPicker=createGroupPicker({$,push,getGroup:()=>activeGroup,onOpen:()=>{push.onOpen();setViewMenu(false);setSubjectStripOpen(false);},choose:async group=>{
  if(group===activeGroup&&usableSchedule(schedule,group)){saveGroup(group);return}
  if(refresh.isBusy())throw Error('Refresh in progress');
  let next=readScheduleCache(group),offline=false;
@@ -335,7 +339,7 @@ const groupPicker=createGroupPicker({$,getGroup:()=>activeGroup,onOpen:()=>{if(r
  if(!usableSchedule(next,group))throw Error('Missing group data');
  scheduleLoader.invalidate();cancelCalendarAnimations();cancelLessonMotion();clearWeekMotion();
  expectedPublication=0;clearTimeout(pushRetry);pushRetry=0;activeGroup=group;calendarSubject=null;refreshError=offline;setSchedule(next);setGroupLabel();
- writeScheduleCache(next,group);saveGroup(group);pushUpdate();
+ writeScheduleCache(next,group);saveGroup(group);
  $('days').replaceChildren();$('monthScroll').replaceChildren();$('monthOverview').replaceChildren();
  $('monthOverview').dataset.multi='false';
  render();
@@ -347,7 +351,7 @@ function openPushDate(value){
   calendarSubject=null;selectDate(value);render();
  }
 }
-const pushUpdate=setupPush(()=>activeGroup,openPushDate,checkPublication);
+
 const cachedSchedule=readScheduleCache(activeGroup);
 if(cachedSchedule){setSchedule(cachedSchedule);render()}
 if(!savedGroup)groupPicker.open(true);
@@ -361,7 +365,6 @@ if(initialBuild&&initialBuild!=='dev'&&'serviceWorker' in navigator&&window.isSe
 
 subjectFilter.bindOutsideDismiss();
 
-const deepLink=new URLSearchParams(location.search);
 if(savedGroup&&deepLink.get('group')===savedGroup){
  openPushDate(deepLink.get('day'));
  checkPublication(Number(deepLink.get('published')));deepLink.delete('published');

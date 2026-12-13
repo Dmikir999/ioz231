@@ -1,53 +1,123 @@
 import {chromium,webkit} from 'playwright';
+import {createECDH,randomBytes} from 'node:crypto';
 import assert from 'node:assert/strict';
+import worker from '../push/worker.mjs';
+import {database} from './push-db.mjs';
 const engine=process.env.BROWSER_ENGINE==='webkit'?webkit:chromium;
-const browser=await engine.launch(process.env.TEST_CHROME?{executablePath:process.env.TEST_CHROME}:{});
+const browser=await engine.launch();
+const url='http://127.0.0.1:8000/?push-test=1';
+const [a,b,c]=['ИОЗ-231','ИОЗ-232','ИЯЗ-231'];
+const capture=process.env.BROWSER_SCREENSHOTS;
 try{
+ const {db,DB}=database();
+ const env={DB,MODE:'live',PUBLIC_KEY:'AAAA',LIMIT:{limit:()=>({success:true})}};
+ const groups=()=>db.prepare('SELECT grp FROM memberships ORDER BY grp').all().map(r=>r.grp);
  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
  page.setDefaultTimeout(6000);
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.addInitScript(()=>{
-  localStorage.setItem('mgpu:selectedGroup:v1','ИОЗ-231');
-  localStorage.setItem('mgpu-install-opt-out-v1','1');
-  window.prompts=0;window.sent=[];
-  const n={permission:'default',requestPermission:async()=>{window.prompts++;return n.permission='granted'}};
+ await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
+ await page.exposeFunction('localApi',async(path,body)=>{
+  const response=await worker.fetch(new Request('https://test.invalid/'+path,{method:body?'POST':'GET',body,
+   headers:{Origin:'https://dmikir999.github.io','Content-Type':'application/json'}}),env);
+  return {status:response.status,json:await response.json()};
+ });
+ await page.addInitScript(sub=>{
+  const storage=localStorage;
+  if(!storage.getItem('mgpu:selectedGroup:v1'))storage.setItem('mgpu:selectedGroup:v1','ИОЗ-232');
+  storage.setItem('mgpu-install-opt-out-v1','1');
+  window.prompts=0;
+  const n={permission:storage.permission||'default',requestPermission:async()=>{
+   window.prompts++;return storage.permission=n.permission=window.deny?'denied':'granted';
+  }};
   Object.defineProperty(window,'Notification',{value:n});
   if(!window.PushManager)window.PushManager=class{};
-  let sub;
-  const pushManager={getSubscription:async()=>sub,subscribe:async()=>sub={endpoint:'mock',toJSON:()=>({}),unsubscribe:async()=>{sub=null}}};
+  const device={endpoint:sub.endpoint,toJSON:()=>sub,unsubscribe:async()=>{storage.removeItem('device');return true}};
+  const pushManager={getSubscription:async()=>storage.device?device:null,subscribe:async()=>{storage.device='yes';return device}};
   Object.defineProperty(navigator,'serviceWorker',{value:Object.assign(new EventTarget(),{ready:Promise.resolve({pushManager}),register:async()=>{}})});
-  window.checks=0;
   const fetchReal=window.fetch.bind(window);
   window.fetch=async(url,args)=>{
-   if(String(url).includes('schedule.json?'))window.checks++;
-   if(!String(url).startsWith('https://mgpu-notify.'))return fetchReal(url,args);
-   const path=url.split('/').pop();
-   if(args.body)window.sent.push([path,JSON.parse(args.body).group]);
-   return Response.json({mode:'pilot',key:'AAAA'});
+   if(!String(url).startsWith('/__isolated_push/'))return fetchReal(url,args);
+   while(window.hold)await new Promise(r=>setTimeout(r,20));
+   if(window.fail)throw Error('offline');
+   const {json,status}=await window.localApi(url.split('/').pop(),args.body);
+   return new Response(JSON.stringify(json),{status,headers:{'Content-Type':'application/json'}});
   };
- });
- const root='http://127.0.0.1:8000/';
- await page.goto(root);await page.click('#groupToggle');await page.waitForTimeout(150);
- assert.equal(await page.locator('#pushOptions').count(),0);
- await page.goto(root+'?push-test=1');await page.click('#groupToggle');
+ },{endpoint:'https://fcm.googleapis.com/fcm/send/isolated-test',keys:{auth:randomBytes(16).toString('base64url'),p256dh:createECDH('prime256v1').generateKeys().toString('base64url')}});
+ const bell=g=>page.locator('[data-bell="'+g+'"]');
+ const wait=(g,v)=>page.waitForFunction(([g,v])=>document.querySelector('[data-bell="'+g+'"]')?.getAttribute('aria-pressed')===v,[g,String(v)]);
+ const open=()=>page.click('#groupToggle');
+ const device=()=>page.evaluate(()=>!!localStorage.device);
+ await page.goto(url);await open();
+ assert.equal(await page.locator('[data-bell]').count(),3);
  assert.equal(await page.evaluate(()=>window.prompts),0);
- await page.getByText('Включить тест уведомлений',{exact:true}).click();
- await page.getByText('Проверить на этом устройстве',{exact:true}).click();
- await page.getByText(/Сервис принял тест/).waitFor();
- assert.equal(await page.evaluate(()=>window.prompts),1);
- await page.click('#groupBack');
- const checks=await page.evaluate(()=>{
-  navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'refresh',group:'ИОЗ-231',stamp:Date.now()+1000}}));
-  return window.checks;
- });
- await page.waitForFunction(count=>window.checks>count,checks);
- await page.click('#groupToggle');
- await page.click('#groupList [data-group="ИОЗ-232"]');
- await page.waitForFunction(()=>window.sent.some(([path,g])=>path==='subscribe'&&g==='ИОЗ-232'));
- await page.click('#groupToggle');
- await page.getByText('Отключить уведомления',{exact:true}).click();
- await page.waitForFunction(()=>window.sent.some(([path])=>path==='remove'));
+ await page.evaluate(()=>window.deny=true);await bell(c).click();
+ await page.getByText(/Разрешите уведомления/).waitFor();assert.deepEqual(groups(),[]);
+ await page.evaluate(()=>{window.deny=false;Notification.permission='default';window.hold=true});
+ await bell(a).evaluate(b=>{b.click();b.click()});
+ await wait(a,'mixed');assert.deepEqual(groups(),[]);
+ await page.evaluate(()=>window.hold=false);await wait(a,true);
+ assert.equal(await page.evaluate(()=>window.prompts),2);
+ assert.equal(await page.locator('#activeGroup').textContent(),b);
+ assert.deepEqual(groups(),[a]);
+ await bell(c).click();await wait(c,true);assert.deepEqual(groups(),[a,c]);
+ for(const [width,height,colorScheme] of [[320,680,'light'],[390,844,'light'],[412,915,'dark'],[1280,860,'light']]){
+  await page.setViewportSize({width,height});await page.emulateMedia({colorScheme});
+  assert.ok(await page.locator('.group-row').evaluateAll(rows=>rows.every(r=>r.scrollWidth<=r.clientWidth+1&&r.lastChild.offsetWidth>=44)));
+  if(capture)await page.screenshot({path:capture+'/'+engine.name()+'-bells-'+width+'.png'});
+ }
+ await page.click('[data-group="'+c+'"]');await page.waitForSelector('#groupPicker',{state:'hidden'});
+ assert.deepEqual(groups(),[a,c]);
+ await page.reload();await open();await wait(a,true);await wait(c,true);
+ await page.evaluate(()=>window.fail=true);await bell(a).click();await wait(a,false);
+ await page.getByText(/Повторим автоматически/).waitFor();
+ assert.deepEqual(groups(),[a,c]);assert.ok(await device());
+ const state=await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open('mgpu-push',1);
+  req.onerror=()=>reject(req.error);
+  req.onsuccess=()=>{
+   const db=req.result,op=db.transaction('state').objectStore('state').get('groups');
+   op.onsuccess=()=>resolve(Object.keys(op.result));
+   db.close();
+  };
+ }));
+ assert.deepEqual(state,[c]);
+ await page.evaluate(()=>{window.fail=false;dispatchEvent(new Event('online'))});
+ await page.waitForFunction(()=>!JSON.parse(localStorage['mgpu:push:v2']).dirty);
+ assert.deepEqual(groups(),[c]);
+ await page.evaluate(()=>window.fail=true);await bell(c).click();
+ await page.waitForFunction(()=>!localStorage.device);
+ assert.equal(await page.locator('[data-bell]').count(),3);
+ await page.reload();await open();await page.waitForFunction(()=>!localStorage['mgpu:push:v2']);assert.deepEqual(groups(),[]);
+ await bell(a).click();await wait(a,true);assert.deepEqual(groups(),[a]);
+ await page.evaluate(g=>navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'open',group:g,date:'2026-12-15',stamp:Date.now()}})),a);
+ await page.waitForFunction(()=>document.querySelector('#activeGroup')?.textContent==='ИОЗ-231'&&sessionStorage['ioz231:selectedDate']==='2026-12-15');
+ assert.deepEqual(groups(),[a]);
+ // A missing endpoint (provider 410) must be registered again without changing groups.
+ db.exec('DELETE FROM subs');
+ await page.goto(url);await open();await wait(a,true);
+ assert.deepEqual(groups(),[a]);
+ await page.evaluate(()=>{localStorage.permission='denied'});
+ await page.reload();await open();
+ await page.waitForFunction(()=>!localStorage['mgpu:push:v2']);
+ assert.deepEqual(groups(),[]);
+ assert.equal(await device(),false);
+ // Stop the revoked v2 document before provisioning a different, legacy installation.
+ // Its pending visibility/sync callbacks must not observe another profile's fixture.
+ await page.goto(new URL('/schedule.json',url).href);
+ // A v1 installation has a single subscription different from its visible calendar.
+ await page.evaluate(g=>{
+  localStorage.permission='granted';localStorage.device='yes';
+  localStorage['mgpu:push:v1']=JSON.stringify({owner:'a'.repeat(43),enabled:true,group:g});
+ },c);
+ await page.goto(url);await open();await wait(c,true);
+ assert.deepEqual(groups(),[c]);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('mgpu:push:v1')),null);
+ await page.evaluate(()=>window.hold=true);await bell(b).click();await wait(b,'mixed');
+ await page.waitForTimeout(330);await bell(b).click();await wait(b,false);
+ await page.evaluate(()=>window.hold=false);
+ await page.waitForFunction(()=>!JSON.parse(localStorage['mgpu:push:v2']).dirty);
+ assert.deepEqual(groups(),[c]);
  assert.deepEqual(errors,[]);
- console.log('Isolated push UI passed',engine.name());
+ console.log(engine.name(),'isolated UI → Worker → SQLite passed');
 }finally{await browser.close()}

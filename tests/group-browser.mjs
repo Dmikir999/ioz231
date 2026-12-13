@@ -48,12 +48,12 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
  assert.equal(await page.evaluate(()=>document.activeElement?.id),'groupSearch');
  assert.equal(await page.locator('#groupSearch').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
  await page.locator('#groupSearch').fill('не существует');
- assert.equal(await page.locator('#groupList button').count(),0);
+ assert.equal(await page.locator('#groupList button[data-group]').count(),0);
  assert.match(await page.locator('#groupStatus').textContent(),/не найдена/);
  await page.locator('#groupSearch').fill('232');
  assert.equal(await page.locator('#groupSearch').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
- assert.equal(await page.locator('#groupList button').count(),1);
- await page.locator('#groupList button').click();await dialog.waitFor({state:'hidden'});
+ assert.equal(await page.locator('#groupList button[data-group]').count(),1);
+ await page.locator('#groupList button[data-group]').click();await dialog.waitFor({state:'hidden'});
  assert.equal(await page.locator('#activeGroup').textContent(),groups[1]);
  assert.equal(await page.evaluate(()=>localStorage.getItem('mgpu:selectedGroup:v1')),groups[1]);
  await page.locator('#groupToggle').click();
@@ -62,26 +62,26 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
  assert.equal(await selected.getAttribute('data-group'),groups[1]);
  assert.equal(await selected.locator('.group-selected-label').textContent(),'Выбрано');
  assert.equal(await selected.locator('svg').count(),0);
- assert.equal(await page.locator('#groupList button:not([aria-current=true]) svg').count(),2);
+ assert.equal(await page.locator('#groupList button[data-group]:not([aria-current=true]) svg').count(),2);
  await assertOpeningFocus();
  // A keyboard user still gets an explicit focus indicator on interactive controls.
- await page.keyboard.press('Shift+Tab');
+ await page.keyboard.press(name==='webkit'&&process.platform==='darwin'?'Alt+Shift+Tab':'Shift+Tab');
  assert.equal(await page.evaluate(()=>document.activeElement?.id),'groupBack');
  assert.notEqual(await page.locator('#groupBack').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
  await page.locator('#groupBack').click();await dialog.waitFor({state:'hidden'});
  await page.locator('#groupToggle').click();
- fail=true;await page.locator('#groupList button').nth(2).click();
+ fail=true;await page.locator('#groupList button[data-group]').nth(2).click();
  await page.waitForFunction(()=>document.querySelector('#groupStatus').textContent.includes('недоступно'));
  assert.equal(await page.locator('#activeGroup').textContent(),groups[1]);
  assert.equal(await page.evaluate(()=>localStorage.getItem('mgpu:selectedGroup:v1')),groups[1]);
- fail=false;await page.locator('#groupList button').nth(2).click();await dialog.waitFor({state:'hidden'});
+ fail=false;await page.locator('#groupList button[data-group]').nth(2).click();await dialog.waitFor({state:'hidden'});
  assert.equal(await page.locator('#activeGroup').textContent(),groups[2]);
  await page.reload();await page.waitForFunction(()=>document.querySelector('#activeGroup').textContent==='ИЯЗ-231');
  assert.equal(await dialog.isVisible(),false);
- await page.locator('#groupToggle').click();await page.locator('#groupList button').first().click();await dialog.waitFor({state:'hidden'});
+ await page.locator('#groupToggle').click();await page.locator('#groupList button[data-group]').first().click();await dialog.waitFor({state:'hidden'});
  assert.equal(await page.locator('#activeGroup').textContent(),groups[0]);
  // Cached switching must succeed when the source becomes unavailable.
- offline=true;await page.locator('#groupToggle').click();await page.locator('#groupList button').nth(1).click();await dialog.waitFor({state:'hidden'});
+ offline=true;await page.locator('#groupToggle').click();await page.locator('#groupList button[data-group]').nth(1).click();await dialog.waitFor({state:'hidden'});
  assert.equal(await page.locator('#activeGroup').textContent(),groups[1]);
  assert.match(await page.locator('#banner').textContent(),/последняя сохранённая версия/);
  assert.equal(await page.evaluate(()=>localStorage.getItem('mgpu:selectedGroup:v1')),groups[1]);

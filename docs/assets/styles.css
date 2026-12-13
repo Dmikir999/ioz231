@@ -1682,3 +1682,16 @@ header.schedule-header .group-toggle:focus-visible:not([data-pointer-return]){ba
 
 /* Selected group: quiet text status, same trailing alignment and row size. */
 .group-list .group-selected-label{flex:none;color:var(--muted);font-size:14px;font-weight:400;white-space:nowrap}
+
+.group-row{display:grid;grid-template-columns:minmax(0,1fr) 56px;align-items:center;border-radius:24px;background:var(--surface);box-shadow:var(--floating-control-shadow)}
+.group-row button{box-shadow:none;background:transparent;padding-right:6px;min-width:0}
+.group-row [data-bell]{padding:0;justify-content:center;color:var(--muted)}
+.group-row [data-bell] svg{width:23px;height:23px}
+.group-row [aria-pressed=true]{color:var(--ink)}
+.group-row [aria-pressed=true] path:first-child{fill:currentColor}
+.group-row [aria-pressed=mixed] svg{stroke-dasharray:3 3}
+.group-row button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+@media(max-width:360px){.group-row button[data-group]{padding-left:12px;gap:4px;flex-wrap:wrap}}
+@media(prefers-color-scheme:dark){
+ .group-picker{--surface:#242426;--ink:#f5f5f7;--muted:#bbbcc2;--control-pressed:#353538;background:#121214;color:var(--ink);color-scheme:dark}
+}

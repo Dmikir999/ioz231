@@ -4,14 +4,15 @@ import {hash} from './crypto.mjs';
 export const paths=new Map(GROUPS.map(g=>[g.id,g.path.slice(2)]));
 export const site='https://dmikir999.github.io/ioz231/';
 const clean=v=>String(v??'').normalize('NFKC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\s]+/gu,' ').trim();
-const norm=v=>clean(v).toLowerCase().replace(/ё/g,'е').replace(/[\s.]+/g,'');
+const norm=v=>clean(v).toLowerCase().replace(/ё/g,'е').replace(/\s+/g,'').replace(/\.(?!\d)/g,'');
 const slot=r=>[r.date,r.time,norm(r.subgroup)].join('|');
 const fields=['subject','teacher','room','kind','format','end','cancelled'];
 const signature=r=>JSON.stringify([slot(r),...fields.map(k=>norm(r[k]))]);
 const at=(r,t=r.time)=>Date.parse(r.date+'T'+t+':00+03:00');
 const end=r=>r.end?at(r,r.end):at(r)+90*60000;
 const names={'14:10':'IV','14:20':'IV','15:40':'V','17:10':'VI','18:40':'VII','20:10':'VIII'};
-const day=d=>d.split('-').reverse().join('.');
+const formatter=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'});
+const day=d=>formatter.format(new Date(d+'T12:00Z'));
 const when=r=>day(r.date)+', '+(names[r.time]?names[r.time]+' пара, ':'')+r.time;
 const subject=r=>(r.subgroup?'Подгруппа '+r.subgroup+'. ':r.parallel?'Параллельное занятие. ':'')+
  (/экзамен|зач[ёе]т|консультаци/i.test(r.kind)?r.kind+'. ':'')+r.subject.slice(0,100);
@@ -24,11 +25,7 @@ export function snapshot(d,group,now){
   ...Object.fromEntries(['id','date','time','end','subject','teacher','room','kind','format','subgroup'].map(k=>[k,clean(r[k])])),
   source:r.source,change:r.change_url,parallel:!!r.parallel_id,cancelled:!!r.cancelled,previous_date:r.previous_date||'',previous_time:r.previous_time||''
  }));
- const reviews=(d.notices||[]).filter(n=>n.status==='review'&&n.post_owner===-70091881&&Number.isSafeInteger(n.post_id)
-  &&n.url==='https://vk.com/wall-70091881_'+n.post_id&&n.lesson_dates?.length
-  &&new RegExp('(^|[^А-ЯЁA-Z0-9])'+group.replace('-','[ _–—-]?')+'(?![А-ЯЁA-Z0-9])','i').test(n.text||''))
-  .map(n=>({id:n.post_id,stamp:Math.max(n.timestamp||0,n.edited||0)*1000,dates:n.lesson_dates}));
- return {group,stamp,semester:d.semester_start,rows,reviews};
+ return {group,stamp,semester:d.semester_start,rows,reviews:[]};
 }
 function pairRows(oldRows,newRows){
  const a=new Set(oldRows),b=new Set(newRows),pairs=[];
@@ -58,7 +55,7 @@ function pairRows(oldRows,newRows){
 function describe(old,r){
  const labels=[],details=[];
  const moved=old.date!==r.date||old.time!==r.time;
- if(r.cancelled&&!old.cancelled)return ['Занятие отменено',subject(r)+'. '+when(r)];
+ if(r.cancelled&&!old.cancelled)return ['Занятие отменено',when(r)+'\n'+subject(r)];
  if(old.cancelled&&!r.cancelled)labels.push(old.change&&!r.change?'Уточнение расписания':'Занятие восстановлено');
  if(moved){
   labels.push(old.previous_date===r.date&&old.previous_time===r.time?'Уточнение переноса':
@@ -69,16 +66,18 @@ function describe(old,r){
                            ['format','Смена формата'],['kind','Изменение занятия'],['end','Изменение времени']]){
   if(norm(old[key])===norm(r[key])||(key==='end'&&moved))continue;
   labels.push(name);
-  if(key==='teacher')details.push('Изменился преподаватель');
-  else if(key==='subject')details.push('Вместо «'+old.subject.slice(0,60)+'»');
+  if(key==='teacher')details.push((old.teacher||'—')+' → '+(r.teacher||'уточняется'));
+  else if(key==='subject')continue;
   else details.push((({room:'Ауд. ',end:'Окончание '})[key]||'')+(old[key]||'—')+' → '+(r[key]||'уточняется'));
  }
- if(moved&&r.room&&r.room===old.room)details.push('Ауд. '+r.room);
- return [labels[0]||'Изменение занятия',subject(r)+'. '+details.join('. ')];
+ const replaced=norm(old.subject)!==norm(r.subject);
+ if((moved||replaced)&&r.room&&r.room===old.room)details.push('Ауд. '+r.room);
+ const line=(replaced?old.subject.slice(0,60)+' → ':'')+subject(r);
+ return [labels[0]||'Изменение занятия',[details.shift(),line,...details].join('\n')];
 }
 export function changes(prev,next,now){
  if(!prev||prev.group!==next.group||prev.semester!==next.semester||next.stamp<=prev.stamp||
-    next.stamp-prev.stamp>86400000||now-next.stamp>3600000)return [];
+    now-next.stamp>3600000)return [];
  const {pairs,removed,added}=pairRows(prev.rows,next.rows);
  const items=[];
  function add(r,old,info){
@@ -99,21 +98,14 @@ export function changes(prev,next,now){
    date:relevant[0].date,urgent:at(relevant[0])-now<86400000,expiry:Math.min(end(relevant[0]),now+86400000),
    guards:[],key:'summary'}];
  }
- for(const r of added)if(!r.cancelled)add(r,null,['Дополнительное занятие',subject(r)+'. '+when(r)+(r.room?'. Ауд. '+r.room:'')]);
+ for(const r of added)if(!r.cancelled)add(r,null,['Дополнительное занятие',when(r)+'\n'+subject(r)+(r.room?'. Ауд. '+r.room:'')]);
  items.sort((a,b)=>a.expiry-b.expiry||a.date.localeCompare(b.date));
  const results=[];
- if(items.length){
-  const first=items[0];
-  results.push({...first,records:items.map(({before,after})=>({before,after})),guards:items.map(x=>x.guard),urgent:items.some(x=>x.urgent),
-   ...(items.length>1?{title:'Изменений в расписании: '+items.length,body:first.title+'. '+first.body+' Остальные изменения — в расписании.'}:{})});
- }
- for(const n of next.reviews){
-  if(n.stamp<=prev.stamp||n.stamp>now+300000||prev.reviews.some(v=>v.id===n.id&&v.stamp===n.stamp))continue;
-  const date=n.dates.filter(d=>Date.parse(d+'T23:59:59+03:00')>now).sort()[0];
-  if(!date||next.rows.some(r=>items.some(i=>i.date===r.date)&&n.dates.includes(r.date)))continue;
-  results.push({title:'Требуется сверка',body:'Деканат опубликовал уточнение. Изменение не подтверждено. Проверьте объявление на '+day(date)+'.',
-   date,review:n.id,version:n.stamp,urgent:false,key:'review-'+n.id,guards:[],expiry:Math.min(now+86400000,Date.parse(date+'T23:59:59+03:00'))});
-  break;
+ for(const date of new Set(items.map(x=>x.date))){
+  const sameDay=items.filter(x=>x.date===date);
+  const first=sameDay[0];
+  results.push({...first,records:sameDay.map(({before,after})=>({before,after})),guards:sameDay.map(x=>x.guard),urgent:sameDay.some(x=>x.urgent),
+   ...(sameDay.length>1?{title:'Изменений в расписании: '+sameDay.length,body:first.title+'. '+first.body+' Остальные изменения — в расписании.'}:{})});
  }
  return results;
 }
@@ -124,7 +116,7 @@ export async function pack(item,next,revision){
   packet:{stamp:next.stamp,title:title+' · '+next.group,body:body.slice(0,390),group:next.group,date,urgent,expiry,tag,review}};
 }
 export function stillCurrent(guard,snap,revision){
- if(guard.review)return snap.reviews.some(v=>v.id===guard.review&&v.stamp===guard.version);
+ if(guard.review)return false;
  if(!guard.guards.length)return guard.revision===revision;
  const values=new Set(snap.rows.map(signature));
  return guard.guards.every(k=>values.has(k));
