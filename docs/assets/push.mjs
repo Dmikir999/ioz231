@@ -37,7 +37,8 @@ export function setupPush(current,onOpen,refresh){
    if(config?.mode==='live'||config?.mode==='pilot'){
     button('Проверить на этом устройстве',async()=>{
      await sync(true);
-     await request('test',{owner:read().owner});
+     const test=await request('test',{owner:read().owner});
+     if(test.gone){await disable();return 'Подписка истекла. Включите уведомления заново.'}
      return 'Сервис принял тест. Проверьте уведомления устройства.';
     });
     for(const [field,label] of [['quiet','Тихие часы 22–08 МСК'],['reviews','Сообщать о сверках']]){
@@ -88,16 +89,22 @@ export function setupPush(current,onOpen,refresh){
   await mark(group);
   const sub=await reg.pushManager.getSubscription();
   if(!sub)return disable();
-  if(!force&&!s.dirty&&s.group===group&&Date.now()-s.renewed<86400000&&s.endpoint===sub.endpoint)return;
+  const id=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint)))));
+  if(!force&&!s.dirty&&s.group===group&&Date.now()-s.renewed<86400000&&s.id===id)return;
   save({...s,group,dirty:true});
   await request('subscribe',{owner:s.owner,quiet:s.quiet,reviews:s.reviews,group,subscription:sub.toJSON()});
-  if(read()?.enabled&&readGroup()===group)save({...s,group,dirty:false,renewed:Date.now(),endpoint:sub.endpoint});
+  if(read()?.enabled&&readGroup()===group)save({...s,group,dirty:false,renewed:Date.now(),id});
  }
  function update(){
-  if(!supported){show();return}
+  if(!supported){
+   if(pilot||read())show();
+   else request('config').then(value=>{config=value;show()}).catch(()=>{});
+   return;
+  }
   if(read()?.enabled&&readGroup()!==read().group)mark(readGroup()||'').catch(()=>{});
   run(async()=>{
    reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(reject,12000))]);
+   if(read()&&!read().enabled)return disable();
    config=await request('config');
    await sync();
   });

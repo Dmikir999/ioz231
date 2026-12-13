@@ -13,7 +13,8 @@ const end=r=>r.end?at(r,r.end):at(r)+90*60000;
 const names={'14:10':'IV','14:20':'IV','15:40':'V','17:10':'VI','18:40':'VII','20:10':'VIII'};
 const day=d=>d.split('-').reverse().join('.');
 const when=r=>day(r.date)+', '+(names[r.time]?names[r.time]+' пара, ':'')+r.time;
-const subject=r=>(r.subgroup?'Подгруппа '+r.subgroup+'. ':'')+r.subject.slice(0,100);
+const subject=r=>(r.subgroup?'Подгруппа '+r.subgroup+'. ':r.parallel?'Параллельное занятие. ':'')+
+ (/экзамен|зач[ёе]т|консультаци/i.test(r.kind)?r.kind+'. ':'')+r.subject.slice(0,100);
 const active=(r,now)=>end(r)>now;
 export function snapshot(d,group,now){
  const stamp=Date.parse(d?.checked_at);
@@ -21,7 +22,7 @@ export function snapshot(d,group,now){
     !Number.isFinite(stamp)||stamp>now+300000||d.entries.length>1500)throw Error('snapshot');
  const rows=d.entries.map(r=>({
   ...Object.fromEntries(['id','date','time','end','subject','teacher','room','kind','format','subgroup'].map(k=>[k,clean(r[k])])),
-  cancelled:!!r.cancelled,previous_date:r.previous_date||'',previous_time:r.previous_time||''
+  source:r.source,change:r.change_url,parallel:!!r.parallel_id,cancelled:!!r.cancelled,previous_date:r.previous_date||'',previous_time:r.previous_time||''
  }));
  const reviews=(d.notices||[]).filter(n=>n.status==='review'&&n.post_owner===-70091881&&Number.isSafeInteger(n.post_id)
   &&n.url==='https://vk.com/wall-70091881_'+n.post_id&&n.lesson_dates?.length
@@ -58,9 +59,10 @@ function describe(old,r){
  const labels=[],details=[];
  const moved=old.date!==r.date||old.time!==r.time;
  if(r.cancelled&&!old.cancelled)return ['Занятие отменено',subject(r)+'. '+when(r)];
- if(old.cancelled&&!r.cancelled)labels.push('Занятие восстановлено');
+ if(old.cancelled&&!r.cancelled)labels.push(old.change&&!r.change?'Уточнение расписания':'Занятие восстановлено');
  if(moved){
-  labels.push(r.date!==old.date?'Перенос занятия':'Изменение времени');
+  labels.push(old.previous_date===r.date&&old.previous_time===r.time?'Уточнение переноса':
+   r.date!==old.date?'Перенос занятия':'Изменение времени');
   details.push(when(old)+' → '+when(r));
  }else details.push(when(r));
  for(const [key,name] of [['room','Смена аудитории'],['teacher','Замена преподавателя'],['subject','Замена дисциплины'],
@@ -80,12 +82,12 @@ export function changes(prev,next,now){
  const {pairs,removed,added}=pairRows(prev.rows,next.rows);
  const items=[];
  function add(r,old,info){
-  if(!active(r,now)&&(!old||!active(old,now)))return;
+  if(!active(r,now))return;
   if(r.cancelled&&old?.cancelled)return;
   const times=[r,old].filter(v=>v&&active(v,now));
   const deadline=Math.min(...times.map(end));
   items.push({title:info[0],body:info[1],date:r.date,expiry:Math.min(deadline,now+86400000),
-   urgent:times.some(v=>at(v)-now<86400000),key:old?.id||r.id,guard:signature(r)});
+   urgent:times.some(v=>at(v)-now<86400000||/экзамен|зач[ёе]т/i.test(v.kind)),key:old?.id||r.id,guard:signature(r),before:old,after:r});
  }
  for(const [o,r] of pairs)add(r,o,describe(o,r));
  // An unexplained loss, concurrent removal/addition or large rewrite is ambiguous.
@@ -102,14 +104,14 @@ export function changes(prev,next,now){
  const results=[];
  if(items.length){
   const first=items[0];
-  results.push({...first,guards:items.map(x=>x.guard),urgent:items.some(x=>x.urgent),
+  results.push({...first,records:items.map(({before,after})=>({before,after})),guards:items.map(x=>x.guard),urgent:items.some(x=>x.urgent),
    ...(items.length>1?{title:'Изменений в расписании: '+items.length,body:first.title+'. '+first.body+' Остальные изменения — в расписании.'}:{})});
  }
  for(const n of next.reviews){
   if(n.stamp<=prev.stamp||n.stamp>now+300000||prev.reviews.some(v=>v.id===n.id&&v.stamp===n.stamp))continue;
   const date=n.dates.filter(d=>Date.parse(d+'T23:59:59+03:00')>now).sort()[0];
   if(!date||next.rows.some(r=>items.some(i=>i.date===r.date)&&n.dates.includes(r.date)))continue;
-  results.push({title:'Требуется сверка',body:'Деканат опубликовал уточнение. Проверьте объявление в разделе расписания за '+day(date)+'.',
+  results.push({title:'Требуется сверка',body:'Деканат опубликовал уточнение. Изменение не подтверждено. Проверьте объявление на '+day(date)+'.',
    date,review:n.id,version:n.stamp,urgent:false,key:'review-'+n.id,guards:[],expiry:Math.min(now+86400000,Date.parse(date+'T23:59:59+03:00'))});
   break;
  }
@@ -118,7 +120,7 @@ export function changes(prev,next,now){
 export async function pack(item,next,revision){
  const {title,body,date,urgent,expiry,review,version,guards,key}=item;
  const tag=await hash(next.group+'|'+key);
- return {id:await hash(JSON.stringify([tag,revision,next.stamp])),guard:{revision,guards,review,version},
+ return {id:await hash(JSON.stringify([tag,revision,next.stamp])),guard:{revision,guards,review,version,records:item.records},
   packet:{title:title+' · '+next.group,body:body.slice(0,390),group:next.group,date,urgent,expiry,tag,review}};
 }
 export function stillCurrent(guard,snap,revision){

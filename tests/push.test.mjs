@@ -99,3 +99,36 @@ for(const scenario of ['accepted','pilot','switch','remove','gone','recovery','q
   if(scenario==='gone')assert.equal(db.prepare('SELECT count(*) n FROM subs').get().n,0);
  });
 }
+test('SW isolates group and expiry, opens only the application or the official wall',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const listeners={},shown=[],opened=[],windows=[];
+ const scope='https://dmikir999.github.io/ioz231/';
+ const self={registration:{scope,showNotification:(title,args)=>shown.push(args.data)},
+  clients:{matchAll:()=>windows,openWindow:url=>opened.push(url)},
+  addEventListener:(type,fn)=>listeners[type]=fn};
+ const caches={open:()=>({match:()=>new Response(group)})};
+ runInNewContext(readFileSync('docs/sw.js','utf8'),{self,caches,URL,__SHELL__:[]});
+ const p={group,expiry:Date.now()+60000,title:'Тест',body:'Текст',url:'https://example.org/',date:'2026-01-02'};
+ const dispatch=(type,event)=>listeners[type]({...event,waitUntil:x=>x});
+ for(const patch of [{group:'ИОЗ-232'},{expiry:0},{date:'https://example.org/'},{}])
+  await dispatch('push',{data:{json:()=>({...p,...patch})}});
+ assert.equal(shown.length,1);
+ const click=data=>dispatch('notificationclick',{notification:{data,close(){}}});
+ await click(shown[0]);
+ assert.equal(new URL(opened[0]).searchParams.get('day'),p.date);
+ assert.ok(opened[0].startsWith(scope));
+ await click({...p,review:42});
+ assert.equal(opened[1],'https://vk.com/wall-70091881_42');
+ let message;
+ windows.push({url:scope,focus(){},postMessage:v=>message=v});
+ await click(p);
+ assert.equal(message.type,'open');assert.equal(message.date,p.date);assert.equal(opened.length,2);
+});
+test('reviews require explicit matching group and official source',()=>{
+ const d=doc(),a=snapshot(d,group,now);
+ d.checked_at=new Date(now).toISOString();
+ for(const [text,expected] of [['ИОЗ-2310',0],['ИЯЗ-231',0],['ИОЗ-231',1]]){
+  d.notices=[{status:'review',post_owner:-70091881,post_id:100,text,url:'https://vk.com/wall-70091881_100',timestamp:now/1000,lesson_dates:['2026-01-02']}];
+  assert.equal(changes(a,snapshot(d,group,now),now).length,expected);
+ }
+});

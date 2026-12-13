@@ -60,7 +60,7 @@ self.addEventListener('push',event=>event.waitUntil((async()=>{
  if(!p||!['ИОЗ-231','ИОЗ-232','ИЯЗ-231'].includes(p.group)||p.group!==await pushGroup()||
     !Number.isFinite(p.expiry)||p.expiry<=Date.now()||typeof p.title!=='string'||typeof p.body!=='string'||
     !p.test&&!/^20\d\d-\d\d-\d\d$/.test(p.date))return;
- await self.registration.showNotification(p.title,{body:p.body,tag:p.tag,data:{group:p.group,date:p.date,expiry:p.expiry}});
+ await self.registration.showNotification(p.title,{body:p.body,tag:p.tag,data:{group:p.group,date:p.date,expiry:p.expiry,review:p.review}});
  for(const c of await scheduleWindows())c.postMessage({type:'refresh',group:p.group});
 })()));
 self.addEventListener('notificationclick',event=>event.waitUntil((async()=>{
@@ -68,6 +68,7 @@ self.addEventListener('notificationclick',event=>event.waitUntil((async()=>{
  const p=event.notification.data;
  const url=new URL(scopeURL);
  const valid=p&&p.group===await pushGroup()&&p.expiry>Date.now()&&/^20\d\d-\d\d-\d\d$/.test(p.date);
+ if(valid&&Number.isSafeInteger(p.review)&&p.review>0)return self.clients.openWindow('https://vk.com/wall-70091881_'+p.review);
  if(valid){url.searchParams.set('group',p.group);url.searchParams.set('day',p.date)}
  const [existing]=await scheduleWindows();
  if(!existing)return self.clients.openWindow(url.href);

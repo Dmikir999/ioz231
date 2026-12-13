@@ -40,7 +40,7 @@ async function api(req,env){
  if(req.method==='GET'&&path==='/config'){
   return reply(200,{mode:mode(env),key:env.PUBLIC_KEY||''});
  }
- if(from!==origin||mode(env)==='shadow')return reply(403);
+ if(from!==origin||(mode(env)==='shadow'&&path!=='/remove'))return reply(403);
  if(req.method==='OPTIONS')return reply(200);
  if(req.method!=='POST'||req.headers.get('Content-Type')!=='application/json'||!req.body)return reply(400);
  if(!(await env.LIMIT.limit({key:req.headers.get('cf-connecting-ip')||'unknown'})).success)return reply(429);
@@ -77,6 +77,7 @@ async function api(req,env){
   const result=await send(env,JSON.parse(row.subscription),packet,300);
   if([404,410].includes(result.status))await sql(env,'DELETE FROM subs WHERE id=?',row.id).run();
   await log(env,'test_status',result.status);
+  if([404,410].includes(result.status))return reply(200,{gone:true});
   return reply(result.status>=200&&result.status<300?200:502,{accepted:result.status>=200&&result.status<300});
  }
  return reply(404);
@@ -148,13 +149,15 @@ export async function deliver(env,{event,device},transport=send,now=Date.now()){
  if(result.status===401||result.status===403||result.status===429)await log(env,'pause',due);
  await sql(env,"UPDATE jobs SET state=?,due=? WHERE event=? AND device=? AND state='sending'",state,due,event,device).run();
 }
-export async function drain(env,now=Date.now()){
+export async function drain(env,now=Date.now(),groups=[...paths.keys()]){
  if(mode(env)!=='live')return;
  const paused=await sql(env,"SELECT val FROM monitor WHERE name='pause'").first();
  if(Number(paused?.val)>now)return;
  const {results}=await sql(env,`UPDATE jobs SET state='queued',due=? WHERE rowid IN
-  (SELECT rowid FROM jobs WHERE state IN ('ready','sending','queued') AND due<=? ORDER BY due LIMIT 300)
-  RETURNING event,device`,now+3*minute,now).all();
+  (SELECT rowid FROM jobs WHERE state IN ('ready','sending','queued') AND due<=?
+    AND event IN (SELECT id FROM events WHERE grp IN (${groups.map(()=>'?').join(',')}))
+    ORDER BY due LIMIT 300)
+  RETURNING event,device`,now+3*minute,now,...groups).all();
  const batches=[];
  for(let i=0;i<results.length;i+=5)batches.push({body:results.slice(i,i+5)});
  if(batches.length)await env.JOBS.sendBatch(batches);
@@ -168,7 +171,8 @@ async function scheduled(env,manual=false){
  }catch{}
  const results=await Promise.allSettled([manual?null:tick(env,now),...[...paths.keys()].map(g=>observe(env,g,version[g]))]);
  await log(env,'poll',JSON.stringify({at:now,success:results.map(x=>x.status==='fulfilled'?true:/^(snapshot|pages[0-9]+|version|dispatch)$/.test(x.reason?.message)?x.reason.message:x.reason?.name)}));
- if(results.slice(1).every(x=>x.status==='fulfilled'))await drain(env);
+ const good=[...paths.keys()].filter((g,i)=>results[i+1].status==='fulfilled');
+ if(good.length)await drain(env,now,good);
  if(new Date(now).getUTCMinutes()===0){
   await env.DB.batch([sql(env,'DELETE FROM subs WHERE renewed<?',now-90*day),
    sql(env,'DELETE FROM jobs WHERE event IN (SELECT id FROM events WHERE expiry<?)',now-7*day),
