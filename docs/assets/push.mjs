@@ -115,7 +115,7 @@ export function setupPush(current,onOpen,refresh){
   if(e.data?.type==='renew')update();
   if(e.data?.group!==current()||readGroup()!==current())return;
   if(e.data.type==='open')onOpen(e.data.date);
-  if(['open','refresh'].includes(e.data.type))refresh();
+  if(['open','refresh'].includes(e.data.type))refresh(e.data.stamp);
  });
  window.addEventListener('online',()=>{if(read())update()});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&read())update()});

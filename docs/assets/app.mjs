@@ -297,7 +297,20 @@ function updateCalendarToday(){
  if(next!==state){applyCalendarState(next);saveSelectedDate();render()}
  else renderCalendar();
 }
+let expectedPublication=0,pushRetry=0,retryCount=0;
+function checkPublication(stamp){
+ if(!Number.isSafeInteger(stamp)||stamp<=0||stamp>Date.now()+300000)return backgroundCheck(0);
+ if(stamp>expectedPublication){expectedPublication=stamp;retryCount=0}
+ backgroundCheck(0);
+}
 function backgroundCheck(minAge=60000){
+ if(expectedPublication&&Date.parse(schedule?.checked_at)>=expectedPublication)expectedPublication=0;
+ if(expectedPublication){
+  minAge=0;
+  if(!pushRetry&&retryCount<4&&!document.hidden&&navigator.onLine!==false){
+   pushRetry=setTimeout(()=>{pushRetry=0;if(expectedPublication)backgroundCheck()},[2000,5000,10000,20000][retryCount++]);
+  }
+ }
  if(groupPicker.isOpen()||document.hidden||navigator.onLine===false||refresh.isBusy()||scheduleLoader.isLoading()||monthTouching)return;
  if(Date.now()-scheduleLoader.lastAttempt()>=minAge)load({background:true});
 }
@@ -321,7 +334,7 @@ const groupPicker=createGroupPicker({$,getGroup:()=>activeGroup,onOpen:()=>{if(r
  }catch(error){if(!next)throw error;offline=true}
  if(!usableSchedule(next,group))throw Error('Missing group data');
  scheduleLoader.invalidate();cancelCalendarAnimations();cancelLessonMotion();clearWeekMotion();
- activeGroup=group;calendarSubject=null;refreshError=offline;setSchedule(next);setGroupLabel();
+ expectedPublication=0;clearTimeout(pushRetry);pushRetry=0;activeGroup=group;calendarSubject=null;refreshError=offline;setSchedule(next);setGroupLabel();
  writeScheduleCache(next,group);saveGroup(group);pushUpdate();
  $('days').replaceChildren();$('monthScroll').replaceChildren();$('monthOverview').replaceChildren();
  $('monthOverview').dataset.multi='false';
@@ -334,7 +347,7 @@ function openPushDate(value){
   calendarSubject=null;selectDate(value);render();
  }
 }
-const pushUpdate=setupPush(()=>activeGroup,openPushDate,()=>backgroundCheck(0));
+const pushUpdate=setupPush(()=>activeGroup,openPushDate,checkPublication);
 const cachedSchedule=readScheduleCache(activeGroup);
 if(cachedSchedule){setSchedule(cachedSchedule);render()}
 if(!savedGroup)groupPicker.open(true);
@@ -351,6 +364,7 @@ subjectFilter.bindOutsideDismiss();
 const deepLink=new URLSearchParams(location.search);
 if(savedGroup&&deepLink.get('group')===savedGroup){
  openPushDate(deepLink.get('day'));
+ checkPublication(Number(deepLink.get('published')));deepLink.delete('published');
  deepLink.delete('group');deepLink.delete('day');
  history.replaceState(history.state,'',location.pathname+(deepLink.size?'?'+deepLink:'')+location.hash);
 }

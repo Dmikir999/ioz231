@@ -121,7 +121,7 @@ export async function pack(item,next,revision){
  const {title,body,date,urgent,expiry,review,version,guards,key}=item;
  const tag=await hash(next.group+'|'+key);
  return {id:await hash(JSON.stringify([tag,revision,next.stamp])),guard:{revision,guards,review,version,records:item.records},
-  packet:{title:title+' · '+next.group,body:body.slice(0,390),group:next.group,date,urgent,expiry,tag,review}};
+  packet:{stamp:next.stamp,title:title+' · '+next.group,body:body.slice(0,390),group:next.group,date,urgent,expiry,tag,review}};
 }
 export function stillCurrent(guard,snap,revision){
  if(guard.review)return snap.reviews.some(v=>v.id===guard.review&&v.stamp===guard.version);

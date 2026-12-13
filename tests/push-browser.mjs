@@ -17,8 +17,10 @@ try{
   let sub;
   const pushManager={getSubscription:async()=>sub,subscribe:async()=>sub={endpoint:'mock',toJSON:()=>({}),unsubscribe:async()=>{sub=null}}};
   Object.defineProperty(navigator,'serviceWorker',{value:Object.assign(new EventTarget(),{ready:Promise.resolve({pushManager}),register:async()=>{}})});
+  window.checks=0;
   const fetchReal=window.fetch.bind(window);
   window.fetch=async(url,args)=>{
+   if(String(url).includes('schedule.json?'))window.checks++;
    if(!String(url).startsWith('https://mgpu-notify.'))return fetchReal(url,args);
    const path=url.split('/').pop();
    if(args.body)window.sent.push([path,JSON.parse(args.body).group]);
@@ -34,6 +36,13 @@ try{
  await page.getByText('Проверить на этом устройстве',{exact:true}).click();
  await page.getByText(/Сервис принял тест/).waitFor();
  assert.equal(await page.evaluate(()=>window.prompts),1);
+ await page.click('#groupBack');
+ const checks=await page.evaluate(()=>{
+  navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'refresh',group:'ИОЗ-231',stamp:Date.now()+1000}}));
+  return window.checks;
+ });
+ await page.waitForFunction(count=>window.checks>count,checks);
+ await page.click('#groupToggle');
  await page.click('#groupList [data-group="ИОЗ-232"]');
  await page.waitForFunction(()=>window.sent.some(([path,g])=>path==='subscribe'&&g==='ИОЗ-232'));
  await page.click('#groupToggle');

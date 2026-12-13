@@ -108,7 +108,7 @@ test('SW isolates group and expiry, opens only the application or the official w
   addEventListener:(type,fn)=>listeners[type]=fn};
  const caches={open:()=>({match:()=>new Response(group)})};
  runInNewContext(readFileSync('docs/sw.js','utf8'),{self,caches,URL,__SHELL__:[]});
- const p={group,expiry:Date.now()+60000,title:'Тест',body:'Текст',url:'https://example.org/',date:'2026-01-02'};
+ const p={group,expiry:Date.now()+60000,stamp:now,title:'Тест',body:'Текст',url:'https://example.org/',date:'2026-01-02'};
  const dispatch=(type,event)=>listeners[type]({...event,waitUntil:x=>x});
  for(const patch of [{group:'ИОЗ-232'},{expiry:0},{date:'https://example.org/'},{}])
   await dispatch('push',{data:{json:()=>({...p,...patch})}});
@@ -116,6 +116,7 @@ test('SW isolates group and expiry, opens only the application or the official w
  const click=data=>dispatch('notificationclick',{notification:{data,close(){}}});
  await click(shown[0]);
  assert.equal(new URL(opened[0]).searchParams.get('day'),p.date);
+ assert.equal(new URL(opened[0]).searchParams.get('published'),String(now));
  assert.ok(opened[0].startsWith(scope));
  await click({...p,review:42});
  assert.equal(opened[1],'https://vk.com/wall-70091881_42');
