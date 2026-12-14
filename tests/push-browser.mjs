@@ -52,6 +52,7 @@ try{
    if(window.fail)throw Error('offline');
    const path=url.split('/').pop();window.calls[path]++;
    const {json,status}=await window.localApi(path,args.body);
+   if(path==='status'&&window.badStatus)return new Response(JSON.stringify({...json,renewed:'invalid'}),{status:200,headers:{'Content-Type':'application/json'}});
    if(path==='sync'&&window.loseAck){window.loseAck=false;throw Error('lost acknowledgement')}
    return new Response(JSON.stringify(json),{status,headers:{'Content-Type':'application/json'}});
   };
@@ -134,9 +135,16 @@ try{
  // Changing the actual application-server key must rotate once, not every launch.
  const beforeKey=await counts();
  env.PUBLIC_KEY=createECDH('prime256v1').generateKeys().toString('base64url');
- await page.reload();await open();await wait(a,true);
+ // A malformed status must not authorize rotation even with a changed VAPID key.
+ await page.addInitScript(()=>{window.badStatus=true});
+ await page.reload();await open();
+ await page.getByText('Извините, сейчас уведомления недоступны.').waitFor();
+ assert.deepEqual(await counts(),beforeKey);assert.deepEqual(groups(),[a]);
+ await page.evaluate(()=>{window.badStatus=false;dispatchEvent(new Event('online'))});
+ await wait(a,true);
  assert.deepEqual(await counts(),{subscribed:beforeKey.subscribed+1,unsubscribed:beforeKey.unsubscribed+1});
  const afterKey=await counts();
+ await page.addInitScript(()=>{window.badStatus=false});
  await page.reload();await open();await wait(a,true);
  assert.deepEqual(await counts(),afterKey);assert.deepEqual(groups(),[a]);
  console.log('VAPID key change: one rotation; next launch: zero');
