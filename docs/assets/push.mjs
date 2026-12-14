@@ -78,7 +78,7 @@ export function setupPush(current,onOpen,refresh){
    if(!picker.open||document.hidden||status.textContent!==install||picker.hasAttribute('aria-busy'))return;
    if(document.querySelector('dialog[open]:not(#groupPicker)'))return;
    installShown=window.MGPUInstall?.show({reason:'notifications'})===true;
-  },1700);
+  },4000);
  }
  function paint(){
   let s;
