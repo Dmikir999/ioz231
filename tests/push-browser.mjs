@@ -40,7 +40,9 @@ try{
    if(!String(url).startsWith('/__isolated_push/'))return fetchReal(url,args);
    while(window.hold)await new Promise(r=>setTimeout(r,20));
    if(window.fail)throw Error('offline');
-   const {json,status}=await window.localApi(url.split('/').pop(),args.body);
+   const path=url.split('/').pop();
+   const {json,status}=await window.localApi(path,args.body);
+   if(path==='sync'&&window.loseAck){window.loseAck=false;throw Error('lost acknowledgement')}
    return new Response(JSON.stringify(json),{status,headers:{'Content-Type':'application/json'}});
   };
  },{endpoint:'https://fcm.googleapis.com/fcm/send/isolated-test',keys:{auth:randomBytes(16).toString('base64url'),p256dh:createECDH('prime256v1').generateKeys().toString('base64url')}});
@@ -137,9 +139,31 @@ try{
  assert.equal(await page.locator('#groupStatus').textContent(),'');
  const saved=await page.evaluate(()=>JSON.parse(localStorage['mgpu:push:v2']));
  db.prepare('UPDATE push_versions SET seq=?').run(saved.seq+500);
+ // The product deliberately ignores repeat taps on the same bell within 300 ms.
+ await page.waitForTimeout(330);
  await bell(a).click();await wait(a,false);
  await page.waitForFunction(()=>!JSON.parse(localStorage['mgpu:push:v2']).dirty);
  assert.deepEqual(groups(),[c]);
+ // Server commits but the response is lost: recover without a new permission prompt.
+ await page.evaluate(()=>window.loseAck=true);
+ await bell(b).click();
+ await page.getByText('Извините, сейчас уведомления недоступны.').waitFor();
+ assert.deepEqual(groups(),[b,c]);
+ await page.evaluate(()=>dispatchEvent(new Event('online')));
+ await wait(b,true);await wait(c,true);
+ assert.deepEqual(groups(),[b,c]);
+ await page.waitForTimeout(330);await bell(b).click();
+ await page.waitForFunction(()=>!JSON.parse(localStorage['mgpu:push:v2']).dirty);
+ assert.deepEqual(groups(),[c]);
+ // Multiple interrupted checks must preserve the subscription intent and recover.
+ for(let cycle=0;cycle<3;cycle++){
+  await page.evaluate(()=>{window.fail=true;dispatchEvent(new Event('online'))});
+  await page.getByText('Извините, сейчас уведомления недоступны.').waitFor();
+  assert.deepEqual(groups(),[c]);
+  await page.evaluate(()=>{window.fail=false;dispatchEvent(new Event('online'))});
+  await wait(c,true);
+  assert.equal(await page.locator('#groupStatus').textContent(),'');
+ }
  const latest=await page.evaluate(()=>JSON.parse(localStorage['mgpu:push:v2']));
  db.prepare('UPDATE push_versions SET seq=?').run(latest.seq+500);
  await bell(c).click();
