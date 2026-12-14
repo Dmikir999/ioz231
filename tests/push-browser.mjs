@@ -10,7 +10,7 @@ const [a,b,c]=['ИОЗ-231','ИОЗ-232','ИЯЗ-231'];
 const capture=process.env.BROWSER_SCREENSHOTS;
 try{
  const {db,DB}=database();
- const env={DB,MODE:'live',PUBLIC_KEY:'AAAA',LIMIT:{limit:()=>({success:true})}};
+ const env={DB,MODE:'live',PUBLIC_KEY:createECDH('prime256v1').generateKeys().toString('base64url'),LIMIT:{limit:()=>({success:true})}};
  const groups=()=>db.prepare('SELECT grp FROM memberships ORDER BY grp').all().map(r=>r.grp);
  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
  page.setDefaultTimeout(6000);
@@ -36,11 +36,12 @@ try{
   if(!window.PushManager)window.PushManager=class{};
   const device=()=>{
    const value={...sub,endpoint:sub.endpoint+'-'+(storage.subscribed||'0')};
-   return {endpoint:value.endpoint,toJSON:()=>value,unsubscribe:async()=>{
+   return {endpoint:value.endpoint,toJSON:()=>value,options:{applicationServerKey:storage.vapid?Uint8Array.from(atob(storage.vapid),c=>c.charCodeAt(0)).buffer:null},unsubscribe:async()=>{
     storage.unsubscribed=String(Number(storage.unsubscribed||0)+1);storage.removeItem('device');return true;
    }};
   };
-  const pushManager={getSubscription:async()=>storage.device?device():null,subscribe:async()=>{
+  const pushManager={getSubscription:async()=>storage.device?device():null,subscribe:async options=>{
+   storage.vapid=btoa(String.fromCharCode(...new Uint8Array(options.applicationServerKey)));
    storage.subscribed=String(Number(storage.subscribed||0)+1);storage.device='yes';return device();
   }};
   Object.defineProperty(navigator,'serviceWorker',{value:Object.assign(new EventTarget(),{ready:Promise.resolve({pushManager}),register:async()=>{}})});
@@ -130,6 +131,38 @@ try{
  assert.deepEqual(await counts(),{subscribed:beforeMissing.subscribed+1,unsubscribed:beforeMissing.unsubscribed+1});
  assert.notEqual(db.prepare('SELECT id FROM subs').get().id,original);
  console.log('confirmed provider rejection:',await page.evaluate(()=>window.calls),'rotations: 1');
+ // Changing the actual application-server key must rotate once, not every launch.
+ const beforeKey=await counts();
+ env.PUBLIC_KEY=createECDH('prime256v1').generateKeys().toString('base64url');
+ await page.reload();await open();await wait(a,true);
+ assert.deepEqual(await counts(),{subscribed:beforeKey.subscribed+1,unsubscribed:beforeKey.unsubscribed+1});
+ const afterKey=await counts();
+ await page.reload();await open();await wait(a,true);
+ assert.deepEqual(await counts(),afterKey);assert.deepEqual(groups(),[a]);
+ console.log('VAPID key change: one rotation; next launch: zero');
+ // Restore a stale filter and damaged but recoverable local state; retain the device.
+ await page.evaluate(async()=>{
+  const state=JSON.parse(localStorage['mgpu:push:v2']);
+  state.seq='old';state.confirmed=null;
+  localStorage['mgpu:push:v2']=JSON.stringify(state);
+  await new Promise((resolve,reject)=>{
+   const req=indexedDB.open('mgpu-push',2);
+   req.onerror=()=>reject(req.error);req.onsuccess=()=>{
+    const db=req.result,tx=db.transaction('state','readwrite');
+    tx.objectStore('state').put({'ИЯЗ-231':0},'groups');
+    tx.oncomplete=resolve;tx.onabort=reject;db.close();
+   };
+  });
+ });
+ await page.reload();await open();await wait(a,true);
+ assert.deepEqual(await counts(),afterKey);assert.deepEqual(groups(),[a]);
+ assert.deepEqual(await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open('mgpu-push');req.onerror=()=>reject(req.error);req.onsuccess=()=>{
+   const db=req.result,op=db.transaction('state').objectStore('state').get('groups');
+   op.onsuccess=()=>resolve(Object.keys(op.result));db.close();
+  };
+ })),[a]);
+ console.log('damaged v2 and upgraded IndexedDB:',await page.evaluate(()=>window.calls),'rotations: 0');
  await page.evaluate(()=>{localStorage.permission='denied'});
  await page.reload();await open();
  await page.waitForFunction(()=>!localStorage['mgpu:push:v2']);
