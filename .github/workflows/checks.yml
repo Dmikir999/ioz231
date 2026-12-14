@@ -124,3 +124,19 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+
+  push-live-readonly:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/push-reliability-20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read-only production push API
+        run: node tests/push-live-readonly.mjs
