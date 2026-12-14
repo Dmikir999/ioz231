@@ -10,6 +10,22 @@ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='M
 const supported=isSecureContext&&'serviceWorker'in navigator&&'Notification'in window&&'PushManager'in window&&'indexedDB'in window;
 const lock=(name,fn)=>navigator.locks?navigator.locks.request('mgpu-'+name,fn):fn();
 const encode=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+// Validate the advertised P-256 point before touching an existing subscription.
+async function applicationKey(value){
+ if(typeof value!=='string'||!/^[A-Za-z0-9_-]{87}$/.test(value))throw Error('vapid');
+ const bytes=Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+ if(bytes.length!==65||bytes[0]!==4||encode(bytes)!==value)throw Error('vapid');
+ try{await crypto.subtle.importKey('raw',bytes,{name:'ECDSA',namedCurve:'P-256'},false,['verify'])}
+ catch{throw Error('vapid')}
+ return bytes;
+}
+function keyMismatch(sub,key){
+ const bound=sub?.options?.applicationServerKey;
+ // Older engines may not expose this field: absence is not evidence of a mismatch.
+ if(!bound||!bound.byteLength)return false;
+ return encode(new Uint8Array(bound))!==encode(key);
+}
+const endpointId=async sub=>encode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint))));
 const validOwner=s=>typeof s==='string'&&/^[\w-]{43}$/.test(s);
 const validSeq=n=>Number.isSafeInteger(n)&&n>=0&&n<Number.MAX_SAFE_INTEGER;
 function normalize(s){
@@ -171,6 +187,7 @@ export function setupPush(current,openNotificationDate,refresh){
   if(!sub){verified=false;paint()}
   const config=await configuration();
   if(config.protocol!==2||!(config.mode==='live'||pilot&&config.mode==='pilot'))throw Error('mode');
+  const bytes=await applicationKey(config.key);
   if(s.pilot&&config.mode==='live'){
    await commit(seq,{groups:[],confirmed:[],dirty:true,seq:seq+1});again=true;return;
   }
@@ -179,26 +196,40 @@ export function setupPush(current,openNotificationDate,refresh){
   const server=s.fresh&&seq===1?{seq:0,groups:[]}:await request('status',{owner});
   if(!server||!Number.isSafeInteger(server.seq)||server.seq<0||!Array.isArray(server.groups)||server.groups.some(g=>!groupInfo(g)))throw Error('ack');
   if(read()?.seq!==seq)return;
-  // Missing server data is not proof of an invalid browser subscription.
-  // Only an explicit provider rejection of this exact endpoint permits rotation.
-  if(sub&&server.gone&&!server.id){
-   const currentId=encode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint))));
-   if(server.gone===currentId){
-    verified=false;paint();
-    await lock('intent',async()=>{
-     if(read()?.seq!==seq)return;
-     if(!await sub.unsubscribe()&&await reg.pushManager.getSubscription())throw Error('unsubscribe');
-     sub=null;
-    });
-   }
+  // A missing D1 row is not evidence against the browser subscription.
+  // Rotate only a provider-rejected endpoint or a known different VAPID binding.
+  const currentId=sub?await endpointId(sub):null;
+  if(sub&&(server.gone===currentId||keyMismatch(sub,bytes))){
+   verified=false;paint();
+   const rotated=await lock('intent',async()=>{
+    const latest=read();
+    if(latest?.owner!==owner||latest.seq!==seq)return false;
+    const existing=await reg.pushManager.getSubscription();
+    if(existing&&await endpointId(existing)===currentId){
+     // Persist a cooldown before a destructive operation, including across reloads.
+     if(latest.rotation?.id===currentId&&latest.rotation?.key===config.key&&
+        Date.now()-latest.rotation.at<300000)throw Error('rotation');
+     save({...latest,rotation:{id:currentId,key:config.key,at:Date.now()},confirmed:[],dirty:true});
+     await mark();
+     if(!await existing.unsubscribe()&&await reg.pushManager.getSubscription())throw Error('unsubscribe');
+    }
+    sub=await reg.pushManager.getSubscription();
+    return true;
+   });
+   if(!rotated)return;
   }
-  if(read()?.seq!==seq)return;
+  if(read()?.owner!==owner||read()?.seq!==seq)return;
   if(!sub){
-   const bytes=Uint8Array.from(atob(config.key.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
-   sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+   const created=await lock('intent',async()=>{
+    if(read()?.owner!==owner||read()?.seq!==seq)return false;
+    sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+    return true;
+   });
+   if(!created)return;
   }
-  if(read()?.seq!==seq)return;
-  const id=encode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint))));
+  if(read()?.owner!==owner||read()?.seq!==seq)return;
+  const id=await endpointId(sub);
+  if(server.gone===id||keyMismatch(sub,bytes))throw Error('rotation');
   const matches=server.id===id&&server.groups.length===groups.length&&groups.every(g=>server.groups.includes(g));
   if(!matches){
    await commit(seq,{confirmed:server.id===id?groups.filter(g=>server.groups.includes(g)):[]});
@@ -234,7 +265,7 @@ export function setupPush(current,openNotificationDate,refresh){
    if(status.textContent===unavailable)say('');
   }catch(error){
    verified=false;failed=true;optimistic.clear();configPromise=null;
-   const code=/^(?:(?:config|status|sync):(?:http-[1-5][0-9]{2}|timeout|network|response)|sw|mode|ack|unsubscribe|permission|local-state)$/.test(error?.message)?error.message:'local';
+   const code=/^(?:(?:config|status|sync):(?:http-[1-5][0-9]{2}|timeout|network|response)|sw|mode|ack|unsubscribe|permission|local-state|vapid|rotation)$/.test(error?.message)?error.message:'local';
    console.warn('MGPU push:',code);
    if(!picker.hasAttribute('aria-busy'))say(unavailable);
    retry=setTimeout(update,Math.min(300000,Math.round(delay*(1+Math.random()*0.2))));delay=Math.min(300000,delay*2);
