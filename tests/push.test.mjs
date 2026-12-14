@@ -263,3 +263,39 @@ test('parallel provider failures preserve the longer global backoff',async()=>{
  await Promise.all([slow,fast]);
  assert.equal(Number(db.prepare("SELECT val FROM monitor WHERE name='pause'").get().val),now+900000);
 });
+
+test('queue publish failure is recovered from durable database after restart',async()=>{
+ const {db,env,api,queue}=setup(),d=doc();
+ await api('sync',{groups:[group],seq:1});
+ db.exec('UPDATE memberships SET since=1');
+ await ingest(env,group,d,now);
+ d.checked_at=new Date(now).toISOString();d.entries[0].room='222';
+ await ingest(env,group,d,now);
+ await assert.rejects(drain({...env,JOBS:{sendBatch:()=>{throw Error('queue unavailable')}}},now));
+ assert.equal(db.prepare("SELECT count(*) n FROM jobs WHERE state='queued'").get().n,1);
+ await drain(env,now+180000);
+ assert.equal(queue.length,1);
+ let calls=0;
+ await deliver(env,queue[0],()=>{calls++;return {status:201}},now+180000);
+ await deliver(env,queue[0],()=>{calls++;return {status:201}},now+180000);
+ assert.equal(calls,1);
+ assert.equal(db.prepare("SELECT state FROM jobs").get().state,'accepted');
+});
+test('transient transport errors survive multiple worker restarts and respect expiry',async()=>{
+ const {db,env,api,queue}=setup(),d=doc();
+ await api('sync',{groups:[group],seq:1});
+ db.exec('UPDATE memberships SET since=1');
+ await ingest(env,group,d,now);
+ d.checked_at=new Date(now).toISOString();d.entries[0].room='222';
+ await ingest(env,group,d,now);
+ let t=now;
+ for(const code of [503,0,429,201]){
+  await drain({...env},t);
+  const job=queue.shift();assert.ok(job);
+  await deliver({...env},job,()=>({status:code}),t);
+  const state=db.prepare('SELECT state,due,attempts FROM jobs').get();
+  assert.equal(state.state,code===201?'accepted':'ready');
+  t=state.due;
+ }
+ assert.equal(db.prepare('SELECT attempts FROM jobs').get().attempts,4);
+});
