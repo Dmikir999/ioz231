@@ -84,7 +84,7 @@ for(const scenario of ['accepted','pilot','switch','remove','gone','recovery','q
   assert.equal(queue.length,1);
   if(scenario==='switch')await api('subscribe',{group:'ИЯЗ-231'});
   if(scenario==='remove')await api('remove');
-  if(scenario==='pause')db.exec("INSERT INTO monitor VALUES ('pause','2000000000000')");
+  if(scenario==='pause')db.exec("INSERT INTO monitor VALUES ('pause:google','2000000000000')");
   if(scenario==='recovery'){await drain(env,now+200000);assert.equal(queue.length,2)}
   let calls=0;
   const transport=()=>{calls++;return {status:scenario==='gone'?410:201}};
@@ -245,7 +245,7 @@ test('repeated stale snapshot fails freshness check',async()=>{
  await ingest(env,group,d,now);
  await assert.rejects(ingest(env,group,d,now+3660001),/snapshot/);
 });
-test('parallel provider failures preserve the longer global backoff',async()=>{
+test('parallel failures of one provider preserve the longer backoff',async()=>{
  const {db,env,api,queue}=setup(),d=doc();
  await api('sync',{groups:[group],seq:1});
  const owner=b64(randomBytes(32)),device={...sub,endpoint:sub.endpoint+'-other'};
@@ -261,7 +261,7 @@ test('parallel provider failures preserve the longer global backoff',async()=>{
  const slow=deliver(env,queue[0],async()=>{await wait();return {status:429,retry:'900'}},now);
  const fast=deliver(env,queue[1],async()=>{await wait();await slow;return {status:429,retry:'60'}},now);
  await Promise.all([slow,fast]);
- assert.equal(Number(db.prepare("SELECT val FROM monitor WHERE name='pause'").get().val),now+900000);
+ assert.equal(Number(db.prepare("SELECT val FROM monitor WHERE name='pause:google'").get().val),now+900000);
 });
 
 test('queue publish failure is recovered from durable database after restart',async()=>{
@@ -298,4 +298,34 @@ test('transient transport errors survive multiple worker restarts and respect ex
   t=state.due;
  }
  assert.equal(db.prepare('SELECT attempts FROM jobs').get().attempts,4);
+});
+
+test('provider pause does not block other providers',async()=>{
+ const {db,env,api,queue}=setup(),d=doc();
+ await api('sync',{groups:[group],seq:1});
+ const apple={...sub,endpoint:'https://web.push.apple.com/isolated-test'};
+ await api('sync',{owner:b64(randomBytes(32)),groups:[group],seq:1,subscription:apple});
+ db.exec('UPDATE memberships SET since=1');
+ await ingest(env,group,d,now);d.checked_at=new Date(now).toISOString();d.entries[0].room='222';
+ await ingest(env,group,d,now);
+ db.exec("INSERT INTO monitor VALUES('pause:google','2000000000000')");
+ await drain(env,now);assert.equal(queue.length,2);
+ const sent=[];
+ for(const job of queue)await deliver(env,job,(_env,s)=>{sent.push(s.endpoint);return {status:201}},now);
+ assert.deepEqual(sent,[apple.endpoint]);
+});
+test('transient failure beyond six attempts can recover while notification remains current',async()=>{
+ const {db,env,api,queue}=setup(),d=doc();
+ await api('sync',{groups:[group],seq:1});db.exec('UPDATE memberships SET since=1');
+ await ingest(env,group,d,now);d.checked_at=new Date(now).toISOString();d.entries[0].room='222';
+ await ingest(env,group,d,now);
+ let t=now;
+ for(let i=0;i<8;i++){
+  d.checked_at=new Date(t).toISOString();await ingest(env,group,d,t);
+  await drain(env,t);const job=queue.shift();assert.ok(job);
+  await deliver(env,job,()=>({status:i===7?201:503}),t);
+  const state=db.prepare('SELECT state,due FROM jobs').get();
+  assert.equal(state.state,i===7?'accepted':'ready');t=state.due;
+ }
+ assert.equal(db.prepare('SELECT attempts FROM jobs').get().attempts,8);
 });
