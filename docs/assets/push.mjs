@@ -16,10 +16,16 @@ function save(s){
  if(localStorage.getItem(key)!==value)localStorage.setItem(key,value);
 }
 async function request(path,data){
- const r=await fetch(base+'/'+path,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',
-  signal:AbortSignal.timeout(10000),...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
- if(!r.ok)throw Error(path+':http-'+r.status);
- return r.json();
+ // A manual timeout also works on WebKit releases without AbortSignal.timeout.
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+ try{
+  let r;
+  try{r=await fetch(base+'/'+path,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',
+   signal:controller.signal,...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});}
+  catch{throw Error(path+(controller.signal.aborted?':timeout':':network'))}
+  if(!r.ok)throw Error(path+':http-'+r.status);
+  try{return await r.json()}catch{throw Error(path+':response')}
+ }finally{clearTimeout(timer)}
 }
 function migrate(){
  if(read())return;
@@ -158,12 +164,15 @@ export function setupPush(current,onOpen,refresh){
    paint();
   }
   const next=Math.max(seq,server.seq)+1;
-  if(!matches||s.dirty||!server.seq||Date.now()-server.renewed>=7*86400000||!!server.pilot!==(config.mode==='pilot')){
-   if(!await commit(seq,{seq:next,fresh:false,dirty:true,pilot:config.mode==='pilot'}))return;
+  // A read-back of our exact in-flight sequence is the lost acknowledgement.
+  // Replaying reset would move membership.since forward and discard valid jobs.
+  const acknowledged=matches&&s.sentSeq===seq&&server.seq===seq&&!!server.pilot===(config.mode==='pilot');
+  if(!acknowledged&&(!matches||s.dirty||!server.seq||Date.now()-server.renewed>=7*86400000||!!server.pilot!==(config.mode==='pilot'))){
+   if(!await commit(seq,{seq:next,sentSeq:next,fresh:false,dirty:true,pilot:config.mode==='pilot'}))return;
    const ack=await request('sync',{owner,groups,seq:next,reset:s.reset||[],subscription:sub.toJSON()});
    if(ack.id!==id||ack.seq!==next||ack.groups.length!==groups.length||!groups.every(g=>ack.groups.includes(g)))throw Error('ack');
-   if(!await commit(next,{registered:true,dirty:false,confirmed:groups,reset:[],since:ack.since}))return;
-  }else if(!await commit(seq,{registered:true,confirmed:groups,dirty:false,since:server.since}))return;
+   if(!await commit(next,{registered:true,dirty:false,confirmed:groups,reset:[],sentSeq:null,since:ack.since}))return;
+  }else if(!await commit(seq,{registered:true,confirmed:groups,dirty:false,reset:[],sentSeq:null,since:server.since}))return;
   for(const g of groups)optimistic.delete(g);
   lastCheck=Date.now();verified=true;
   if(config.mode==='pilot')say('Тестовый режим. Рассылки нет.');
@@ -175,13 +184,12 @@ export function setupPush(current,onOpen,refresh){
   try{
    await lock('intent',migrate);
    paint();
-   if(!read())return;
-   await lock('network',sync);
+   if(read())await lock('network',sync);
    delay=5000;
    if(status.dataset.pending===status.textContent)say('');
   }catch(error){
    verified=false;optimistic.clear();configPromise=null;
-   const code=/^(?:(?:config|status|sync):http-[1-5][0-9]{2}|sw|mode|ack|unsubscribe)$/.test(error?.message)?error.message:'local-or-network';
+   const code=/^(?:(?:config|status|sync):(?:http-[1-5][0-9]{2}|timeout|network|response)|sw|mode|ack|unsubscribe)$/.test(error?.message)?error.message:'local';
    console.warn('MGPU push:',code);
    const msg='Извините, сейчас уведомления недоступны.';
    status.dataset.pending=msg;say(msg);
