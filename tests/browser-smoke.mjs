@@ -47,6 +47,46 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
   const originalViewport=page.viewportSize();
   // Installation poster uses the exact 512px app artwork and remains usable on small iPhones.
   await page.waitForFunction(()=>!!window.MGPUInstall);
+  // A touch dismissal of the install dialog must not leave the group switcher outlined.
+  const installGroup=page.locator('#groupToggle');
+  await installGroup.focus();
+  assert.equal(await page.evaluate(()=>window.MGPUInstall.show({force:true,demo:true})),true);
+  await page.locator('.m5-close').tap();
+  await page.locator('.m5-dialog').waitFor({state:'hidden'});
+  assert.equal(await installGroup.evaluate(el=>getComputedStyle(el).outlineStyle),'none');
+  await installGroup.evaluate(el=>el.blur());
+  // iOS browser notification prompt, including cancellation and once-per-session behavior.
+  const installContext=await browser.newContext({...devices['iPhone 13'],reducedMotion:'reduce',serviceWorkers:'block'});
+  try{
+   await installContext.addInitScript(()=>{
+    localStorage.setItem('mgpu:selectedGroup:v1','ИОЗ-231');
+    localStorage.setItem('mgpu-install-opt-out-v1','1');
+    localStorage.setItem('ioz231:subjectFilterCoachSeen:v1','1');
+   });
+   const p=await installContext.newPage();
+   await p.goto(url+'?push-test=1',{waitUntil:'domcontentloaded'});
+   await p.waitForFunction(()=>!!window.MGPUInstall);
+   await p.locator('#groupToggle').tap();
+   await p.locator('[data-bell="ИОЗ-231"]').tap();
+   assert.equal(await p.locator('#groupStatus').textContent(),'Чтобы получать уведомления о заменах, установите веб-приложение.');
+   await p.locator('#groupBack').tap();
+   await p.waitForTimeout(1850);
+   assert.equal(await p.locator('.m5-dialog[open]').count(),0);
+   await p.locator('#groupToggle').tap();
+   await p.locator('[data-bell="ИОЗ-231"]').tap();
+   await p.locator('.m5-dialog[open]').waitFor();
+   assert.equal(await p.locator('.m5-copy p').textContent(),'Получай уведомления о заменах расписания своей группы.');
+   await p.locator('.m5-intro [data-open]').tap();
+   await p.locator('[data-safari-note]').waitFor();
+   await p.locator('.m5-close').tap();
+   await p.locator('.m5-dialog').waitFor({state:'hidden'});
+   assert.equal(await p.locator('#groupPicker').evaluate(el=>el.open),true);
+   await p.locator('[data-bell="ИОЗ-232"]').tap();
+   await p.waitForTimeout(1850);
+   assert.equal(await p.locator('.m5-dialog[open]').count(),0);
+   await p.locator('#groupBack').tap();
+   assert.equal(await p.locator('#groupToggle').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
+  }finally{await installContext.close()}
   for(const viewport of [{width:320,height:568},{width:390,height:844},{width:430,height:932}]){
    await page.setViewportSize(viewport);
    const geometry=await page.locator('#days .day').evaluateAll(days=>days.map(day=>{

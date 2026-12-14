@@ -15,6 +15,8 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
  try{
  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
  await ctx.addInitScript(()=>{localStorage.setItem('mgpu-install-opt-out-v1','1')});
+ // Do not load live analytics in an isolated localhost UI test: WebKit may reject its cross-origin beacon.
+ await ctx.route('https://mc.yandex.ru/metrika/tag.js?*',route=>route.fulfill({contentType:'application/javascript',body:'/* Analytics stub for local UI tests only. */'}));
  const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  let fail=false,offline=false;
  // Synthetic responses deliberately isolate frontend behavior from network and real-data tests.
