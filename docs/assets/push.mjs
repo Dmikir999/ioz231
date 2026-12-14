@@ -10,7 +10,24 @@ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='M
 const supported=isSecureContext&&'serviceWorker'in navigator&&'Notification'in window&&'PushManager'in window&&'indexedDB'in window;
 const lock=(name,fn)=>navigator.locks?navigator.locks.request('mgpu-'+name,fn):fn();
 const encode=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-const read=()=>JSON.parse(localStorage.getItem(key));
+const validOwner=s=>typeof s==='string'&&/^[\w-]{43}$/.test(s);
+const validSeq=n=>Number.isSafeInteger(n)&&n>=0&&n<Number.MAX_SAFE_INTEGER;
+function normalize(s){
+ if(!s||!validOwner(s.owner)||!Array.isArray(s.groups)||s.groups.some(g=>!groupInfo(g)))throw Error('local-state');
+ const groups=[...new Set(s.groups)];
+ const seq=validSeq(s.seq)?s.seq:0;
+ const confirmed=Array.isArray(s.confirmed)?groups.filter(g=>s.confirmed.includes(g)):[];
+ const reset=Array.isArray(s.reset)?[...new Set(s.reset.filter(g=>groupInfo(g)))]:[];
+ const since=Object.fromEntries(groups.filter(g=>Number.isSafeInteger(s.since?.[g])&&s.since[g]>=0).map(g=>[g,s.since[g]]));
+ const damaged=seq!==s.seq||groups.length!==s.groups.length||!Array.isArray(s.confirmed)||
+  confirmed.length!==s.confirmed.length||typeof s.dirty!=='boolean'||(s.reset!=null&&!Array.isArray(s.reset));
+ return {...s,groups,seq,confirmed,reset,since,dirty:damaged||s.dirty,
+  fresh:!damaged&&s.fresh===true,sentSeq:!damaged&&s.sentSeq===seq?s.sentSeq:null};
+}
+function read(){
+ const raw=localStorage.getItem(key);
+ return raw===null?null:normalize(JSON.parse(raw));
+}
 function save(s){
  const value=JSON.stringify(s);
  if(localStorage.getItem(key)!==value)localStorage.setItem(key,value);
@@ -28,19 +45,25 @@ async function request(path,data){
  }finally{clearTimeout(timer)}
 }
 function migrate(){
- if(read())return;
- const old=JSON.parse(localStorage.getItem(legacy));
- if(!old?.owner)return;
- const groups=old.enabled&&groupInfo(old.group)?[old.group]:[];
- save({owner:old.owner,groups,confirmed:old.dirty?[]:groups,seq:0,dirty:true,pilot:old.pilot});
+ let current,invalid;
+ try{current=read()}catch(error){invalid=error}
+ if(current){save(current);return}
+ const raw=localStorage.getItem(legacy);
+ if(raw===null){if(invalid)throw invalid;return}
+ const old=JSON.parse(raw);
+ if(!validOwner(old?.owner)||typeof old.enabled!=='boolean'||old.enabled&&!groupInfo(old.group))throw Error('local-state');
+ const groups=old.enabled?[old.group]:[];
+ // Only a valid legacy intent may replace an unreadable v2 record.
+ // Keep the capability and desired group; confirmation must be read back.
+ save({owner:old.owner,groups,confirmed:[],seq:0,dirty:true,pilot:old.pilot});
  localStorage.removeItem(legacy);
 }
 // The SW reads only confirmed groups still wanted on this device.
 async function mark(){
- const s=read(),groups=s?.groups.filter(g=>s.confirmed.includes(g))||[];
- const filters=Object.fromEntries(groups.map(g=>[g,s.since?.[g]||0]));
+ const s=read(),groups=s?.groups.filter(g=>s.confirmed.includes(g)&&Number.isSafeInteger(s.since?.[g]))||[];
+ const filters=Object.fromEntries(groups.map(g=>[g,s.since[g]]));
  await new Promise((resolve,reject)=>{
-  const req=indexedDB.open('mgpu-push',1);
+  const req=indexedDB.open('mgpu-push');
   req.onupgradeneeded=()=>req.result.createObjectStore('state');
   req.onerror=()=>reject(req.error);
   req.onsuccess=()=>{
@@ -48,7 +71,10 @@ async function mark(){
    const tx=db.transaction('state','readwrite');
    tx.oncomplete=()=>resolve();
    tx.onabort=()=>reject(tx.error);
-   tx.objectStore('state').put(filters,'groups');
+   const store=tx.objectStore('state'),existing=store.get('groups');
+   existing.onsuccess=()=>{
+    if(JSON.stringify(existing.result)!==JSON.stringify(filters))store.put(filters,'groups');
+   };
    db.close();
   };
  });
@@ -153,12 +179,20 @@ export function setupPush(current,openNotificationDate,refresh){
   const server=s.fresh&&seq===1?{seq:0,groups:[]}:await request('status',{owner});
   if(!server||!Number.isSafeInteger(server.seq)||server.seq<0||!Array.isArray(server.groups)||server.groups.some(g=>!groupInfo(g)))throw Error('ack');
   if(read()?.seq!==seq)return;
-  // A prior successful registration that has since expired may still be cached by the browser.
-  if(sub&&!server.id&&s.registered&&!s.dirty){
-   verified=false;paint();
-   if(!await sub.unsubscribe()&&await reg.pushManager.getSubscription())throw Error('unsubscribe');
-   sub=null;
+  // Missing server data is not proof of an invalid browser subscription.
+  // Only an explicit provider rejection of this exact endpoint permits rotation.
+  if(sub&&server.gone&&!server.id){
+   const currentId=encode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint))));
+   if(server.gone===currentId){
+    verified=false;paint();
+    await lock('intent',async()=>{
+     if(read()?.seq!==seq)return;
+     if(!await sub.unsubscribe()&&await reg.pushManager.getSubscription())throw Error('unsubscribe');
+     sub=null;
+    });
+   }
   }
+  if(read()?.seq!==seq)return;
   if(!sub){
    const bytes=Uint8Array.from(atob(config.key.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
    sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
@@ -189,14 +223,18 @@ export function setupPush(current,openNotificationDate,refresh){
   if(checking){again=true;return}
   clearTimeout(retry);checking=true;
   try{
-   await lock('intent',migrate);
+   await lock('intent',async()=>{
+    migrate();
+    // Repair an interrupted local commit before making a network request.
+    if(read())await mark();
+   });
    paint();
    if(read())await lock('network',sync);
    delay=5000;failed=false;
    if(status.textContent===unavailable)say('');
   }catch(error){
    verified=false;failed=true;optimistic.clear();configPromise=null;
-   const code=/^(?:(?:config|status|sync):(?:http-[1-5][0-9]{2}|timeout|network|response)|sw|mode|ack|unsubscribe|permission)$/.test(error?.message)?error.message:'local';
+   const code=/^(?:(?:config|status|sync):(?:http-[1-5][0-9]{2}|timeout|network|response)|sw|mode|ack|unsubscribe|permission|local-state)$/.test(error?.message)?error.message:'local';
    console.warn('MGPU push:',code);
    if(!picker.hasAttribute('aria-busy'))say(unavailable);
    retry=setTimeout(update,Math.min(300000,Math.round(delay*(1+Math.random()*0.2))));delay=Math.min(300000,delay*2);
@@ -250,7 +288,8 @@ export function setupPush(current,openNotificationDate,refresh){
   if(p.group===current()&&['open','refresh'].includes(p.type))refresh(p.stamp);
  });
  window.addEventListener('online',update);
- window.addEventListener('storage',e=>{if(e.key===key){verified=false;paint();if(!e.newValue||!JSON.parse(e.newValue).dirty)void update()}});
+ window.addEventListener('storage',e=>{if(e.key===key){verified=false;paint();try{if(!e.newValue||!normalize(JSON.parse(e.newValue)).dirty)void update()}catch{void update()}}});
+ navigator.serviceWorker?.addEventListener('controllerchange',()=>{verified=false;void update()});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void update()});
  if(allowed)void update();
  function onOpen(){
