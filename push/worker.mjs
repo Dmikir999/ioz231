@@ -97,9 +97,9 @@ async function api(req,env){
 export async function ingest(env,group,doc,now=Date.now()){
  const next=snapshot(doc,group,now);
  const old=await sql(env,'SELECT * FROM snapshots WHERE grp=?',group).first();
- if(old&&old.stamp>=next.stamp)return;
- // Keep the last confirmed baseline until a fresh publication arrives.
+ // A repeated stale document is not a successful freshness observation.
  if(now-next.stamp>3600000)throw Error('snapshot');
+ if(old&&old.stamp>=next.stamp)return;
  const revision=await hash(JSON.stringify([next.semester,next.rows,next.reviews]));
  const diff=old&&old.revision!==revision?changes(JSON.parse(old.payload),next,now):[];
  const statements=[sql(env,`INSERT INTO snapshots(grp,stamp,revision,payload) VALUES(?,?,?,?)
@@ -166,9 +166,13 @@ export async function deliver(env,{event,device},transport=send,now=Date.now()){
  catch{result={status:0}}
  let [state,due]=outcome(result.status,row.attempts,result.retry,now);
  if(state==='ready'&&(row.attempts>=5||due>=row.expiry))state='exhausted';
- if(state==='gone')await sql(env,'DELETE FROM subs WHERE id=? AND subscription=?',device,row.subscription).run();
- if(result.status===401||result.status===403||result.status===429)await log(env,'pause',due);
- await sql(env,"UPDATE jobs SET state=?,due=? WHERE event=? AND device=? AND state='sending'",state,due,event,device).run();
+ const attempt=row.attempts+1;
+ if(state==='gone')await sql(env,`DELETE FROM subs WHERE id=? AND subscription=? AND EXISTS(
+  SELECT 1 FROM jobs WHERE event=? AND device=? AND state='sending' AND attempts=?)`,
+  device,row.subscription,event,device,attempt).run();
+ if(result.status===401||result.status===403||result.status===429)await sql(env,`INSERT INTO monitor(name,val) VALUES('pause',?)
+  ON CONFLICT(name) DO UPDATE SET val=excluded.val WHERE CAST(monitor.val AS INTEGER)<CAST(excluded.val AS INTEGER)`,String(due)).run();
+ await sql(env,"UPDATE jobs SET state=?,due=? WHERE event=? AND device=? AND state='sending' AND attempts=?",state,due,event,device,attempt).run();
 }
 export async function drain(env,now=Date.now(),groups=[...paths.keys()]){
  if(mode(env)!=='live')return;
@@ -202,7 +206,13 @@ async function scheduled(env,manual=false){
  }
 }
 export default {
- async fetch(req,env){try{return await api(req,env)}catch{return new Response(null,{status:503})}},
+ async fetch(req,env){try{return await api(req,env)}catch{
+  const path=new URL(req.url).pathname;
+  console.warn('MGPU push API failure:', ['/config','/status','/sync','/subscribe','/remove','/poll','/metrics','/test'].includes(path)?path:'other');
+  return Response.json({error:'unavailable'},{status:503,headers:{
+   'Cache-Control':'no-store','Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Content-Type',
+   'Access-Control-Allow-Methods':'GET,POST,OPTIONS',Vary:'Origin','X-Content-Type-Options':'nosniff'}});
+ }},
  async scheduled(_,env){await scheduled(env)},
  async queue(batch,env){
   for(const msg of batch.messages){
