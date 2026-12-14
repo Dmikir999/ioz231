@@ -131,13 +131,26 @@ try{
     await page.evaluate(()=>{localStorage.offlinePush='yes'});
    }
    root=current;
+   // Cache creation precedes installation/activation; do not reload under the old controller.
    await page.evaluate(async()=>{
     const reg=await navigator.serviceWorker.ready;
+    const previous=navigator.serviceWorker.controller;
+    const changed=new Promise(resolve=>{
+     const check=()=>{
+      if(navigator.serviceWorker.controller&&navigator.serviceWorker.controller!==previous){
+       navigator.serviceWorker.removeEventListener('controllerchange',check);resolve();
+      }
+     };
+     navigator.serviceWorker.addEventListener('controllerchange',check);
+     check();
+    });
     await reg.update();
+    await changed;
    });
    await page.waitForFunction(id=>caches.has('ioz231-app-'+id),currentId);
    await page.reload();
-   await page.waitForFunction(id=>document.querySelector('meta[name=app-build]')?.content===id,currentId);
+   const loaded=await page.locator('meta[name=app-build]').getAttribute('content');
+   assert.equal(loaded,currentId,'Activated historical upgrade must serve the new shell: '+sha);
    await page.click('#groupToggle');
    await page.getByText('Извините, сейчас уведомления недоступны.').waitFor();
    assert.deepEqual(groups(),expected);
