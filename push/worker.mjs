@@ -1,6 +1,6 @@
 import {syncGroups,status} from './groups.mjs';
 import {paths,site,snapshot,changes,pack,stillCurrent,quietUntil} from './events.mjs';
-import {hash,subscription,send} from './crypto.mjs';
+import {hash,subscription,send,endpoint} from './crypto.mjs';
 import {tick} from './probe.mjs';
 const minute=60000,day=86400000;
 const sql=(env,q,...args)=>env.DB.prepare(q).bind(...args);
@@ -132,11 +132,21 @@ async function observe(env,group,stamp){
  if(stamp&&stamp!==doc.checked_at)throw Error('version');
  await ingest(env,group,doc);
 }
+// A bounded provider key; never put the device endpoint or credentials into monitor.
+function providerKey(sub){
+ try{
+  const host=endpoint(sub.endpoint).hostname;
+  if(host==='web.push.apple.com')return 'pause:apple';
+  if(host==='fcm.googleapis.com')return 'pause:google';
+  if(host==='updates.push.services.mozilla.com')return 'pause:mozilla';
+  return 'pause:microsoft';
+ }catch{return 'pause:unknown'}
+}
 export function outcome(status,attempt,retry,now){
  if(status>=200&&status<300)return ['accepted',now];
  if([404,410].includes(status))return ['gone',now];
  const seconds=/^\d+$/.test(retry||'')?Number(retry):0;
- const wait=Math.max(30000*2**attempt,seconds*1000,Date.parse(retry||'')-now||0);
+ const wait=Math.max(Math.min(15*minute,30000*2**Math.min(5,Math.max(0,attempt))),seconds*1000,Date.parse(retry||'')-now||0);
  if([401,403].includes(status))return ['ready',now+Math.max(wait,15*minute)];
  if(!status||[408,429].includes(status)||status>=500)return ['ready',now+wait];
  return ['rejected',now];
@@ -149,35 +159,39 @@ export async function deliver(env,{event,device},transport=send,now=Date.now()){
   LEFT JOIN subs s ON s.id=j.device LEFT JOIN memberships m ON m.owner=s.owner AND m.grp=e.grp WHERE j.event=? AND j.device=? AND j.state='queued'`,event,device).first();
  if(!row)return;
  const done=(state,due=now)=>sql(env,"UPDATE jobs SET state=?,due=? WHERE event=? AND device=? AND state='queued'",state,due,event,device).run();
- const pause=await sql(env,"SELECT val FROM monitor WHERE name='pause'").first();
- if(Number(pause?.val)>now)return done('ready',Number(pause.val));
  if(mode(env)!=='live'||row.grp!==row.target||row.since>=row.stamp||row.review||
     row.expiry<=now||row.payload&&!stillCurrent(JSON.parse(row.guard),JSON.parse(row.payload),row.revision))return done('obsolete');
+ let sub;
+ try{sub=JSON.parse(row.subscription)}catch{return done('rejected')}
+ const provider=providerKey(sub);
+ const pause=await sql(env,'SELECT val FROM monitor WHERE name=?',provider).first();
+ if(Number(pause?.val)>now)return Number(pause.val)>=row.expiry?done('exhausted'):done('ready',Number(pause.val));
  if(now-row.verifiedAt>3600000)return done('ready',now+5*minute);
  const packet={...JSON.parse(row.packet),event};
  if(row.quiet&&!packet.urgent&&quietUntil(now)>now)return done('ready',quietUntil(now));
  const lock=await sql(env,`UPDATE jobs SET state='sending',attempts=attempts+1,due=?
-  WHERE event=? AND device=? AND state='queued' AND EXISTS(
+  WHERE event=? AND device=? AND state='queued' AND attempts=? AND EXISTS(
    SELECT 1 FROM memberships m JOIN subs s USING(owner) JOIN snapshots p ON p.grp=m.grp
-   WHERE s.id=? AND s.pilot=0 AND m.grp=? AND m.since<? AND p.revision=?)`,now+2*minute,event,device,device,row.grp,row.stamp,row.revision).run();
+   WHERE s.id=? AND s.subscription=? AND s.pilot=0 AND m.grp=? AND m.since<? AND p.revision=?)`,now+2*minute,event,device,row.attempts,device,row.subscription,row.grp,row.stamp,row.revision).run();
  if(!lock.meta.changes)return;
  let result;
- try{result=await transport(env,JSON.parse(row.subscription),packet,(row.expiry-now)/1000)}
+ try{result=await transport(env,sub,packet,(row.expiry-now)/1000)}
  catch{result={status:0}}
  let [state,due]=outcome(result.status,row.attempts,result.retry,now);
- if(state==='ready'&&(row.attempts>=5||due>=row.expiry))state='exhausted';
+ // Transient failures remain eligible until expiry, with capped exponential backoff.
+ if(state==='ready'&&due>=row.expiry)state='exhausted';
  const attempt=row.attempts+1;
  if(state==='gone')await sql(env,`DELETE FROM subs WHERE id=? AND subscription=? AND EXISTS(
   SELECT 1 FROM jobs WHERE event=? AND device=? AND state='sending' AND attempts=?)`,
   device,row.subscription,event,device,attempt).run();
- if(result.status===401||result.status===403||result.status===429)await sql(env,`INSERT INTO monitor(name,val) VALUES('pause',?)
-  ON CONFLICT(name) DO UPDATE SET val=excluded.val WHERE CAST(monitor.val AS INTEGER)<CAST(excluded.val AS INTEGER)`,String(due)).run();
+ if(result.status===401||result.status===403||result.status===429)await sql(env,`INSERT INTO monitor(name,val) VALUES(?,?)
+  ON CONFLICT(name) DO UPDATE SET val=excluded.val WHERE CAST(monitor.val AS INTEGER)<CAST(excluded.val AS INTEGER)`,provider,String(due)).run();
  await sql(env,"UPDATE jobs SET state=?,due=? WHERE event=? AND device=? AND state='sending' AND attempts=?",state,due,event,device,attempt).run();
 }
 export async function drain(env,now=Date.now(),groups=[...paths.keys()]){
  if(mode(env)!=='live')return;
- const paused=await sql(env,"SELECT val FROM monitor WHERE name='pause'").first();
- if(Number(paused?.val)>now)return;
+ // Provider pauses are checked per device, so healthy providers keep draining.
+ if(!groups.length)return;
  const {results}=await sql(env,`UPDATE jobs SET state='queued',due=? WHERE rowid IN
   (SELECT rowid FROM jobs WHERE state IN ('ready','sending','queued') AND due<=?
     AND event IN (SELECT id FROM events WHERE grp IN (${groups.map(()=>'?').join(',')}))
