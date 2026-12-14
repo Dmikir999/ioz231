@@ -178,7 +178,7 @@ try{
  }
  const latest=await page.evaluate(()=>JSON.parse(localStorage['mgpu:push:v2']));
  db.prepare('UPDATE push_versions SET seq=?').run(latest.seq+500);
- await bell(c).click();
+ await page.waitForTimeout(330);await bell(c).click();await wait(c,false);
  await page.waitForFunction(()=>!localStorage['mgpu:push:v2']);
  assert.deepEqual(groups(),[]);
  assert.deepEqual(errors,[]);
