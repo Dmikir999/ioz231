@@ -155,6 +155,18 @@ try{
  await page.waitForTimeout(330);await bell(b).click();
  await page.waitForFunction(()=>!JSON.parse(localStorage['mgpu:push:v2']).dirty);
  assert.deepEqual(groups(),[c]);
+ // Rejoin a group offline, then lose the acknowledgement of its membership reset.
+ await page.evaluate(()=>window.fail=true);await bell(c).click();
+ await page.getByText('Извините, сейчас уведомления недоступны.').waitFor();
+ await page.waitForTimeout(330);await bell(c).click();
+ await page.waitForFunction(()=>JSON.parse(localStorage['mgpu:push:v2']).groups.includes('ИЯЗ-231'));
+ await page.evaluate(()=>{window.fail=false;window.loseAck=true;dispatchEvent(new Event('online'))});
+ // The first successful reset was committed even though the response was lost.
+ await page.waitForFunction(()=>!window.loseAck);
+ const since=db.prepare('SELECT since FROM memberships WHERE grp=?').get(c /* group */);
+ await page.evaluate(()=>dispatchEvent(new Event('online')));
+ await wait(c,true);
+ assert.equal(db.prepare('SELECT since FROM memberships WHERE grp=?').get(c).since,since.since);
  // Multiple interrupted checks must preserve the subscription intent and recover.
  for(let cycle=0;cycle<3;cycle++){
   await page.evaluate(()=>{window.fail=true;dispatchEvent(new Event('online'))});
