@@ -276,7 +276,11 @@ export function setupPush(current,openNotificationDate,refresh){
    const code=/^(?:(?:config|status|sync):(?:http-[1-5][0-9]{2}|timeout|network|response)|sw|mode|ack|unsubscribe|permission|local-state|vapid|rotation)$/.test(error?.message)?error.message:'local';
    console.warn('MGPU push:',code);
    if(!picker.hasAttribute('aria-busy'))say(unavailable);
-   retry=setTimeout(update,Math.min(300000,Math.round(delay*(1+Math.random()*0.2))));delay=Math.min(300000,delay*2);
+   // An offline or hidden document cannot reliably heal itself. Resume immediately
+   // on foreground/online events instead of repeatedly consuming the shared quota.
+   if(!document.hidden&&navigator.onLine!==false)
+    retry=setTimeout(update,Math.round(delay*(0.8+Math.random()*0.2)));
+   delay=Math.min(300000,delay*2);
   }finally{
    checking=false;paint();
    if(again){again=false;void update()}
@@ -329,7 +333,11 @@ export function setupPush(current,openNotificationDate,refresh){
  window.addEventListener('online',update);
  window.addEventListener('storage',e=>{if(e.key===key){verified=false;paint();try{if(!e.newValue||!normalize(JSON.parse(e.newValue)).dirty)void update()}catch{void update()}}});
  navigator.serviceWorker?.addEventListener('controllerchange',()=>{verified=false;void update()});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)void update()});
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)clearTimeout(retry);
+  else void update();
+ });
+ window.addEventListener('offline',()=>clearTimeout(retry));
  if(allowed)void update();
  function onOpen(){
   // No network for users without an existing notification intent.
