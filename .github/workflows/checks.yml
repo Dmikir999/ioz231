@@ -128,7 +128,7 @@ jobs:
 
 
   push-live-readonly:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/push-reliability-20261214'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/push-reliability-20261214') || (github.event_name == 'workflow_dispatch' && github.ref_name == 'fix/push-reliability-20261214')
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
@@ -144,6 +144,7 @@ jobs:
         run: node tests/push-live-readonly.mjs
 
       - name: Independent Russian network probes (public GET only)
+        if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
         run: |
           node --input-type=module <<'JS'
