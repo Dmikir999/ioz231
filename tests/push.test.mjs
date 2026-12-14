@@ -231,3 +231,35 @@ test('Apple Web Push omits Topic for diagnostics and changes, other providers re
   }
  }
 });
+
+test('unexpected API/database failure retains CORS and safe JSON',async()=>{
+ const {env,api}=setup();
+ env.DB={prepare(){throw Error('private database details')}};
+ const response=await api('status');
+ assert.equal(response.status,503);
+ assert.equal(response.headers.get('Access-Control-Allow-Origin'),'https://dmikir999.github.io');
+ assert.deepEqual(await response.json(),{error:'unavailable'});
+});
+test('repeated stale snapshot fails freshness check',async()=>{
+ const {env}=setup(),d=doc();
+ await ingest(env,group,d,now);
+ await assert.rejects(ingest(env,group,d,now+3660001),/snapshot/);
+});
+test('parallel provider failures preserve the longer global backoff',async()=>{
+ const {db,env,api,queue}=setup(),d=doc();
+ await api('sync',{groups:[group],seq:1});
+ const owner=b64(randomBytes(32)),device={...sub,endpoint:sub.endpoint+'-other'};
+ assert.equal((await api('sync',{owner,groups:[group],seq:1,subscription:device})).status,200);
+ db.exec('UPDATE memberships SET since=1');
+ await ingest(env,group,d,now);
+ d.checked_at=new Date(now).toISOString();d.entries[0].room='222';
+ await ingest(env,group,d,now);await drain(env,now);
+ assert.equal(queue.length,2);
+ let arrived=0,release;
+ const gate=new Promise(r=>{release=r});
+ const wait=async()=>{if(++arrived===2)release();await gate};
+ const slow=deliver(env,queue[0],async()=>{await wait();return {status:429,retry:'900'}},now);
+ const fast=deliver(env,queue[1],async()=>{await wait();await slow;return {status:429,retry:'60'}},now);
+ await Promise.all([slow,fast]);
+ assert.equal(Number(db.prepare("SELECT val FROM monitor WHERE name='pause'").get().val),now+900000);
+});
