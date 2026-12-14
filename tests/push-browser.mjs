@@ -12,17 +12,18 @@ try{
  const {db,DB}=database();
  const env={DB,MODE:'live',PUBLIC_KEY:createECDH('prime256v1').generateKeys().toString('base64url'),LIMIT:{limit:()=>({success:true})}};
  const groups=()=>db.prepare('SELECT grp FROM memberships ORDER BY grp').all().map(r=>r.grp);
- const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ const page=await context.newPage();
  page.setDefaultTimeout(6000);
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
- await page.exposeFunction('localApi',async(path,body)=>{
+ await context.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
+ await context.exposeFunction('localApi',async(path,body)=>{
   const response=await worker.fetch(new Request('https://test.invalid/'+path,{method:body?'POST':'GET',body,
    headers:{Origin:'https://dmikir999.github.io','Content-Type':'application/json'}}),env);
   return {status:response.status,json:await response.json()};
  });
- await page.addInitScript(sub=>{
+ await context.addInitScript(sub=>{
   const storage=localStorage;
   if(!storage.getItem('mgpu:selectedGroup:v1'))storage.setItem('mgpu:selectedGroup:v1','ИОЗ-232');
   storage.setItem('mgpu-install-opt-out-v1','1');
@@ -56,6 +57,11 @@ try{
    const path=url.split('/').pop();window.calls[path]++;
    const {json,status}=await window.localApi(path,args.body);
    if(path==='status'&&window.badStatus)return new Response(JSON.stringify({...json,renewed:'invalid'}),{status:200,headers:{'Content-Type':'application/json'}});
+   if(path==='sync'&&window.holdAck){
+    window.ackWaiting=true;
+    while(window.holdAck)await new Promise(r=>setTimeout(r,20));
+    window.ackWaiting=false;
+   }
    if(path==='sync'&&window.loseAck){window.loseAck=false;throw Error('lost acknowledgement')}
    return new Response(JSON.stringify(json),{status,headers:{'Content-Type':'application/json'}});
   };
@@ -234,7 +240,7 @@ try{
  await bell(b).click();
  await page.getByText('Извините, сейчас уведомления недоступны.').waitFor();
  assert.deepEqual(groups(),[b,c]);
- await page.evaluate(()=>dispatchEvent(new Event('online')));
+ await page.reload();await open();
  await wait(b,true);await wait(c,true);
  assert.deepEqual(groups(),[b,c]);
  await page.waitForTimeout(330);await bell(b).click();await wait(b,false);
@@ -292,6 +298,31 @@ try{
  await page.waitForTimeout(330);await bell(c).click();await wait(c,false);
  await page.waitForFunction(()=>!localStorage['mgpu:push:v2']);
  assert.deepEqual(groups(),[]);
+ // Two real browsing contexts (tabs on the same origin) share intent and device.
+ await page.waitForTimeout(330);await bell(c).click();await wait(c,true);
+ const initialDevice=await counts();
+ const initialOwner=db.prepare('SELECT owner,id FROM subs').get();
+ const other=await context.newPage();
+ other.setDefaultTimeout(10000);
+ other.on('pageerror',e=>errors.push(e.message));
+ try{
+  await other.goto(url);await other.click('#groupToggle');
+  await other.waitForFunction(g=>document.querySelector('[data-bell="'+g+'"]')?.getAttribute('aria-pressed')==='true',c);
+  await page.evaluate(()=>window.holdAck=true);
+  await bell(a).click();
+  await page.waitForFunction(()=>window.ackWaiting===true);
+  // First request has reached D1, but its acknowledgement is delayed.
+  assert.deepEqual(groups(),[a,c]);
+  await other.locator('[data-bell="'+b+'"]').click();
+  await other.waitForFunction(g=>JSON.parse(localStorage['mgpu:push:v2']).groups.includes(g),b);
+  await page.evaluate(()=>window.holdAck=false);
+  for(const g of [a,b,c])await other.waitForFunction(g=>document.querySelector('[data-bell="'+g+'"]')?.getAttribute('aria-pressed')==='true',g);
+  assert.deepEqual(groups(),[a,b,c].sort());
+  assert.deepEqual(db.prepare('SELECT owner,id FROM subs').get(),initialOwner);
+  assert.deepEqual(await counts(),initialDevice);
+  assert.equal(db.prepare('SELECT count(*) n FROM subs').get().n,1);
+  console.log('two tabs: delayed acknowledgement, concurrent groups, one owner and endpoint');
+ }finally{await page.evaluate(()=>window.holdAck=false);await other.close()}
  assert.deepEqual(errors,[]);
  console.log(engine.name(),'isolated UI → Worker → SQLite passed');
 }finally{await browser.close()}
