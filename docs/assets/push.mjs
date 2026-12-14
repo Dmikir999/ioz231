@@ -5,7 +5,7 @@ const key='mgpu:push:v2',legacy='mgpu:push:v1';
 const pilot=new URLSearchParams(location.search).get('push-test')==='1';
 const allowed=location.origin==='https://dmikir999.github.io'||(pilot&&location.hostname==='127.0.0.1');
 const denied='Разрешите уведомления для расписания в настройках устройства или браузера.';
-const install='На iPhone откройте сайт в Safari, выберите «Поделиться» → «На экран Домой» и запустите с иконки.';
+const install='Чтобы получать уведомления о заменах, установите веб-приложение.';
 const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const supported=isSecureContext&&'serviceWorker'in navigator&&'Notification'in window&&'PushManager'in window&&'indexedDB'in window;
 const lock=(name,fn)=>navigator.locks?navigator.locks.request('mgpu-'+name,fn):fn();
@@ -64,6 +64,22 @@ export function setupPush(current,onOpen,refresh){
  }
  const status=document.getElementById('groupStatus');
  const say=message=>{status.textContent=message};
+ const picker=document.getElementById('groupPicker');
+ let installTimer,installShown=false;
+ const cancelInstall=()=>{clearTimeout(installTimer);installTimer=undefined};
+ picker.addEventListener('close',cancelInstall);
+ picker.addEventListener('input',cancelInstall);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelInstall()});
+ function offerInstall(){
+  say(install);
+  if(installShown||installTimer!==undefined)return;
+  installTimer=setTimeout(()=>{
+   installTimer=undefined;
+   if(!picker.open||document.hidden||status.textContent!==install||picker.hasAttribute('aria-busy'))return;
+   if(document.querySelector('dialog[open]:not(#groupPicker)'))return;
+   installShown=window.MGPUInstall?.show({reason:'notifications'})===true;
+  },1700);
+ }
  function paint(){
   let s;
   try{s=read()}catch{}
@@ -178,8 +194,8 @@ export function setupPush(current,onOpen,refresh){
   changing=true;say('');
   try{
    if(!allowed)return say('Откройте расписание на основном сайте.');
-   if(!supported||ios&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches)
-    return say(ios?install:'Этот браузер не поддерживает уведомления. Откройте сайт в другом браузере.');
+   if(ios&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches)return offerInstall();
+   if(!supported)return say('Этот браузер не поддерживает уведомления. Откройте сайт в другом браузере.');
    migrate();
    const remove=read()?.groups.includes(group);
    if(!remove){
