@@ -16,7 +16,8 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
  await ctx.addInitScript(()=>{localStorage.setItem('mgpu-install-opt-out-v1','1')});
  // Regression guard: the app must not request Yandex Metrika after its removal.
- const analyticsRequests=[];
+ const analyticsRequests=[],pushRequests=[];
+ ctx.on('request',req=>{const u=new URL(req.url());if(u.hostname.endsWith('.workers.dev')||u.pathname.startsWith('/__isolated_push'))pushRequests.push(req.url())});
  ctx.on('request',req=>{if(/(^|\.)mc\.yandex\.(ru|com)$/i.test(new URL(req.url()).hostname))analyticsRequests.push(req.url())});
  const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  let fail=false,offline=false;
@@ -37,6 +38,8 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
   assert.equal(await page.locator('#groupBack').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
  };
  await assertOpeningFocus();
+ assert.equal(await page.locator('[data-bell]').count(),0);
+ assert.equal(await page.locator('#groupList > button[data-group]').count(),3);
  assert.equal(await page.locator('#groupBack').isVisible(),false);
  assert.equal(await page.locator('.group-selected-label').count(),0);
  if(capture)await page.screenshot({path:capture+'/'+name+'-group-picker.png',animations:'disabled'});
@@ -144,6 +147,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
  if(capture)await page.screenshot({path:capture+'/'+name+'-desktop-group.png',animations:'disabled'});
  await page.locator('#groupBack').click();await dialog.waitFor({state:'hidden'});
  console.log(name+' desktop filter and return alignment passed at '+desktopWidths.join(', '));
+ assert.deepEqual(pushRequests,[],'Paused push must not contact the push API');
  assert.deepEqual(analyticsRequests,[],'Yandex Metrika must not be loaded');
  assert.deepEqual(errors,[]);
  console.log(name+' group switching passed ('+(real?'real':'synthetic')+' snapshots)');
