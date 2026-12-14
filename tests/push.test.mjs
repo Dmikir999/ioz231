@@ -329,3 +329,20 @@ test('transient failure beyond six attempts can recover while notification remai
  }
  assert.equal(db.prepare('SELECT attempts FROM jobs').get().attempts,8);
 });
+
+test('provider rejection tombstone blocks stale replay without advancing sequence; expires safely',async()=>{
+ const {db,api}=setup();
+ assert.equal((await api('sync',{groups:[group],seq:1})).status,200);
+ const initial=await (await api('status')).json();
+ db.prepare("INSERT INTO monitor SELECT 'gone:'||owner,id||':'||? FROM subs").run(Date.now()+86400000);
+ db.exec('DELETE FROM subs');
+ assert.equal((await (await api('status')).json()).gone,initial.id);
+ assert.equal((await api('sync',{groups:[group],seq:2})).status,410);
+ assert.equal((await (await api('status')).json()).seq,1);
+ const replacement={...sub,endpoint:sub.endpoint+'-new'};
+ assert.equal((await api('sync',{groups:[group],seq:2,subscription:replacement})).status,200);
+ assert.equal(db.prepare('SELECT count(*) n FROM subs').get().n,1);
+ assert.equal((await api('sync',{groups:[group],seq:3})).status,410);
+ db.exec("UPDATE monitor SET val=substr(val,1,43)||':0' WHERE name GLOB 'gone:*'");
+ assert.equal((await (await api('status')).json()).gone,null);
+});
