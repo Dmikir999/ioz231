@@ -28,6 +28,14 @@ function keyMismatch(sub,key){
 const endpointId=async sub=>encode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint))));
 const validOwner=s=>typeof s==='string'&&/^[\w-]{43}$/.test(s);
 const validSeq=n=>Number.isSafeInteger(n)&&n>=0&&n<Number.MAX_SAFE_INTEGER;
+// Reject malformed or inconsistent status before any destructive subscription action.
+function validStatus(s){
+ if(!s||!validSeq(s.seq)||!Array.isArray(s.groups)||s.groups.some(g=>!groupInfo(g))||new Set(s.groups).size!==s.groups.length)return false;
+ if(s.id!==null&&!validOwner(s.id)||s.gone!==null&&!validOwner(s.gone))return false;
+ if(!s.since||typeof s.since!=='object'||Array.isArray(s.since)||Object.keys(s.since).length!==s.groups.length||s.groups.some(g=>!Number.isSafeInteger(s.since[g])||s.since[g]<0))return false;
+ if(s.id===null)return s.groups.length===0&&s.renewed===null&&s.pilot===null;
+ return s.groups.length>0&&Number.isSafeInteger(s.renewed)&&s.renewed>=0&&[0,1,false,true].includes(s.pilot);
+}
 function normalize(s){
  if(!s||!validOwner(s.owner)||!Array.isArray(s.groups)||s.groups.some(g=>!groupInfo(g)))throw Error('local-state');
  const groups=[...new Set(s.groups)];
@@ -175,12 +183,12 @@ export function setupPush(current,openNotificationDate,refresh){
    });
    if(read()?.seq!==seq)return;
    const server=await request('status',{owner});
-   if(!Number.isSafeInteger(server.seq)||server.seq<0)throw Error('ack');
+   if(!validStatus(server))throw Error('ack');
    if(read()?.seq!==seq)return;
    const next=Math.max(seq,server.seq)+1;
    if(!await commit(seq,{seq:next}))return;
    const ack=await request('sync',{owner,groups,seq:next});
-   if(ack.seq!==next||ack.groups.length)throw Error('ack');
+   if(!validStatus(ack)||ack.seq!==next||ack.groups.length)throw Error('ack');
    await lock('intent',()=>{if(read()?.seq===next)localStorage.removeItem(key)});
    return;
   }
@@ -193,8 +201,8 @@ export function setupPush(current,openNotificationDate,refresh){
   }
   if(read()?.seq!==seq)return;
   // A freshly generated device capability cannot have any prior memberships.
-  const server=s.fresh&&seq===1?{seq:0,groups:[]}:await request('status',{owner});
-  if(!server||!Number.isSafeInteger(server.seq)||server.seq<0||!Array.isArray(server.groups)||server.groups.some(g=>!groupInfo(g)))throw Error('ack');
+  const server=s.fresh&&seq===1?{seq:0,id:null,gone:null,renewed:null,pilot:null,groups:[],since:{}}:await request('status',{owner});
+  if(!validStatus(server))throw Error('ack');
   if(read()?.seq!==seq)return;
   // A missing D1 row is not evidence against the browser subscription.
   // Rotate only a provider-rejected endpoint or a known different VAPID binding.
@@ -242,7 +250,7 @@ export function setupPush(current,openNotificationDate,refresh){
   if(!acknowledged&&(!matches||s.dirty||!server.seq||Date.now()-server.renewed>=7*86400000||!!server.pilot!==(config.mode==='pilot'))){
    if(!await commit(seq,{seq:next,sentSeq:next,fresh:false,dirty:true,pilot:config.mode==='pilot'}))return;
    const ack=await request('sync',{owner,groups,seq:next,reset:s.reset||[],subscription:sub.toJSON()});
-   if(ack.id!==id||ack.seq!==next||ack.groups.length!==groups.length||!groups.every(g=>ack.groups.includes(g)))throw Error('ack');
+   if(!validStatus(ack)||ack.id!==id||ack.seq!==next||ack.groups.length!==groups.length||!groups.every(g=>ack.groups.includes(g)))throw Error('ack');
    if(!await commit(next,{registered:true,dirty:false,confirmed:groups,reset:[],sentSeq:null,since:ack.since}))return;
   }else if(!await commit(seq,{registered:true,confirmed:groups,dirty:false,reset:[],sentSeq:null,since:server.since}))return;
   for(const g of groups)optimistic.delete(g);
