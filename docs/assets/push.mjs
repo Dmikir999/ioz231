@@ -18,7 +18,7 @@ function save(s){
 async function request(path,data){
  const r=await fetch(base+'/'+path,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',
   signal:AbortSignal.timeout(10000),...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
- if(!r.ok)throw Error('push');
+ if(!r.ok)throw Error(path+':http-'+r.status);
  return r.json();
 }
 function migrate(){
@@ -87,7 +87,7 @@ export function setupPush(current,onOpen,refresh){
    const g=b.dataset.bell,wanted=s?.groups.includes(g);
    const active=wanted&&supported&&Notification.permission==='granted'&&verified&&s.confirmed.includes(g);
    const pending=optimistic.has(g);
-   b.toggleAttribute('data-filled',pending||!!(wanted&&supported&&Notification.permission==='granted'&&s.confirmed.includes(g)));
+   b.toggleAttribute('data-filled',pending||!!active);
    b.setAttribute('aria-pressed',active?'true':wanted||pending?'mixed':'false');
    b.setAttribute('aria-busy',String(!active&&(pending||!!wanted&&checking)));
    b.setAttribute('aria-label','Уведомления о заменах для '+g+(wanted&&!active?' — ожидают проверки. Нажмите, чтобы отключить':''));
@@ -121,10 +121,14 @@ export function setupPush(current,onOpen,refresh){
     if(sub&&!await sub.unsubscribe()&&await reg.pushManager.getSubscription())throw Error('unsubscribe');
    });
    if(read()?.seq!==seq)return;
-   if(!await commit(seq,{seq:seq+1}))return;
-   const ack=await request('sync',{owner,groups,seq:seq+1});
-   if(ack.seq!==seq+1||ack.groups.length)throw Error('ack');
-   await lock('intent',()=>{if(read()?.seq===seq+1)localStorage.removeItem(key)});
+   const server=await request('status',{owner});
+   if(!Number.isSafeInteger(server.seq)||server.seq<0)throw Error('ack');
+   if(read()?.seq!==seq)return;
+   const next=Math.max(seq,server.seq)+1;
+   if(!await commit(seq,{seq:next}))return;
+   const ack=await request('sync',{owner,groups,seq:next});
+   if(ack.seq!==next||ack.groups.length)throw Error('ack');
+   await lock('intent',()=>{if(read()?.seq===next)localStorage.removeItem(key)});
    return;
   }
   if(!sub){verified=false;paint()}
@@ -175,13 +179,13 @@ export function setupPush(current,onOpen,refresh){
    await lock('network',sync);
    delay=5000;
    if(status.dataset.pending===status.textContent)say('');
-  }catch{
-   optimistic.clear();configPromise=null;
-   let waiting=[];
-   try{const s=read();waiting=s?.groups.filter(g=>!s.confirmed.includes(g))||[]}catch{}
-   const msg=waiting.length?'Подключение '+waiting.join(', ')+' задерживается. Повторим автоматически. Нажмите ещё раз для отмены.':'Нет подтверждения от сервера. Повторим автоматически.';
+  }catch(error){
+   verified=false;optimistic.clear();configPromise=null;
+   const code=/^(?:(?:config|status|sync):http-[1-5][0-9]{2}|sw|mode|ack|unsubscribe)$/.test(error?.message)?error.message:'local-or-network';
+   console.warn('MGPU push:',code);
+   const msg='Извините, сейчас уведомления недоступны.';
    status.dataset.pending=msg;say(msg);
-   retry=setTimeout(update,delay);delay=Math.min(300000,delay*2);
+   retry=setTimeout(update,Math.min(300000,Math.round(delay*(1+Math.random()*0.2))));delay=Math.min(300000,delay*2);
   }finally{
    checking=false;paint();
    if(again){again=false;void update()}
