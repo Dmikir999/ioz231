@@ -148,8 +148,10 @@ function providerKey(sub){
 export function outcome(status,attempt,retry,now){
  if(status>=200&&status<300)return ['accepted',now];
  if([404,410].includes(status))return ['gone',now];
- const seconds=/^\d+$/.test(retry||'')?Number(retry):0;
- const wait=Math.max(Math.min(15*minute,30000*2**Math.min(5,Math.max(0,attempt))),seconds*1000,Date.parse(retry||'')-now||0);
+ const value=String(retry??'').trim();
+ // Retry-After is either delta-seconds or an HTTP date, never both.
+ const delay=/^\d+$/.test(value)?Number(value)*1000:Date.parse(value)-now;
+ const wait=Math.max(Math.min(15*minute,30000*2**Math.min(5,Math.max(0,attempt))),Number.isFinite(delay)?delay:0);
  if([401,403].includes(status))return ['ready',now+Math.max(wait,15*minute)];
  if(!status||[408,429].includes(status)||status>=500)return ['ready',now+wait];
  return ['rejected',now];
