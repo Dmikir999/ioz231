@@ -19,6 +19,8 @@ export async function syncGroups(env,owner,data,reply){
   let sub;
   try{sub=await subscription(data.subscription)}catch{return reply(400)}
   const id=await hash(sub.endpoint);
+  const gone=await stmt('SELECT val FROM monitor WHERE name=?','gone:'+owner).first();
+  if(gone?.val===id)return reply(410);
   batch.push(stmt(`INSERT INTO subs(id,owner,subscription,grp,since,renewed,pilot)
    SELECT ?,?,?,'@v2',?,?,? WHERE ${guard}
    ON CONFLICT(owner) DO UPDATE SET id=excluded.id,subscription=excluded.subscription,
@@ -38,5 +40,6 @@ export async function status(env,owner,reply){
   FROM (SELECT ? AS owner) d LEFT JOIN push_versions v USING(owner)
   LEFT JOIN subs s USING(owner) LEFT JOIN memberships m ON m.owner=d.owner`).bind(owner).all();
  const {seq,id,pilot,renewed}=results[0];
- return reply(200,{seq:seq||0,id,pilot,renewed,groups:results.map(r=>r.grp).filter(Boolean),since:Object.fromEntries(results.filter(r=>r.grp).map(r=>[r.grp,r.since]))});
+ const gone=!id?await env.DB.prepare('SELECT val FROM monitor WHERE name=?').bind('gone:'+owner).first():null;
+ return reply(200,{seq:seq||0,id,pilot,renewed,gone:gone?.val||null,groups:results.map(r=>r.grp).filter(Boolean),since:Object.fromEntries(results.filter(r=>r.grp).map(r=>[r.grp,r.since]))});
 }
