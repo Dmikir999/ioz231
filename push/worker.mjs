@@ -86,7 +86,10 @@ async function api(req,env){
   const packet={title:'Проверка уведомлений · '+target,body:'Это тест. Расписание не изменилось.',
    tag:'mgpu-test',test:true,group:target,expiry:now+5*minute};
   const result=await send(env,JSON.parse(row.subscription),packet,300);
-  if([404,410].includes(result.status))await sql(env,'DELETE FROM subs WHERE id=?',row.id).run();
+  if([404,410].includes(result.status))await env.DB.batch([
+   sql(env,`INSERT INTO monitor(name,val) SELECT 'gone:'||owner,id FROM subs WHERE id=? AND subscription=?
+    ON CONFLICT(name) DO UPDATE SET val=excluded.val`,row.id,row.subscription),
+   sql(env,'DELETE FROM subs WHERE id=? AND subscription=?',row.id,row.subscription)]);
   await log(env,'test_status',result.status);
   if([404,410].includes(result.status))return reply(200,{gone:true});
   return reply(result.status>=200&&result.status<300?200:502,{accepted:result.status>=200&&result.status<300});
@@ -181,9 +184,13 @@ export async function deliver(env,{event,device},transport=send,now=Date.now()){
  // Transient failures remain eligible until expiry, with capped exponential backoff.
  if(state==='ready'&&due>=row.expiry)state='exhausted';
  const attempt=row.attempts+1;
- if(state==='gone')await sql(env,`DELETE FROM subs WHERE id=? AND subscription=? AND EXISTS(
-  SELECT 1 FROM jobs WHERE event=? AND device=? AND state='sending' AND attempts=?)`,
-  device,row.subscription,event,device,attempt).run();
+ if(state==='gone')await env.DB.batch([
+  sql(env,`INSERT INTO monitor(name,val) SELECT 'gone:'||owner,id FROM subs
+   WHERE id=? AND subscription=? AND EXISTS(SELECT 1 FROM jobs WHERE event=? AND device=? AND state='sending' AND attempts=?)
+   ON CONFLICT(name) DO UPDATE SET val=excluded.val`,device,row.subscription,event,device,attempt),
+  sql(env,`DELETE FROM subs WHERE id=? AND subscription=? AND EXISTS(
+   SELECT 1 FROM jobs WHERE event=? AND device=? AND state='sending' AND attempts=?)`,
+   device,row.subscription,event,device,attempt)]);
  if(result.status===401||result.status===403||result.status===429)await sql(env,`INSERT INTO monitor(name,val) VALUES(?,?)
   ON CONFLICT(name) DO UPDATE SET val=excluded.val WHERE CAST(monitor.val AS INTEGER)<CAST(excluded.val AS INTEGER)`,provider,String(due)).run();
  await sql(env,"UPDATE jobs SET state=?,due=? WHERE event=? AND device=? AND state='sending' AND attempts=?",state,due,event,device,attempt).run();
