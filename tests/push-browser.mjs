@@ -79,7 +79,7 @@ try{
  assert.deepEqual(groups(),[a,c]);
  await page.reload();await open();await wait(a,true);await wait(c,true);
  await page.evaluate(()=>window.fail=true);await bell(a).click();await wait(a,false);
- await page.getByText(/Повторим автоматически/).waitFor();
+ await page.getByText('Извините, сейчас уведомления недоступны.').waitFor();
  assert.deepEqual(groups(),[a,c]);assert.ok(await device());
  const state=await page.evaluate(()=>new Promise((resolve,reject)=>{
   const req=indexedDB.open('mgpu-push',1);
@@ -129,11 +129,22 @@ try{
  await page.waitForFunction(()=>!JSON.parse(localStorage['mgpu:push:v2']).dirty);
  assert.deepEqual(groups(),[c]);
  await page.evaluate(()=>window.fail=true);await bell(a).click();
- await page.getByText(/Подключение ИОЗ-231 задерживается/).waitFor();
+ await page.getByText('Извините, сейчас уведомления недоступны.').waitFor();
  assert.deepEqual(await appearance(a),[false,'none']);
- assert.deepEqual(await appearance(c),[true,'none']);
+ assert.deepEqual(await appearance(c),[false,'none']);
  await page.evaluate(()=>{window.fail=false;dispatchEvent(new Event('online'))});
- await wait(a,true);assert.deepEqual(groups(),[a,c]);
+ await wait(a,true);await wait(c,true);assert.deepEqual(groups(),[a,c]);
+ assert.equal(await page.locator('#groupStatus').textContent(),'');
+ const saved=await page.evaluate(()=>JSON.parse(localStorage['mgpu:push:v2']));
+ db.prepare('UPDATE push_versions SET seq=?').run(saved.seq+500);
+ await bell(a).click();await wait(a,false);
+ await page.waitForFunction(()=>!JSON.parse(localStorage['mgpu:push:v2']).dirty);
+ assert.deepEqual(groups(),[c]);
+ const latest=await page.evaluate(()=>JSON.parse(localStorage['mgpu:push:v2']));
+ db.prepare('UPDATE push_versions SET seq=?').run(latest.seq+500);
+ await bell(c).click();
+ await page.waitForFunction(()=>!localStorage['mgpu:push:v2']);
+ assert.deepEqual(groups(),[]);
  assert.deepEqual(errors,[]);
  console.log(engine.name(),'isolated UI → Worker → SQLite passed');
 }finally{await browser.close()}
