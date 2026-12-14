@@ -15,8 +15,9 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
  try{
  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
  await ctx.addInitScript(()=>{localStorage.setItem('mgpu-install-opt-out-v1','1')});
- // Do not load live analytics in an isolated localhost UI test: WebKit may reject its cross-origin beacon.
- await ctx.route('https://mc.yandex.ru/metrika/tag.js?*',route=>route.fulfill({contentType:'application/javascript',body:'/* Analytics stub for local UI tests only. */'}));
+ // Regression guard: the app must not request Yandex Metrika after its removal.
+ const analyticsRequests=[];
+ ctx.on('request',req=>{if(/(^|\.)mc\.yandex\.(ru|com)$/i.test(new URL(req.url()).hostname))analyticsRequests.push(req.url())});
  const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  let fail=false,offline=false;
  // Synthetic responses deliberately isolate frontend behavior from network and real-data tests.
@@ -143,6 +144,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
  if(capture)await page.screenshot({path:capture+'/'+name+'-desktop-group.png',animations:'disabled'});
  await page.locator('#groupBack').click();await dialog.waitFor({state:'hidden'});
  console.log(name+' desktop filter and return alignment passed at '+desktopWidths.join(', '));
+ assert.deepEqual(analyticsRequests,[],'Yandex Metrika must not be loaded');
  assert.deepEqual(errors,[]);
  console.log(name+' group switching passed ('+(real?'real':'synthetic')+' snapshots)');
  await ctx.close();

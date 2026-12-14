@@ -70,11 +70,13 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    await p.locator('[data-bell="ИОЗ-231"]').tap();
    assert.equal(await p.locator('#groupStatus').textContent(),'Чтобы получать уведомления о заменах, установите веб-приложение.');
    await p.locator('#groupBack').tap();
-   await p.waitForTimeout(1850);
+   await p.waitForTimeout(4250);
    assert.equal(await p.locator('.m5-dialog[open]').count(),0);
    await p.locator('#groupToggle').tap();
    await p.locator('[data-bell="ИОЗ-231"]').tap();
-   await p.locator('.m5-dialog[open]').waitFor();
+   await p.waitForTimeout(2500);
+   assert.equal(await p.locator('.m5-dialog[open]').count(),0,'Install banner must not interrupt reading the hint');
+   await p.locator('.m5-dialog[open]').waitFor({timeout:3500});
    assert.equal(await p.locator('.m5-copy p').textContent(),'Получай уведомления о заменах расписания своей группы.');
    await p.locator('.m5-intro [data-open]').tap();
    await p.locator('[data-safari-note]').waitFor();
@@ -82,7 +84,7 @@ for(const [name,engine] of engines.filter(([name])=>!requested||requested===name
    await p.locator('.m5-dialog').waitFor({state:'hidden'});
    assert.equal(await p.locator('#groupPicker').evaluate(el=>el.open),true);
    await p.locator('[data-bell="ИОЗ-232"]').tap();
-   await p.waitForTimeout(1850);
+   await p.waitForTimeout(4250);
    assert.equal(await p.locator('.m5-dialog[open]').count(),0);
    await p.locator('#groupBack').tap();
    assert.equal(await p.locator('#groupToggle').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
