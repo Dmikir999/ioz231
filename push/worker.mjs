@@ -32,7 +32,7 @@ async function api(req,env){
  if(path==='/metrics'&&env.ADMIN&&req.headers.get('Authorization')==='Bearer '+env.ADMIN){
   const summary=await env.DB.batch([
    env.DB.prepare('SELECT grp,count(*) AS total FROM memberships GROUP BY grp'),
-   env.DB.prepare('SELECT name,val FROM monitor'),
+   env.DB.prepare("SELECT name,val FROM monitor WHERE name NOT GLOB 'gone:*'"),
    env.DB.prepare('SELECT state,count(*) AS total,sum(attempts) AS attempts FROM jobs GROUP BY state'),
    env.DB.prepare('SELECT grp,stamp FROM snapshots'),
    env.DB.prepare('SELECT grp,created,stamp,expiry,review FROM events ORDER BY created DESC LIMIT 20'),
@@ -87,8 +87,8 @@ async function api(req,env){
    tag:'mgpu-test',test:true,group:target,expiry:now+5*minute};
   const result=await send(env,JSON.parse(row.subscription),packet,300);
   if([404,410].includes(result.status))await env.DB.batch([
-   sql(env,`INSERT INTO monitor(name,val) SELECT 'gone:'||owner,id FROM subs WHERE id=? AND subscription=?
-    ON CONFLICT(name) DO UPDATE SET val=excluded.val`,row.id,row.subscription),
+   sql(env,`INSERT INTO monitor(name,val) SELECT 'gone:'||owner,id||':'||? FROM subs WHERE id=? AND subscription=?
+    ON CONFLICT(name) DO UPDATE SET val=excluded.val`,now+90*day,row.id,row.subscription),
    sql(env,'DELETE FROM subs WHERE id=? AND subscription=?',row.id,row.subscription)]);
   await log(env,'test_status',result.status);
   if([404,410].includes(result.status))return reply(200,{gone:true});
@@ -185,9 +185,9 @@ export async function deliver(env,{event,device},transport=send,now=Date.now()){
  if(state==='ready'&&due>=row.expiry)state='exhausted';
  const attempt=row.attempts+1;
  if(state==='gone')await env.DB.batch([
-  sql(env,`INSERT INTO monitor(name,val) SELECT 'gone:'||owner,id FROM subs
+  sql(env,`INSERT INTO monitor(name,val) SELECT 'gone:'||owner,id||':'||? FROM subs
    WHERE id=? AND subscription=? AND EXISTS(SELECT 1 FROM jobs WHERE event=? AND device=? AND state='sending' AND attempts=?)
-   ON CONFLICT(name) DO UPDATE SET val=excluded.val`,device,row.subscription,event,device,attempt),
+   ON CONFLICT(name) DO UPDATE SET val=excluded.val`,Date.now()+90*day,device,row.subscription,event,device,attempt),
   sql(env,`DELETE FROM subs WHERE id=? AND subscription=? AND EXISTS(
    SELECT 1 FROM jobs WHERE event=? AND device=? AND state='sending' AND attempts=?)`,
    device,row.subscription,event,device,attempt)]);
@@ -221,6 +221,7 @@ async function scheduled(env,manual=false){
  if(good.length)await drain(env,now,good);
  if(new Date(now).getUTCMinutes()===0){
   await env.DB.batch([sql(env,'DELETE FROM subs WHERE renewed<?',now-90*day),
+   sql(env,"DELETE FROM monitor WHERE name GLOB 'gone:*' AND CAST(substr(val,45) AS INTEGER)<=?",now),
    sql(env,'DELETE FROM push_versions WHERE updated<? AND NOT EXISTS(SELECT 1 FROM subs WHERE subs.owner=push_versions.owner)',now-90*day),
    sql(env,'DELETE FROM jobs WHERE event IN (SELECT id FROM events WHERE expiry<?)',now-7*day),
    sql(env,'DELETE FROM events WHERE expiry<?',now-7*day)]);
