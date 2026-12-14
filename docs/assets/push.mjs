@@ -152,10 +152,10 @@ export function setupPush(current,openNotificationDate,refresh){
    b.setAttribute('aria-label','Уведомления о заменах для '+g+(wanted&&!active?' — ожидают проверки. Нажмите, чтобы отключить':''));
   }
  }
- async function commit(seq,patch){
+ async function commit(owner,seq,patch){
   return lock('intent',async()=>{
    const s=read();
-   if(s?.seq!==seq)return false;
+   if(s?.owner!==owner||s.seq!==seq)return false;
    save({...s,...patch});await mark();return true;
   });
  }
@@ -167,7 +167,7 @@ export function setupPush(current,openNotificationDate,refresh){
   // A transient/default permission state is not a request to delete subscriptions.
   if(groups.length&&Notification.permission==='default'&&!(s.pilot&&!pilot))throw Error('permission');
   if(groups.length&&(Notification.permission==='denied'||s.pilot&&!pilot)){
-   if(await commit(seq,{groups:[],confirmed:[],dirty:true,seq:seq+1})){
+   if(await commit(owner,seq,{groups:[],confirmed:[],dirty:true,seq:seq+1})){
     say(Notification.permission==='denied'?denied:'Подключите уведомления заново.');again=true;
    }
    return;
@@ -177,19 +177,20 @@ export function setupPush(current,openNotificationDate,refresh){
   if(!groups.length){
    // Local delivery stops even when removal at the server must wait.
    await lock('intent',async()=>{
-    if(read()?.seq!==seq)return;
+    if(read()?.owner!==owner||read()?.seq!==seq)return;
     await mark();
-    if(sub&&!await sub.unsubscribe()&&await reg.pushManager.getSubscription())throw Error('unsubscribe');
+    const existing=await reg.pushManager.getSubscription();
+    if(existing&&!await existing.unsubscribe()&&await reg.pushManager.getSubscription())throw Error('unsubscribe');
    });
-   if(read()?.seq!==seq)return;
+   if(read()?.owner!==owner||read()?.seq!==seq)return;
    const server=await request('status',{owner});
    if(!validStatus(server))throw Error('ack');
-   if(read()?.seq!==seq)return;
+   if(read()?.owner!==owner||read()?.seq!==seq)return;
    const next=Math.max(seq,server.seq)+1;
-   if(!await commit(seq,{seq:next}))return;
+   if(!await commit(owner,seq,{seq:next}))return;
    const ack=await request('sync',{owner,groups,seq:next});
    if(!validStatus(ack)||ack.seq!==next||ack.groups.length)throw Error('ack');
-   await lock('intent',()=>{if(read()?.seq===next)localStorage.removeItem(key)});
+   await lock('intent',()=>{const latest=read();if(latest?.owner===owner&&latest.seq===next)localStorage.removeItem(key)});
    return;
   }
   if(!sub){verified=false;paint()}
@@ -197,13 +198,13 @@ export function setupPush(current,openNotificationDate,refresh){
   if(config.protocol!==2||!(config.mode==='live'||pilot&&config.mode==='pilot'))throw Error('mode');
   const bytes=await applicationKey(config.key);
   if(s.pilot&&config.mode==='live'){
-   await commit(seq,{groups:[],confirmed:[],dirty:true,seq:seq+1});again=true;return;
+   await commit(owner,seq,{groups:[],confirmed:[],dirty:true,seq:seq+1});again=true;return;
   }
-  if(read()?.seq!==seq)return;
+  if(read()?.owner!==owner||read()?.seq!==seq)return;
   // A freshly generated device capability cannot have any prior memberships.
   const server=s.fresh&&seq===1?{seq:0,id:null,gone:null,renewed:null,pilot:null,groups:[],since:{}}:await request('status',{owner});
   if(!validStatus(server))throw Error('ack');
-  if(read()?.seq!==seq)return;
+  if(read()?.owner!==owner||read()?.seq!==seq)return;
   // A missing D1 row is not evidence against the browser subscription.
   // Rotate only a provider-rejected endpoint or a known different VAPID binding.
   const currentId=sub?await endpointId(sub):null;
@@ -240,7 +241,7 @@ export function setupPush(current,openNotificationDate,refresh){
   if(server.gone===id||keyMismatch(sub,bytes))throw Error('rotation');
   const matches=server.id===id&&server.groups.length===groups.length&&groups.every(g=>server.groups.includes(g));
   if(!matches){
-   await commit(seq,{confirmed:server.id===id?groups.filter(g=>server.groups.includes(g)):[]});
+   await commit(owner,seq,{confirmed:server.id===id?groups.filter(g=>server.groups.includes(g)):[]});
    paint();
   }
   const next=Math.max(seq,server.seq)+1;
@@ -248,11 +249,11 @@ export function setupPush(current,openNotificationDate,refresh){
   // Replaying reset would move membership.since forward and discard valid jobs.
   const acknowledged=matches&&s.sentSeq===seq&&server.seq===seq&&!!server.pilot===(config.mode==='pilot');
   if(!acknowledged&&(!matches||s.dirty||!server.seq||Date.now()-server.renewed>=7*86400000||!!server.pilot!==(config.mode==='pilot'))){
-   if(!await commit(seq,{seq:next,sentSeq:next,fresh:false,dirty:true,pilot:config.mode==='pilot'}))return;
+   if(!await commit(owner,seq,{seq:next,sentSeq:next,fresh:false,dirty:true,pilot:config.mode==='pilot'}))return;
    const ack=await request('sync',{owner,groups,seq:next,reset:s.reset||[],subscription:sub.toJSON()});
    if(!validStatus(ack)||ack.id!==id||ack.seq!==next||ack.groups.length!==groups.length||!groups.every(g=>ack.groups.includes(g)))throw Error('ack');
-   if(!await commit(next,{registered:true,dirty:false,confirmed:groups,reset:[],sentSeq:null,since:ack.since}))return;
-  }else if(!await commit(seq,{registered:true,confirmed:groups,dirty:false,reset:[],sentSeq:null,since:server.since}))return;
+   if(!await commit(owner,next,{registered:true,dirty:false,confirmed:groups,reset:[],sentSeq:null,since:ack.since}))return;
+  }else if(!await commit(owner,seq,{registered:true,confirmed:groups,dirty:false,reset:[],sentSeq:null,since:server.since}))return;
   for(const g of groups)optimistic.delete(g);
   lastCheck=Date.now();verified=true;
   if(config.mode==='pilot')say('Тестовый режим. Рассылки нет.');
