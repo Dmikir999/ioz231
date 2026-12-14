@@ -179,3 +179,40 @@ jobs:
           console.log('HTTP observations:',JSON.stringify(observations));
           console.log('Probe locations are provider-reported; HTTP GET does not prove residential/mobile or POST connectivity.');
           JS
+
+      - name: Moscow and region ISP comparison (read-only, one-off)
+        if: github.event_name == 'workflow_dispatch' || github.event.before == 'c306c921bb501194b3a7f8f949db1a41b0cce99c'
+        continue-on-error: true
+        run: |
+          node --input-type=module <<'JS'
+          const api='https://api.globalping.io/v1';
+          const cf='mgpu-notify.mgpu-ioz231-dmikir999.workers.dev';
+          async function call(path,body){
+            const r=await fetch(api+path,{method:body?'POST':'GET',headers:{'User-Agent':'MGPU-schedule-diagnostics/1.0',Accept:'application/json','Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(12000)});
+            if(!r.ok)throw Error('Globalping HTTP '+r.status+' '+(await r.text()).slice(0,400));
+            return r.json();
+          }
+          const suburbs=new Set(['balashikha','khimki','podolsk','mytishchi','korolyov','korolev','lyubertsy','krasnogorsk','odintsovo','domodedovo','pushkino','ivanteyevka','ivanteevka','shchyolkovo','shchelkovo','reutov','dolgoprudny','ramenskoye','zhukovsky','elektrostal','noginsk','sergiyev posad','kolomna','serpukhov','vidnoye','lobnya','dmitrov','dubna','orekhovo-zuyevo']);
+          const probes=(await call('/probes')).filter(p=>p.location.country==='RU'&&(p.location.city.toLowerCase()==='moscow'||suburbs.has(p.location.city.toLowerCase()))&&p.tags.includes('eyeball-network'));
+          console.log('Available regional ISP probes:',JSON.stringify(probes.map(p=>({city:p.location.city,asn:p.location.asn,network:p.location.network}))));
+          const unique=new Map();
+          for(const p of probes){const l=p.location;unique.set(l.city+'/'+l.asn,l)}
+          const selected=[...unique.values()].slice(0,20);
+          if(!selected.length)throw Error('No matching ISP probes online');
+          const locations=selected.map(l=>({country:'RU',city:l.city,asn:l.asn,tags:['eyeball-network'],limit:1}));
+          async function measure(target,path,locations){
+            const m=await call('/measurements',{type:'http',target,locations,measurementOptions:{protocol:'HTTPS',request:{method:'GET',path}}});
+            console.log('Measurement:',m.id,'probes',m.probesCount,'target',target);
+            let d;
+            for(let i=0;i<18;i++){
+              d=await call('/measurements/'+m.id);
+              if(d.status!=='in-progress')break;
+              await new Promise(r=>setTimeout(r,1500));
+            }
+            console.log('Regional results:',JSON.stringify({id:m.id,target,status:d.status,results:d.results.map(({probe,result})=>({city:probe.city,asn:probe.asn,network:probe.network,tags:probe.tags,status:result.status,http:result.statusCode??null,ms:result.timings?.total??null,configValid:target===cf&&result.statusCode===200?(()=>{try{const x=JSON.parse(result.rawBody);return x.mode==='live'&&x.protocol===2}catch{return false}})():null}))}));
+            return m.id;
+          }
+          const id=await measure(cf,'/config',locations);
+          await Promise.all([measure(cf,'/config',id),measure('functions.yandexcloud.net','/',id)]);
+          console.log('A response from Yandex hostname only verifies its HTTPS reachability, not a deployed function. Probes are provider-classified ISP networks, not actual phones.');
+          JS
