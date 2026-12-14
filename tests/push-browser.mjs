@@ -268,9 +268,22 @@ try{
  db.exec('DELETE FROM subs');
  await page.evaluate(()=>dispatchEvent(new Event('online')));
  await page.waitForFunction(()=>window.subscribeWaiting===true);
+ // Respect the product's deliberate 300 ms duplicate-tap guard. The preceding
+ // rejoin/recovery checks can complete within this interval on a fast runner.
+ await page.waitForTimeout(330);
+ assert.equal(await bell(c).getAttribute('aria-pressed'),'mixed');
  await bell(c).click();
  await page.evaluate(()=>window.holdSubscribe=false);
- await page.waitForFunction(()=>!localStorage['mgpu:push:v2']);
+ try{
+  await page.waitForFunction(()=>!localStorage['mgpu:push:v2']);
+ }catch(error){
+  console.log('opt-out recovery diagnostics',await page.evaluate(()=>{
+   const s=JSON.parse(localStorage['mgpu:push:v2']||'null');
+   return {groups:s?.groups,seq:s?.seq,dirty:s?.dirty,device:!!localStorage.device,
+    status:document.getElementById('groupStatus').textContent,calls:window.calls,rotations:window.rotations()};
+  }));
+  throw error;
+ }
  assert.deepEqual(groups(),[]);assert.equal(await device(),false);
  console.log('disable during rotation: no residual membership or endpoint');
  await page.waitForTimeout(330);await bell(c).click();await wait(c,true);
