@@ -49,9 +49,10 @@ try{
  await reopened.close();
  await ctx.setOffline(true);
  await page.reload();
- await page.locator('[data-bell]').first().waitFor();
+ await page.locator('#groupList button[data-group]').first().waitFor();
  assert.equal(await page.locator('meta[name=app-build]').getAttribute('content'),id);
  assert.equal(await page.evaluate(async()=> (await (await caches.open('mgpu-push-settings')).match('./push-group')).text()),'ИОЗ-231');
- assert.equal(await page.locator('[data-bell]').count(),3);
+ assert.equal(await page.locator('[data-bell]').count(),0);
+ assert.equal(await page.locator('#groupList > button[data-group]').count(),3);
  console.log('Chromium app shell replacement and offline v1 filter retention passed');
 }finally{await browser.close();server.close()}
