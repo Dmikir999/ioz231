@@ -206,9 +206,6 @@
       "attachments": [
         {
           "type": "photo"
-        },
-        {
-          "type": "doc"
         }
       ],
       "state": "attachment_review"
@@ -335,9 +332,6 @@
       "attachments": [
         {
           "type": "photo"
-        },
-        {
-          "type": "doc"
         }
       ],
       "state": "attachment_review"
@@ -416,9 +410,6 @@
       "attachments": [
         {
           "type": "photo"
-        },
-        {
-          "type": "doc"
         }
       ],
       "state": "attachment_review"
@@ -432,9 +423,6 @@
       "attachments": [
         {
           "type": "photo"
-        },
-        {
-          "type": "doc"
         }
       ],
       "state": "attachment_review"
@@ -513,12 +501,8 @@
       "date": 1795699896,
       "edited": 0,
       "text": "‼Уважаемые студенты ‼ \n \nС 01 декабря 2026 по 20 января 2027 года осуществляется прием документов на получение дотаций Правительства г. Москвы остронуждающимся студентам Университета. \nВсю информацию Вы сможете посмотреть во вложенном файле.",
-      "attachments": [
-        {
-          "type": "doc"
-        }
-      ],
-      "state": "attachment_review"
+      "attachments": [],
+      "state": "irrelevant"
     },
     {
       "id": 20505,
