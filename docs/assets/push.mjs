@@ -56,7 +56,7 @@ async function mark(){
 async function registration(){
  return Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('sw')),12000))]);
 }
-export function setupPush(current,onOpen,refresh){
+export function setupPush(current,openNotificationDate,refresh){
  let lastCheck=0,lastTap=0,lastGroup,checking=false,changing=false,retry,delay=5000,verified=false,again=false;
  // UI feedback is immediate. Only confirmed groups reach the background filter.
  const optimistic=new Set();
@@ -69,6 +69,8 @@ export function setupPush(current,onOpen,refresh){
   return configPromise;
  }
  const status=document.getElementById('groupStatus');
+ const unavailable='Извините, сейчас уведомления недоступны.';
+ let failed=false;
  const say=message=>{status.textContent=message};
  const picker=document.getElementById('groupPicker');
  let installTimer,installShown=false;
@@ -89,6 +91,7 @@ export function setupPush(current,onOpen,refresh){
  function paint(){
   let s;
   try{s=read()}catch{}
+  if(failed&&s&&!status.textContent)say(unavailable);
   for(const b of document.querySelectorAll('[data-bell]')){
    const g=b.dataset.bell,wanted=s?.groups.includes(g);
    const active=wanted&&supported&&Notification.permission==='granted'&&verified&&s.confirmed.includes(g);
@@ -111,7 +114,9 @@ export function setupPush(current,onOpen,refresh){
   if(!s)return;
   const {owner,groups,seq}=s;
 
-  if(groups.length&&(Notification.permission!=='granted'||s.pilot&&!pilot)){
+  // A transient/default permission state is not a request to delete subscriptions.
+  if(groups.length&&Notification.permission==='default'&&!(s.pilot&&!pilot))throw Error('permission');
+  if(groups.length&&(Notification.permission==='denied'||s.pilot&&!pilot)){
    if(await commit(seq,{groups:[],confirmed:[],dirty:true,seq:seq+1})){
     say(Notification.permission==='denied'?denied:'Подключите уведомления заново.');again=true;
    }
@@ -146,11 +151,13 @@ export function setupPush(current,onOpen,refresh){
   if(read()?.seq!==seq)return;
   // A freshly generated device capability cannot have any prior memberships.
   const server=s.fresh&&seq===1?{seq:0,groups:[]}:await request('status',{owner});
+  if(!server||!Number.isSafeInteger(server.seq)||server.seq<0||!Array.isArray(server.groups)||server.groups.some(g=>!groupInfo(g)))throw Error('ack');
   if(read()?.seq!==seq)return;
   // A prior successful registration that has since expired may still be cached by the browser.
   if(sub&&!server.id&&s.registered&&!s.dirty){
    verified=false;paint();
-   await sub.unsubscribe();sub=null;
+   if(!await sub.unsubscribe()&&await reg.pushManager.getSubscription())throw Error('unsubscribe');
+   sub=null;
   }
   if(!sub){
    const bytes=Uint8Array.from(atob(config.key.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
@@ -185,14 +192,13 @@ export function setupPush(current,onOpen,refresh){
    await lock('intent',migrate);
    paint();
    if(read())await lock('network',sync);
-   delay=5000;
-   if(status.dataset.pending===status.textContent)say('');
+   delay=5000;failed=false;
+   if(status.textContent===unavailable)say('');
   }catch(error){
-   verified=false;optimistic.clear();configPromise=null;
-   const code=/^(?:(?:config|status|sync):(?:http-[1-5][0-9]{2}|timeout|network|response)|sw|mode|ack|unsubscribe)$/.test(error?.message)?error.message:'local';
+   verified=false;failed=true;optimistic.clear();configPromise=null;
+   const code=/^(?:(?:config|status|sync):(?:http-[1-5][0-9]{2}|timeout|network|response)|sw|mode|ack|unsubscribe|permission)$/.test(error?.message)?error.message:'local';
    console.warn('MGPU push:',code);
-   const msg='Извините, сейчас уведомления недоступны.';
-   status.dataset.pending=msg;say(msg);
+   if(!picker.hasAttribute('aria-busy'))say(unavailable);
    retry=setTimeout(update,Math.min(300000,Math.round(delay*(1+Math.random()*0.2))));delay=Math.min(300000,delay*2);
   }finally{
    checking=false;paint();
@@ -239,7 +245,7 @@ export function setupPush(current,onOpen,refresh){
     url.search=new URLSearchParams({group:p.group,day:p.date,published:p.stamp});
     location.assign(url);return;
    }
-   onOpen(p.date);
+   openNotificationDate(p.date);
   }
   if(p.group===current()&&['open','refresh'].includes(p.type))refresh(p.stamp);
  });
@@ -248,8 +254,11 @@ export function setupPush(current,onOpen,refresh){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void update()});
  if(allowed)void update();
  function onOpen(){
-  if(allowed&&supported)void configuration().catch(()=>{});
-  if(!checking&&(!verified||Date.now()-lastCheck>30000||Notification.permission!=='granted'))void update();
+  // No network for users without an existing notification intent.
+  let hasIntent=false;
+  try{hasIntent=!!(read()||localStorage.getItem(legacy))}catch{}
+  if(failed&&hasIntent)say(unavailable);
+  if(allowed&&supported&&hasIntent&&!checking&&(!verified||Date.now()-lastCheck>30000||Notification.permission!=='granted'))void update();
  }
  return {paint,toggle,onOpen};
 }
