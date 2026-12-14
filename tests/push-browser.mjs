@@ -41,6 +41,9 @@ try{
    }};
   };
   const pushManager={getSubscription:async()=>storage.device?device():null,subscribe:async options=>{
+   if(storage.failSubscribe==='yes')throw Error('interrupted provider subscription');
+   while(window.holdSubscribe){window.subscribeWaiting=true;await new Promise(r=>setTimeout(r,20))}
+   window.subscribeWaiting=false;
    storage.vapid=btoa(String.fromCharCode(...new Uint8Array(options.applicationServerKey)));
    storage.subscribed=String(Number(storage.subscribed||0)+1);storage.device='yes';return device();
   }};
@@ -143,11 +146,29 @@ try{
  await page.evaluate(()=>{window.badStatus=false;dispatchEvent(new Event('online'))});
  await wait(a,true);
  assert.deepEqual(await counts(),{subscribed:beforeKey.subscribed+1,unsubscribed:beforeKey.unsubscribed+1});
- const afterKey=await counts();
+ let afterKey=await counts();
  await page.addInitScript(()=>{window.badStatus=false});
  await page.reload();await open();await wait(a,true);
  assert.deepEqual(await counts(),afterKey);assert.deepEqual(groups(),[a]);
  console.log('VAPID key change: one rotation; next launch: zero');
+ // Rotation can be interrupted after removing the obsolete endpoint. A cold restart
+ // must retain the user's intent, create exactly one new endpoint and not prompt again.
+ env.PUBLIC_KEY=createECDH('prime256v1').generateKeys().toString('base64url');
+ const beforeInterrupted=await counts();
+ await page.evaluate(()=>localStorage.failSubscribe='yes');
+ await page.reload();await open();
+ await page.getByText('Извините, сейчас уведомления недоступны.').waitFor();
+ assert.equal(await device(),false);
+ assert.deepEqual(await counts(),{subscribed:beforeInterrupted.subscribed,unsubscribed:beforeInterrupted.unsubscribed+1});
+ assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage['mgpu:push:v2']).groups),[a]);
+ await page.evaluate(()=>delete localStorage.failSubscribe);
+ await page.reload();await open();await wait(a,true);
+ assert.deepEqual(await counts(),{subscribed:beforeInterrupted.subscribed+1,unsubscribed:beforeInterrupted.unsubscribed+1});
+ assert.equal(await page.evaluate(()=>window.prompts),0);
+ assert.deepEqual(groups(),[a]);
+ console.log('interrupted VAPID rotation: intent preserved across reload; one new endpoint');
+
+ afterKey=await counts();
  // Restore a stale filter and damaged but recoverable local state; retain the device.
  await page.evaluate(async()=>{
   const state=JSON.parse(localStorage['mgpu:push:v2']);
@@ -240,6 +261,19 @@ try{
   await wait(c,true);
   assert.equal(await page.locator('#groupStatus').textContent(),'');
  }
+ // Disable while a replacement endpoint is being created. The last user intent wins.
+ await page.evaluate(()=>window.holdSubscribe=true);
+ // Use a provider rejection of the current endpoint to force recovery.
+ db.prepare("INSERT OR REPLACE INTO monitor SELECT 'gone:'||owner,id||':'||? FROM subs").run(Date.now()+86400000);
+ db.exec('DELETE FROM subs');
+ await page.evaluate(()=>dispatchEvent(new Event('online')));
+ await page.waitForFunction(()=>window.subscribeWaiting===true);
+ await bell(c).click();
+ await page.evaluate(()=>window.holdSubscribe=false);
+ await page.waitForFunction(()=>!localStorage['mgpu:push:v2']);
+ assert.deepEqual(groups(),[]);assert.equal(await device(),false);
+ console.log('disable during rotation: no residual membership or endpoint');
+ await page.waitForTimeout(330);await bell(c).click();await wait(c,true);
  const latest=await page.evaluate(()=>JSON.parse(localStorage['mgpu:push:v2']));
  db.prepare('UPDATE push_versions SET seq=?').run(latest.seq+500);
  await page.waitForTimeout(330);await bell(c).click();await wait(c,false);
