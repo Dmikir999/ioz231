@@ -27,20 +27,29 @@ try{
   if(!storage.getItem('mgpu:selectedGroup:v1'))storage.setItem('mgpu:selectedGroup:v1','ИОЗ-232');
   storage.setItem('mgpu-install-opt-out-v1','1');
   window.prompts=0;
+  window.calls={config:0,status:0,sync:0};
+  window.rotations=()=>({subscribed:Number(storage.subscribed||0),unsubscribed:Number(storage.unsubscribed||0)});
   const n={permission:storage.permission||'default',requestPermission:async()=>{
    window.prompts++;return storage.permission=n.permission=window.deny?'denied':'granted';
   }};
   Object.defineProperty(window,'Notification',{value:n});
   if(!window.PushManager)window.PushManager=class{};
-  const device={endpoint:sub.endpoint,toJSON:()=>sub,unsubscribe:async()=>{storage.removeItem('device');return true}};
-  const pushManager={getSubscription:async()=>storage.device?device:null,subscribe:async()=>{storage.device='yes';return device}};
+  const device=()=>{
+   const value={...sub,endpoint:sub.endpoint+'-'+(storage.subscribed||'0')};
+   return {endpoint:value.endpoint,toJSON:()=>value,unsubscribe:async()=>{
+    storage.unsubscribed=String(Number(storage.unsubscribed||0)+1);storage.removeItem('device');return true;
+   }};
+  };
+  const pushManager={getSubscription:async()=>storage.device?device():null,subscribe:async()=>{
+   storage.subscribed=String(Number(storage.subscribed||0)+1);storage.device='yes';return device();
+  }};
   Object.defineProperty(navigator,'serviceWorker',{value:Object.assign(new EventTarget(),{ready:Promise.resolve({pushManager}),register:async()=>{}})});
   const fetchReal=window.fetch.bind(window);
   window.fetch=async(url,args)=>{
    if(!String(url).startsWith('/__isolated_push/'))return fetchReal(url,args);
    while(window.hold)await new Promise(r=>setTimeout(r,20));
    if(window.fail)throw Error('offline');
-   const path=url.split('/').pop();
+   const path=url.split('/').pop();window.calls[path]++;
    const {json,status}=await window.localApi(path,args.body);
    if(path==='sync'&&window.loseAck){window.loseAck=false;throw Error('lost acknowledgement')}
    return new Response(JSON.stringify(json),{status,headers:{'Content-Type':'application/json'}});
@@ -104,10 +113,23 @@ try{
  await page.evaluate(g=>navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'open',group:g,date:'2026-12-15',stamp:Date.now()}})),a);
  await page.waitForFunction(()=>document.querySelector('#activeGroup')?.textContent==='ИОЗ-231'&&sessionStorage['ioz231:selectedDate']==='2026-12-15');
  assert.deepEqual(groups(),[a]);
- // A missing endpoint (provider 410) must be registered again without changing groups.
+ // Missing D1 row is not a provider rejection: keep the original device.
+ const counts=()=>page.evaluate(()=>window.rotations());
+ const beforeMissing=await counts();
+ const original=db.prepare('SELECT id FROM subs').get().id;
  db.exec('DELETE FROM subs');
  await page.goto(url);await open();await wait(a,true);
+ assert.deepEqual(groups(),[a]);assert.deepEqual(await counts(),beforeMissing);
+ assert.equal(db.prepare('SELECT id FROM subs').get().id,original);
+ console.log('missing D1 row:',await page.evaluate(()=>window.calls),'rotations: 0');
+ // An explicit rejection of this exact endpoint requires one rotation.
+ db.prepare("INSERT INTO monitor SELECT 'gone:'||owner,id||':'||? FROM subs").run(Date.now()+86400000);
+ db.exec('DELETE FROM subs');
+ await page.reload();await open();await wait(a,true);
  assert.deepEqual(groups(),[a]);
+ assert.deepEqual(await counts(),{subscribed:beforeMissing.subscribed+1,unsubscribed:beforeMissing.unsubscribed+1});
+ assert.notEqual(db.prepare('SELECT id FROM subs').get().id,original);
+ console.log('confirmed provider rejection:',await page.evaluate(()=>window.calls),'rotations: 1');
  await page.evaluate(()=>{localStorage.permission='denied'});
  await page.reload();await open();
  await page.waitForFunction(()=>!localStorage['mgpu:push:v2']);
@@ -120,6 +142,7 @@ try{
  await page.evaluate(g=>{
   localStorage.permission='granted';localStorage.device='yes';
   localStorage['mgpu:push:v1']=JSON.stringify({owner:'a'.repeat(43),enabled:true,group:g});
+  localStorage['mgpu:push:v2']='{interrupted';
  },c);
  await page.goto(url);await open();await wait(c,true);
  assert.deepEqual(groups(),[c]);
