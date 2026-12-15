@@ -145,7 +145,7 @@ jobs:
         run: node tests/push-live-readonly.mjs
 
       - name: Independent Russian network probes (public GET only)
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
         continue-on-error: true
         run: |
           node --input-type=module <<'JS'
@@ -182,7 +182,7 @@ jobs:
           JS
 
       - name: Moscow and region ISP comparison (read-only, one-off)
-        if: github.event_name == 'workflow_dispatch' || github.event.before == 'c306c921bb501194b3a7f8f949db1a41b0cce99c'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
         continue-on-error: true
         run: |
           node --input-type=module <<'JS'
