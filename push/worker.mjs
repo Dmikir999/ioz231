@@ -205,10 +205,22 @@ export async function drain(env,now=Date.now(),groups=[...paths.keys()]){
   (SELECT rowid FROM jobs WHERE state IN ('ready','sending','queued') AND due<=?
     AND event IN (SELECT id FROM events WHERE grp IN (${groups.map(()=>'?').join(',')}))
     ORDER BY due LIMIT 300)
-  RETURNING event,device`,now+3*minute,now,...groups).all();
+  RETURNING rowid AS reservation,event,device`,now+3*minute,now,...groups).all();
  const batches=[];
- for(let i=0;i<results.length;i+=5)batches.push({body:results.slice(i,i+5)});
- if(batches.length)await env.JOBS.sendBatch(batches);
+ for(let i=0;i<results.length;i+=5)batches.push({body:results.slice(i,i+5).map(({event,device})=>({event,device}))});
+ if(!batches.length)return;
+ try{await env.JOBS.sendBatch(batches)}
+ catch(error){
+  // The outcome may be ambiguous: keep queued jobs eligible for existing messages,
+  // but shorten only our unclaimed reservations to the next minute. Do not touch
+  // sending/accepted jobs or a newer lease. A crash still uses the original lease.
+  for(let i=0;i<results.length;i+=90){
+   const ids=results.slice(i,i+90).map(r=>r.reservation);
+   await sql(env,`UPDATE jobs SET due=? WHERE state='queued' AND due=? AND rowid IN (${ids.map(()=>'?').join(',')})`,
+    now+minute,now+3*minute,...ids).run();
+  }
+  throw error;
+ }
 }
 async function scheduled(env,manual=false){
  const now=Date.now();
