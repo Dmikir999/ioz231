@@ -362,7 +362,7 @@ if(!pushEnabled)navigator.serviceWorker?.addEventListener('message',event=>{
 });
 function openPushDate(value){
  if(/^20\d{2}-\d{2}-\d{2}$/.test(value)&&iso(date(value))===value){
-  calendarSubject=null;selectDate(value);render();
+  calendarSubject=null;selectDate(value);saveSelectedDate();render();
  }
 }
 
