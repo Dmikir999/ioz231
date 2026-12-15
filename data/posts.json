@@ -561,6 +561,22 @@
         }
       ],
       "state": "attachment_review"
+    },
+    {
+      "id": 20542,
+      "owner_id": -70091881,
+      "date": 1797328463,
+      "edited": 0,
+      "text": "📊 Инструкция по выбору системы выбора элективных модулей по адресу: em-dev.mgpu.ru\n\nИнструкция в прилагаемом файле и в видео.",
+      "attachments": [
+        {
+          "type": "video"
+        },
+        {
+          "type": "doc"
+        }
+      ],
+      "state": "attachment_review"
     }
   ]
 }
