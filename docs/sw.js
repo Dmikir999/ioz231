@@ -57,7 +57,7 @@ self.addEventListener('fetch',event=>{
 
 async function pushState(key,value){
  return new Promise((resolve,reject)=>{
-  const req=indexedDB.open('mgpu-push',1);
+  const req=indexedDB.open('mgpu-push');
   req.onupgradeneeded=()=>req.result.createObjectStore('state');
   req.onerror=()=>reject(req.error);
   req.onsuccess=()=>{
