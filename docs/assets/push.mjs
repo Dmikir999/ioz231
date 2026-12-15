@@ -325,6 +325,7 @@ export function setupPush(current,openNotificationDate,refresh){
    if(p.group!==current()||document.getElementById('groupPicker').open){
     const url=new URL('./',location.href);
     url.search=new URLSearchParams({group:p.group,day:p.date,published:p.stamp});
+     if(pilot&&location.hostname==='127.0.0.1')url.searchParams.set('push-test','1');
     location.assign(url);return;
    }
    openNotificationDate(p.date);
