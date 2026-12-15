@@ -38,7 +38,7 @@ jobs:
       - name: Frontend syntax and domain tests
         run: |
           for file in docs/assets/*.mjs; do node --check "$file" || exit 1; done
-          node --test tests/frontend.test.mjs tests/month-overview.test.mjs tests/groups.test.mjs tests/group-snapshots.test.mjs tests/push.test.mjs
+          node --test tests/frontend.test.mjs tests/month-overview.test.mjs tests/groups.test.mjs tests/group-snapshots.test.mjs tests/push.test.mjs tests/pilot-proxy.test.mjs
       - name: Isolated push queue load test (100–5000 devices)
         run: node tests/push-load.mjs
       - name: Build site
@@ -145,7 +145,7 @@ jobs:
         run: node tests/push-live-readonly.mjs
 
       - name: Independent Russian network probes (public GET only)
-        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+        if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.sha == '2132e7f1b9c9f3b24aafe93737a748030d575d45'
         continue-on-error: true
         run: |
           node --input-type=module <<'JS'
@@ -182,7 +182,7 @@ jobs:
           JS
 
       - name: Moscow and region ISP comparison (read-only, one-off)
-        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+        if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.sha == '2132e7f1b9c9f3b24aafe93737a748030d575d45'
         continue-on-error: true
         run: |
           node --input-type=module <<'JS'
