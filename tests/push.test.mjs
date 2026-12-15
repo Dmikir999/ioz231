@@ -273,11 +273,12 @@ test('queue publish failure is recovered from durable database after restart',as
  await ingest(env,group,d,now);
  await assert.rejects(drain({...env,JOBS:{sendBatch:()=>{throw Error('queue unavailable')}}},now));
  assert.equal(db.prepare("SELECT count(*) n FROM jobs WHERE state='queued'").get().n,1);
- await drain(env,now+180000);
+ await drain(env,now+59999);assert.equal(queue.length,0);
+ await drain(env,now+60000);
  assert.equal(queue.length,1);
  let calls=0;
- await deliver(env,queue[0],()=>{calls++;return {status:201}},now+180000);
- await deliver(env,queue[0],()=>{calls++;return {status:201}},now+180000);
+ await deliver(env,queue[0],()=>{calls++;return {status:201}},now+60000);
+ await deliver(env,queue[0],()=>{calls++;return {status:201}},now+60000);
  assert.equal(calls,1);
  assert.equal(db.prepare("SELECT state FROM jobs").get().state,'accepted');
 });
@@ -345,4 +346,36 @@ test('provider rejection tombstone blocks stale replay without advancing sequenc
  assert.equal((await api('sync',{groups:[group],seq:3})).status,410);
  db.exec("UPDATE monitor SET val=substr(val,1,43)||':0' WHERE name GLOB 'gone:*'");
  assert.equal((await (await api('status')).json()).gone,null);
+});
+
+test('ambiguous enqueue failure preserves claimed and accepted jobs',async()=>{
+ const {db,env,api,queue}=setup(),d=doc();
+ for(let i=0;i<3;i++)assert.equal((await api('sync',{owner:b64(randomBytes(32)),groups:[group],seq:1,
+  subscription:{...sub,endpoint:sub.endpoint+'-ambiguous-'+i}})).status,200);
+ db.exec('UPDATE memberships SET since=1');
+ await ingest(env,group,d,now);
+ d.checked_at=new Date(now).toISOString();d.entries[0].room='222';
+ await ingest(env,group,d,now);
+ const seen=new Set(),transport=(_env,s)=>{
+  assert.ok(!seen.has(s.endpoint));seen.add(s.endpoint);return {status:201};
+ };
+ let release,started;
+ const gate=new Promise(r=>{release=r}),entered=new Promise(r=>{started=r});
+ let pending;
+ await assert.rejects(drain({...env,JOBS:{sendBatch:async bs=>{
+  queue.push(...bs.flatMap(b=>b.body));
+  await deliver(env,queue[0],transport,now);
+  pending=deliver(env,queue[1],async(...args)=>{started();await gate;return transport(...args)},now);
+  await entered;
+  throw Error('ack lost');
+ }}},now),/ack lost/);
+ assert.equal(db.prepare("SELECT count(*) n FROM jobs WHERE state='accepted'").get().n,1);
+ assert.equal(db.prepare("SELECT due FROM jobs WHERE state='sending'").get().due,now+120000);
+ assert.equal(db.prepare("SELECT due FROM jobs WHERE state='queued'").get().due,now+60000);
+ release();await pending;
+ await drain(env,now+60000);
+ for(const job of queue)await deliver(env,job,transport,now+60000);
+ assert.equal(seen.size,3);
+ assert.equal(db.prepare("SELECT count(*) n FROM jobs WHERE state='accepted'").get().n,3);
+ db.close();
 });
