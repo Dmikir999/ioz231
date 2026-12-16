@@ -2,10 +2,10 @@
   "schema_version": 1,
   "group": "ИЯЗ-231",
   "updated_at": "2026-12-16T00:09:55.716303+03:00",
-  "checked_at": "2026-12-16T08:00:50.130909+03:00",
-  "excel_checked_at": "2026-12-16T08:00:50.130909+03:00",
-  "vk_checked_at": "2026-12-16T08:00:50.130909+03:00",
-  "sources_checked_at": "2026-12-16T08:00:50.130909+03:00",
+  "checked_at": "2026-12-16T08:12:50.730190+03:00",
+  "excel_checked_at": "2026-12-16T08:12:50.730190+03:00",
+  "vk_checked_at": "2026-12-16T08:12:50.730190+03:00",
+  "sources_checked_at": "2026-12-16T08:12:50.730190+03:00",
   "source": "https://cloud.mail.ru/public/TKBt/bHWaZqMQA",
   "vk": "https://vk.com/dekanat_ign",
   "semester_start": "2026-09-01",
@@ -2003,7 +2003,10 @@
       "source": "base",
       "source_sheet": "4ияз",
       "source_row": 35,
-      "id": "963459db13d17a"
+      "id": "963459db13d17a",
+      "previous_room": "",
+      "changed": true,
+      "change_url": "https://vk.com/wall-70091881_20550"
     },
     {
       "group": "ИЯЗ-231",
@@ -2018,7 +2021,10 @@
       "source": "base",
       "source_sheet": "4ияз",
       "source_row": 37,
-      "id": "a322cee730e9e8"
+      "id": "a322cee730e9e8",
+      "previous_room": "",
+      "changed": true,
+      "change_url": "https://vk.com/wall-70091881_20550"
     },
     {
       "group": "ИЯЗ-231",
@@ -2335,8 +2341,89 @@
       ]
     }
   ],
-  "applied_change_links": [],
-  "change_history": [],
+  "applied_change_links": [
+    "https://vk.com/wall-70091881_20550"
+  ],
+  "change_history": [
+    {
+      "lesson_id": "963459db13d17a",
+      "post_id": 20550,
+      "url": "https://vk.com/wall-70091881_20550",
+      "published_at": 1797397800,
+      "edited_at": 0,
+      "before": {
+        "date": "2026-12-16",
+        "time": "15:40",
+        "end": "17:00",
+        "room": "3605",
+        "cancelled": null,
+        "subject": "Методика обучения иностранному языку",
+        "teacher": "Доц. Л.М. Рубанова",
+        "kind": "Практика",
+        "previous_date": null,
+        "previous_time": null,
+        "previous_room": null,
+        "previous_teacher": null,
+        "change_url": null,
+        "changed": null
+      },
+      "after": {
+        "date": "2026-12-16",
+        "time": "15:40",
+        "end": "17:00",
+        "room": "3605",
+        "cancelled": null,
+        "subject": "Методика обучения иностранному языку",
+        "teacher": "Доц. Л.М. Рубанова",
+        "kind": "Практика",
+        "previous_date": null,
+        "previous_time": null,
+        "previous_room": "",
+        "previous_teacher": null,
+        "change_url": "https://vk.com/wall-70091881_20550",
+        "changed": true
+      }
+    },
+    {
+      "lesson_id": "a322cee730e9e8",
+      "post_id": 20550,
+      "url": "https://vk.com/wall-70091881_20550",
+      "published_at": 1797397800,
+      "edited_at": 0,
+      "before": {
+        "date": "2026-12-16",
+        "time": "17:10",
+        "end": "18:30",
+        "room": "3605",
+        "cancelled": null,
+        "subject": "Методика обучения иностранному языку",
+        "teacher": "Доц. Л.М. Рубанова",
+        "kind": "Практика",
+        "previous_date": null,
+        "previous_time": null,
+        "previous_room": null,
+        "previous_teacher": null,
+        "change_url": null,
+        "changed": null
+      },
+      "after": {
+        "date": "2026-12-16",
+        "time": "17:10",
+        "end": "18:30",
+        "room": "3605",
+        "cancelled": null,
+        "subject": "Методика обучения иностранному языку",
+        "teacher": "Доц. Л.М. Рубанова",
+        "kind": "Практика",
+        "previous_date": null,
+        "previous_time": null,
+        "previous_room": "",
+        "previous_teacher": null,
+        "change_url": "https://vk.com/wall-70091881_20550",
+        "changed": true
+      }
+    }
+  ],
   "change_registry": [
     {
       "post_id": 20102,
@@ -2744,6 +2831,20 @@
       "lesson_ids": [],
       "reason": "Вложение или репост без подтверждённой группы",
       "retained": false
+    },
+    {
+      "post_id": 20550,
+      "url": "https://vk.com/wall-70091881_20550",
+      "published_at": 1797397800,
+      "edited_at": 0,
+      "source_state": "active",
+      "status": "applied",
+      "lesson_ids": [
+        "963459db13d17a",
+        "a322cee730e9e8"
+      ],
+      "reason": "",
+      "retained": false
     }
   ],
   "vk_retry_queue": [
@@ -2819,7 +2920,7 @@
     "excel_live": true,
     "vk_verified": true,
     "review_count": 36,
-    "applied_count": 0,
+    "applied_count": 1,
     "warning_count": 34,
     "error_count": 0
   }
