@@ -2,10 +2,10 @@
   "schema_version": 1,
   "group": "ИЯЗ-231",
   "updated_at": "2026-12-16T00:09:55.716303+03:00",
-  "checked_at": "2026-12-16T21:33:46.874181+03:00",
-  "excel_checked_at": "2026-12-16T21:33:46.874181+03:00",
-  "vk_checked_at": "2026-12-16T21:33:46.874181+03:00",
-  "sources_checked_at": "2026-12-16T21:33:46.874181+03:00",
+  "checked_at": "2026-12-16T21:48:52.934503+03:00",
+  "excel_checked_at": "2026-12-16T21:48:52.934503+03:00",
+  "vk_checked_at": "2026-12-16T21:48:52.934503+03:00",
+  "sources_checked_at": "2026-12-16T21:48:52.934503+03:00",
   "source": "https://cloud.mail.ru/public/TKBt/bHWaZqMQA",
   "vk": "https://vk.com/dekanat_ign",
   "semester_start": "2026-09-01",
@@ -2065,11 +2065,14 @@
       "subject": "Методика обучения истории",
       "kind": "Практика",
       "teacher": "Доц. И.А. Нидерман",
-      "room": "3406",
+      "room": "3403",
       "source": "base",
       "source_sheet": "4ияз",
       "source_row": 49,
-      "id": "e4bd9dc7232983"
+      "id": "e4bd9dc7232983",
+      "previous_room": "3406",
+      "changed": true,
+      "change_url": "https://vk.com/wall-70091881_20555"
     },
     {
       "group": "ИЯЗ-231",
@@ -2080,11 +2083,14 @@
       "subject": "Методика обучения истории",
       "kind": "Практика",
       "teacher": "Доц. И.А. Нидерман",
-      "room": "3406",
+      "room": "3403",
       "source": "base",
       "source_sheet": "4ияз",
       "source_row": 51,
-      "id": "f6bd2180cfb736"
+      "id": "f6bd2180cfb736",
+      "previous_room": "3406",
+      "changed": true,
+      "change_url": "https://vk.com/wall-70091881_20555"
     },
     {
       "group": "ИЯЗ-231",
@@ -2342,7 +2348,8 @@
     }
   ],
   "applied_change_links": [
-    "https://vk.com/wall-70091881_20550"
+    "https://vk.com/wall-70091881_20550",
+    "https://vk.com/wall-70091881_20555"
   ],
   "change_history": [
     {
@@ -2420,6 +2427,84 @@
         "previous_room": "",
         "previous_teacher": null,
         "change_url": "https://vk.com/wall-70091881_20550",
+        "changed": true
+      }
+    },
+    {
+      "lesson_id": "e4bd9dc7232983",
+      "post_id": 20555,
+      "url": "https://vk.com/wall-70091881_20555",
+      "published_at": 1797446820,
+      "edited_at": 0,
+      "before": {
+        "date": "2026-12-17",
+        "time": "17:10",
+        "end": "18:30",
+        "room": "3406",
+        "cancelled": null,
+        "subject": "Методика обучения истории",
+        "teacher": "Доц. И.А. Нидерман",
+        "kind": "Практика",
+        "previous_date": null,
+        "previous_time": null,
+        "previous_room": null,
+        "previous_teacher": null,
+        "change_url": null,
+        "changed": null
+      },
+      "after": {
+        "date": "2026-12-17",
+        "time": "17:10",
+        "end": "18:30",
+        "room": "3403",
+        "cancelled": null,
+        "subject": "Методика обучения истории",
+        "teacher": "Доц. И.А. Нидерман",
+        "kind": "Практика",
+        "previous_date": null,
+        "previous_time": null,
+        "previous_room": "3406",
+        "previous_teacher": null,
+        "change_url": "https://vk.com/wall-70091881_20555",
+        "changed": true
+      }
+    },
+    {
+      "lesson_id": "f6bd2180cfb736",
+      "post_id": 20555,
+      "url": "https://vk.com/wall-70091881_20555",
+      "published_at": 1797446820,
+      "edited_at": 0,
+      "before": {
+        "date": "2026-12-17",
+        "time": "18:40",
+        "end": "20:00",
+        "room": "3406",
+        "cancelled": null,
+        "subject": "Методика обучения истории",
+        "teacher": "Доц. И.А. Нидерман",
+        "kind": "Практика",
+        "previous_date": null,
+        "previous_time": null,
+        "previous_room": null,
+        "previous_teacher": null,
+        "change_url": null,
+        "changed": null
+      },
+      "after": {
+        "date": "2026-12-17",
+        "time": "18:40",
+        "end": "20:00",
+        "room": "3403",
+        "cancelled": null,
+        "subject": "Методика обучения истории",
+        "teacher": "Доц. И.А. Нидерман",
+        "kind": "Практика",
+        "previous_date": null,
+        "previous_time": null,
+        "previous_room": "3406",
+        "previous_teacher": null,
+        "change_url": "https://vk.com/wall-70091881_20555",
         "changed": true
       }
     }
@@ -2867,6 +2952,20 @@
       "lesson_ids": [],
       "reason": "Вложение или репост без подтверждённой группы",
       "retained": false
+    },
+    {
+      "post_id": 20555,
+      "url": "https://vk.com/wall-70091881_20555",
+      "published_at": 1797446820,
+      "edited_at": 0,
+      "source_state": "active",
+      "status": "applied",
+      "lesson_ids": [
+        "e4bd9dc7232983",
+        "f6bd2180cfb736"
+      ],
+      "reason": "",
+      "retained": false
     }
   ],
   "vk_retry_queue": [
@@ -2944,7 +3043,7 @@
     "excel_live": true,
     "vk_verified": true,
     "review_count": 38,
-    "applied_count": 1,
+    "applied_count": 2,
     "warning_count": 36,
     "error_count": 0
   }
