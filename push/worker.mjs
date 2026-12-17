@@ -1,6 +1,6 @@
 import {syncGroups,status} from './groups.mjs';
 import {paths,site,snapshot,changes,pack,stillCurrent,quietUntil} from './events.mjs';
-import {hash,subscription,send} from './crypto.mjs';
+import {hash,subscription,send,endpoint} from './crypto.mjs';
 import {tick} from './probe.mjs';
 const minute=60000,day=86400000;
 const sql=(env,q,...args)=>env.DB.prepare(q).bind(...args);
@@ -32,7 +32,7 @@ async function api(req,env){
  if(path==='/metrics'&&env.ADMIN&&req.headers.get('Authorization')==='Bearer '+env.ADMIN){
   const summary=await env.DB.batch([
    env.DB.prepare('SELECT grp,count(*) AS total FROM memberships GROUP BY grp'),
-   env.DB.prepare('SELECT name,val FROM monitor'),
+   env.DB.prepare("SELECT name,val FROM monitor WHERE name NOT GLOB 'gone:*'"),
    env.DB.prepare('SELECT state,count(*) AS total,sum(attempts) AS attempts FROM jobs GROUP BY state'),
    env.DB.prepare('SELECT grp,stamp FROM snapshots'),
    env.DB.prepare('SELECT grp,created,stamp,expiry,review FROM events ORDER BY created DESC LIMIT 20'),
@@ -86,7 +86,10 @@ async function api(req,env){
   const packet={title:'Проверка уведомлений · '+target,body:'Это тест. Расписание не изменилось.',
    tag:'mgpu-test',test:true,group:target,expiry:now+5*minute};
   const result=await send(env,JSON.parse(row.subscription),packet,300);
-  if([404,410].includes(result.status))await sql(env,'DELETE FROM subs WHERE id=?',row.id).run();
+  if([404,410].includes(result.status))await env.DB.batch([
+   sql(env,`INSERT INTO monitor(name,val) SELECT 'gone:'||owner,id||':'||? FROM subs WHERE id=? AND subscription=?
+    ON CONFLICT(name) DO UPDATE SET val=excluded.val`,now+90*day,row.id,row.subscription),
+   sql(env,'DELETE FROM subs WHERE id=? AND subscription=?',row.id,row.subscription)]);
   await log(env,'test_status',result.status);
   if([404,410].includes(result.status))return reply(200,{gone:true});
   return reply(result.status>=200&&result.status<300?200:502,{accepted:result.status>=200&&result.status<300});
@@ -97,9 +100,9 @@ async function api(req,env){
 export async function ingest(env,group,doc,now=Date.now()){
  const next=snapshot(doc,group,now);
  const old=await sql(env,'SELECT * FROM snapshots WHERE grp=?',group).first();
- if(old&&old.stamp>=next.stamp)return;
- // Keep the last confirmed baseline until a fresh publication arrives.
+ // A repeated stale document is not a successful freshness observation.
  if(now-next.stamp>3600000)throw Error('snapshot');
+ if(old&&old.stamp>=next.stamp)return;
  const revision=await hash(JSON.stringify([next.semester,next.rows,next.reviews]));
  const diff=old&&old.revision!==revision?changes(JSON.parse(old.payload),next,now):[];
  const statements=[sql(env,`INSERT INTO snapshots(grp,stamp,revision,payload) VALUES(?,?,?,?)
@@ -132,11 +135,23 @@ async function observe(env,group,stamp){
  if(stamp&&stamp!==doc.checked_at)throw Error('version');
  await ingest(env,group,doc);
 }
+// A bounded provider key; never put the device endpoint or credentials into monitor.
+function providerKey(sub){
+ try{
+  const host=endpoint(sub.endpoint).hostname;
+  if(host==='web.push.apple.com')return 'pause:apple';
+  if(host==='fcm.googleapis.com')return 'pause:google';
+  if(host==='updates.push.services.mozilla.com')return 'pause:mozilla';
+  return 'pause:microsoft';
+ }catch{return 'pause:unknown'}
+}
 export function outcome(status,attempt,retry,now){
  if(status>=200&&status<300)return ['accepted',now];
  if([404,410].includes(status))return ['gone',now];
- const seconds=/^\d+$/.test(retry||'')?Number(retry):0;
- const wait=Math.max(30000*2**attempt,seconds*1000,Date.parse(retry||'')-now||0);
+ const value=String(retry??'').trim();
+ // Retry-After is either delta-seconds or an HTTP date, never both.
+ const delay=/^\d+$/.test(value)?Number(value)*1000:Date.parse(value)-now;
+ const wait=Math.max(Math.min(15*minute,30000*2**Math.min(5,Math.max(0,attempt))),Number.isFinite(delay)?delay:0);
  if([401,403].includes(status))return ['ready',now+Math.max(wait,15*minute)];
  if(!status||[408,429].includes(status)||status>=500)return ['ready',now+wait];
  return ['rejected',now];
@@ -149,31 +164,43 @@ export async function deliver(env,{event,device},transport=send,now=Date.now()){
   LEFT JOIN subs s ON s.id=j.device LEFT JOIN memberships m ON m.owner=s.owner AND m.grp=e.grp WHERE j.event=? AND j.device=? AND j.state='queued'`,event,device).first();
  if(!row)return;
  const done=(state,due=now)=>sql(env,"UPDATE jobs SET state=?,due=? WHERE event=? AND device=? AND state='queued'",state,due,event,device).run();
- const pause=await sql(env,"SELECT val FROM monitor WHERE name='pause'").first();
- if(Number(pause?.val)>now)return done('ready',Number(pause.val));
  if(mode(env)!=='live'||row.grp!==row.target||row.since>=row.stamp||row.review||
     row.expiry<=now||row.payload&&!stillCurrent(JSON.parse(row.guard),JSON.parse(row.payload),row.revision))return done('obsolete');
+ let sub;
+ try{sub=JSON.parse(row.subscription)}catch{return done('rejected')}
+ const provider=providerKey(sub);
+ const pause=await sql(env,'SELECT val FROM monitor WHERE name=?',provider).first();
+ if(Number(pause?.val)>now)return Number(pause.val)>=row.expiry?done('exhausted'):done('ready',Number(pause.val));
  if(now-row.verifiedAt>3600000)return done('ready',now+5*minute);
  const packet={...JSON.parse(row.packet),event};
  if(row.quiet&&!packet.urgent&&quietUntil(now)>now)return done('ready',quietUntil(now));
  const lock=await sql(env,`UPDATE jobs SET state='sending',attempts=attempts+1,due=?
-  WHERE event=? AND device=? AND state='queued' AND EXISTS(
+  WHERE event=? AND device=? AND state='queued' AND attempts=? AND EXISTS(
    SELECT 1 FROM memberships m JOIN subs s USING(owner) JOIN snapshots p ON p.grp=m.grp
-   WHERE s.id=? AND s.pilot=0 AND m.grp=? AND m.since<? AND p.revision=?)`,now+2*minute,event,device,device,row.grp,row.stamp,row.revision).run();
+   WHERE s.id=? AND s.subscription=? AND s.pilot=0 AND m.grp=? AND m.since<? AND p.revision=?)`,now+2*minute,event,device,row.attempts,device,row.subscription,row.grp,row.stamp,row.revision).run();
  if(!lock.meta.changes)return;
  let result;
- try{result=await transport(env,JSON.parse(row.subscription),packet,(row.expiry-now)/1000)}
+ try{result=await transport(env,sub,packet,(row.expiry-now)/1000)}
  catch{result={status:0}}
  let [state,due]=outcome(result.status,row.attempts,result.retry,now);
- if(state==='ready'&&(row.attempts>=5||due>=row.expiry))state='exhausted';
- if(state==='gone')await sql(env,'DELETE FROM subs WHERE id=? AND subscription=?',device,row.subscription).run();
- if(result.status===401||result.status===403||result.status===429)await log(env,'pause',due);
- await sql(env,"UPDATE jobs SET state=?,due=? WHERE event=? AND device=? AND state='sending'",state,due,event,device).run();
+ // Transient failures remain eligible until expiry, with capped exponential backoff.
+ if(state==='ready'&&due>=row.expiry)state='exhausted';
+ const attempt=row.attempts+1;
+ if(state==='gone')await env.DB.batch([
+  sql(env,`INSERT INTO monitor(name,val) SELECT 'gone:'||owner,id||':'||? FROM subs
+   WHERE id=? AND subscription=? AND EXISTS(SELECT 1 FROM jobs WHERE event=? AND device=? AND state='sending' AND attempts=?)
+   ON CONFLICT(name) DO UPDATE SET val=excluded.val`,Date.now()+90*day,device,row.subscription,event,device,attempt),
+  sql(env,`DELETE FROM subs WHERE id=? AND subscription=? AND EXISTS(
+   SELECT 1 FROM jobs WHERE event=? AND device=? AND state='sending' AND attempts=?)`,
+   device,row.subscription,event,device,attempt)]);
+ if(result.status===401||result.status===403||result.status===429)await sql(env,`INSERT INTO monitor(name,val) VALUES(?,?)
+  ON CONFLICT(name) DO UPDATE SET val=excluded.val WHERE CAST(monitor.val AS INTEGER)<CAST(excluded.val AS INTEGER)`,provider,String(due)).run();
+ await sql(env,"UPDATE jobs SET state=?,due=? WHERE event=? AND device=? AND state='sending' AND attempts=?",state,due,event,device,attempt).run();
 }
 export async function drain(env,now=Date.now(),groups=[...paths.keys()]){
  if(mode(env)!=='live')return;
- const paused=await sql(env,"SELECT val FROM monitor WHERE name='pause'").first();
- if(Number(paused?.val)>now)return;
+ // Provider pauses are checked per device, so healthy providers keep draining.
+ if(!groups.length)return;
  const {results}=await sql(env,`UPDATE jobs SET state='queued',due=? WHERE rowid IN
   (SELECT rowid FROM jobs WHERE state IN ('ready','sending','queued') AND due<=?
     AND event IN (SELECT id FROM events WHERE grp IN (${groups.map(()=>'?').join(',')}))
@@ -196,13 +223,20 @@ async function scheduled(env,manual=false){
  if(good.length)await drain(env,now,good);
  if(new Date(now).getUTCMinutes()===0){
   await env.DB.batch([sql(env,'DELETE FROM subs WHERE renewed<?',now-90*day),
+   sql(env,"DELETE FROM monitor WHERE name GLOB 'gone:*' AND CAST(substr(val,45) AS INTEGER)<=?",now),
    sql(env,'DELETE FROM push_versions WHERE updated<? AND NOT EXISTS(SELECT 1 FROM subs WHERE subs.owner=push_versions.owner)',now-90*day),
    sql(env,'DELETE FROM jobs WHERE event IN (SELECT id FROM events WHERE expiry<?)',now-7*day),
    sql(env,'DELETE FROM events WHERE expiry<?',now-7*day)]);
  }
 }
 export default {
- async fetch(req,env){try{return await api(req,env)}catch{return new Response(null,{status:503})}},
+ async fetch(req,env){try{return await api(req,env)}catch{
+  const path=new URL(req.url).pathname;
+  console.warn('MGPU push API failure:', ['/config','/status','/sync','/subscribe','/remove','/poll','/metrics','/test'].includes(path)?path:'other');
+  return Response.json({error:'unavailable'},{status:503,headers:{
+   'Cache-Control':'no-store','Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Content-Type',
+   'Access-Control-Allow-Methods':'GET,POST,OPTIONS',Vary:'Origin','X-Content-Type-Options':'nosniff'}});
+ }},
  async scheduled(_,env){await scheduled(env)},
  async queue(batch,env){
   for(const msg of batch.messages){
