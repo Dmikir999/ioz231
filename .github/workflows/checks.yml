@@ -25,6 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -37,7 +38,9 @@ jobs:
       - name: Frontend syntax and domain tests
         run: |
           for file in docs/assets/*.mjs; do node --check "$file" || exit 1; done
-          node --test tests/frontend.test.mjs tests/month-overview.test.mjs tests/groups.test.mjs tests/group-snapshots.test.mjs tests/push.test.mjs
+          node --test tests/frontend.test.mjs tests/month-overview.test.mjs tests/groups.test.mjs tests/group-snapshots.test.mjs tests/push.test.mjs tests/pilot-proxy.test.mjs
+      - name: Isolated push queue load test (100–5000 devices)
+        run: node tests/push-load.mjs
       - name: Build site
         run: python -m scripts.build_site
       - name: Install pinned browser test runner
@@ -53,7 +56,7 @@ jobs:
           python -m http.server 8000 --directory _site > /tmp/ioz231-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
-          node tests/browser-smoke.mjs && node tests/group-browser.mjs && node tests/push-browser.mjs && node tests/push-closed.mjs && node tests/push-update.mjs
+          node tests/browser-smoke.mjs && node tests/group-browser.mjs && node tests/push-browser.mjs && node tests/push-closed.mjs && node tests/push-update.mjs && node tests/push-history.mjs
       - name: WebKit browser regression tests
         if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         env:
@@ -63,7 +66,7 @@ jobs:
           python -m http.server 8000 --directory _site > /tmp/ioz231-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
-          node tests/browser-smoke.mjs && node tests/group-browser.mjs && node tests/push-browser.mjs
+          node tests/browser-smoke.mjs && node tests/group-browser.mjs && node tests/push-browser.mjs && node tests/push-history.mjs
       - name: Upload visual evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -124,3 +127,93 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+
+  push-live-readonly:
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/push-integration-20261215') || (github.event_name == 'workflow_dispatch' && github.ref_name == 'fix/push-integration-20261215')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read-only production push API
+        run: node tests/push-live-readonly.mjs
+
+      - name: Independent Russian network probes (public GET only)
+        if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.sha == '2132e7f1b9c9f3b24aafe93737a748030d575d45'
+        continue-on-error: true
+        run: |
+          node --input-type=module <<'JS'
+          const api='https://check-host.net';
+          const target='https://mgpu-notify.mgpu-ioz231-dmikir999.workers.dev/config';
+          async function get(path){
+            const r=await fetch(api+path,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(10000)});
+            if(!r.ok)throw Error('Probe service HTTP '+r.status);
+            return r.json();
+          }
+          const {nodes}=await get('/nodes/hosts');
+          const selected=[],asns=new Set();
+          for(const [id,n] of Object.entries(nodes)){
+            if(n.location?.[0]!=='ru'||asns.has(n.asn))continue;
+            selected.push(id);asns.add(n.asn);
+            if(selected.length===5)break;
+          }
+          if(!selected.length)throw Error('No Russian probe available');
+          const control=Object.entries(nodes).find(([,n])=>n.location?.[0]==='de');
+          if(control)selected.push(control[0]);
+          const params=new URLSearchParams({host:target});
+          for(const id of selected)params.append('node',id);
+          const result=await get('/check-http?'+params);
+          console.log('Probe report:',result.permanent_link,JSON.stringify(result.nodes));
+          if(!result.request_id)throw Error('No probe ID');
+          let observations={};
+          for(let i=0;i<8;i++){
+            await new Promise(r=>setTimeout(r,5000));
+            observations=await get('/check-result/'+encodeURIComponent(result.request_id));
+            if(Object.keys(result.nodes).every(n=>observations[n]!=null))break;
+          }
+          console.log('HTTP observations:',JSON.stringify(observations));
+          console.log('Probe locations are provider-reported; HTTP GET does not prove residential/mobile or POST connectivity.');
+          JS
+
+      - name: Moscow and region ISP comparison (read-only, one-off)
+        if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.sha == '2132e7f1b9c9f3b24aafe93737a748030d575d45'
+        continue-on-error: true
+        run: |
+          node --input-type=module <<'JS'
+          const api='https://api.globalping.io/v1';
+          const cf='mgpu-notify.mgpu-ioz231-dmikir999.workers.dev';
+          async function call(path,body){
+            const r=await fetch(api+path,{method:body?'POST':'GET',headers:{'User-Agent':'MGPU-schedule-diagnostics/1.0',Accept:'application/json','Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(12000)});
+            if(!r.ok)throw Error('Globalping HTTP '+r.status+' '+(await r.text()).slice(0,400));
+            return r.json();
+          }
+          const suburbs=new Set(['balashikha','khimki','podolsk','mytishchi','korolyov','korolev','lyubertsy','krasnogorsk','odintsovo','domodedovo','pushkino','ivanteyevka','ivanteevka','shchyolkovo','shchelkovo','reutov','dolgoprudny','ramenskoye','zhukovsky','elektrostal','noginsk','sergiyev posad','kolomna','serpukhov','vidnoye','lobnya','dmitrov','dubna','orekhovo-zuyevo']);
+          const probes=(await call('/probes')).filter(p=>p.location.country==='RU'&&(p.location.city.toLowerCase()==='moscow'||suburbs.has(p.location.city.toLowerCase()))&&p.tags.includes('eyeball-network'));
+          console.log('Available regional ISP probes:',JSON.stringify(probes.map(p=>({city:p.location.city,asn:p.location.asn,network:p.location.network}))));
+          const unique=new Map();
+          for(const p of probes){const l=p.location;unique.set(l.city+'/'+l.asn,l)}
+          const selected=[...unique.values()].slice(0,20);
+          if(!selected.length)throw Error('No matching ISP probes online');
+          const locations=selected.map(l=>({country:'RU',city:l.city,asn:l.asn,tags:['eyeball-network'],limit:1}));
+          async function measure(target,path,locations){
+            const m=await call('/measurements',{type:'http',target,locations,measurementOptions:{protocol:'HTTPS',request:{method:'GET',path}}});
+            console.log('Measurement:',m.id,'probes',m.probesCount,'target',target);
+            let d;
+            for(let i=0;i<18;i++){
+              d=await call('/measurements/'+m.id);
+              if(d.status!=='in-progress')break;
+              await new Promise(r=>setTimeout(r,1500));
+            }
+            console.log('Regional results:',JSON.stringify({id:m.id,target,status:d.status,results:d.results.map(({probe,result})=>({city:probe.city,asn:probe.asn,network:probe.network,tags:probe.tags,status:result.status,http:result.statusCode??null,ms:result.timings?.total??null,configValid:target===cf&&result.statusCode===200?(()=>{try{const x=JSON.parse(result.rawBody);return x.mode==='live'&&x.protocol===2}catch{return false}})():null}))}));
+            return m.id;
+          }
+          const id=await measure(cf,'/config',locations);
+          await Promise.all([measure(cf,'/config',id),measure('functions.yandexcloud.net','/',id)]);
+          console.log('A response from Yandex hostname only verifies its HTTPS reachability, not a deployed function. Probes are provider-classified ISP networks, not actual phones.');
+          JS
