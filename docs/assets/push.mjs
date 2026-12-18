@@ -10,6 +10,10 @@ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='M
 const supported=isSecureContext&&'serviceWorker'in navigator&&'Notification'in window&&'PushManager'in window&&'indexedDB'in window;
 const lock=(name,fn)=>navigator.locks?navigator.locks.request('mgpu-'+name,fn):fn();
 const encode=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+const digest=async value=>encode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))));
+function fingerprint({endpoint,keys}){
+ return digest(JSON.stringify([endpoint,keys.p256dh,keys.auth]));
+}
 const read=()=>JSON.parse(localStorage.getItem(key));
 function save(s){
  const value=JSON.stringify(s);
@@ -137,28 +141,39 @@ export function setupPush(current,onOpen,refresh){
   // A freshly generated device capability cannot have any prior memberships.
   const server=s.fresh&&seq===1?{seq:0,groups:[]}:await request('status',{owner});
   if(read()?.seq!==seq)return;
-  // A prior successful registration that has since expired may still be cached by the browser.
-  if(sub&&!server.id&&s.registered&&!s.dirty){
+  // The provider may have rotated the subscription while the app was closed.
+  // Only discard a missing server record's endpoint if it is the one we last synced.
+  let subscription=sub?.toJSON();
+  let stamp=sub&&await fingerprint(subscription);
+  const expired=sub?.expirationTime!=null&&sub.expirationTime<=Date.now();
+  const gone=sub&&!server.id&&s.registered&&!s.dirty&&s.fingerprint===stamp;
+  const recovering=!sub||expired||gone;
+  if(recovering){
    verified=false;paint();
-   await sub.unsubscribe();sub=null;
-  }
-  if(!sub){
    const bytes=Uint8Array.from(atob(config.key.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
-   sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+   const options={userVisibleOnly:true,applicationServerKey:bytes};
+   const manager=reg.pushManager;
+   if(manager.permissionState&&await manager.permissionState(options)!=='granted')throw Error('permission');
+   if(read()?.seq!==seq||Notification.permission!=='granted')return;
+   if(sub&&!await sub.unsubscribe()&&await manager.getSubscription())throw Error('unsubscribe');
+   if(read()?.seq!==seq||Notification.permission!=='granted')return;
+   sub=await manager.subscribe(options);
+   subscription=sub.toJSON();
+   stamp=await fingerprint(subscription);
   }
-  if(read()?.seq!==seq)return;
-  const id=encode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint))));
+  if(read()?.seq!==seq||Notification.permission!=='granted')return;
+  const id=await digest(subscription.endpoint);
   const matches=server.id===id&&server.groups.length===groups.length&&groups.every(g=>server.groups.includes(g));
   if(!matches){
    await commit(seq,{confirmed:server.id===id?groups.filter(g=>server.groups.includes(g)):[]});
    paint();
   }
   const next=Math.max(seq,server.seq)+1;
-  if(!matches||s.dirty||!server.seq||Date.now()-server.renewed>=7*86400000||!!server.pilot!==(config.mode==='pilot')){
+  if(recovering||!matches||s.fingerprint!==stamp||s.dirty||!server.seq||Date.now()-server.renewed>=7*86400000||!!server.pilot!==(config.mode==='pilot')){
    if(!await commit(seq,{seq:next,fresh:false,dirty:true,pilot:config.mode==='pilot'}))return;
-   const ack=await request('sync',{owner,groups,seq:next,reset:s.reset||[],subscription:sub.toJSON()});
+   const ack=await request('sync',{owner,groups,seq:next,reset:s.reset||[],subscription});
    if(ack.id!==id||ack.seq!==next||ack.groups.length!==groups.length||!groups.every(g=>ack.groups.includes(g)))throw Error('ack');
-   if(!await commit(next,{registered:true,dirty:false,confirmed:groups,reset:[],since:ack.since}))return;
+   if(!await commit(next,{registered:true,fingerprint:stamp,dirty:false,confirmed:groups,reset:[],since:ack.since}))return;
   }else if(!await commit(seq,{registered:true,confirmed:groups,dirty:false,since:server.since}))return;
   for(const g of groups)optimistic.delete(g);
   lastCheck=Date.now();verified=true;
@@ -232,6 +247,10 @@ export function setupPush(current,onOpen,refresh){
   if(p.group===current()&&['open','refresh'].includes(p.type))refresh(p.stamp);
  });
  window.addEventListener('online',update);
+ window.addEventListener('pageshow',e=>{if(e.persisted)void update()});
+ window.addEventListener('focus',()=>{
+  if(!document.hidden&&!checking&&Date.now()-lastCheck>30000)void update();
+ });
  window.addEventListener('storage',e=>{if(e.key===key){verified=false;paint();if(!e.newValue||!JSON.parse(e.newValue).dirty)void update()}});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void update()});
  if(allowed)void update();

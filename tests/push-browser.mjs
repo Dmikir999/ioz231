@@ -32,8 +32,10 @@ try{
   }};
   Object.defineProperty(window,'Notification',{value:n});
   if(!window.PushManager)window.PushManager=class{};
-  const device={endpoint:sub.endpoint,toJSON:()=>sub,unsubscribe:async()=>{storage.removeItem('device');return true}};
-  const pushManager={getSubscription:async()=>storage.device?device:null,subscribe:async()=>{storage.device='yes';return device}};
+  window.sub=sub;
+  window.subscribeCalls=0;
+  const device={get expirationTime(){return window.expiry},endpoint:sub.endpoint,toJSON:()=>sub,unsubscribe:async()=>{storage.removeItem('device');return true}};
+  const pushManager={permissionState:async()=>window.pushPermission||n.permission,getSubscription:async()=>storage.device?device:null,subscribe:async()=>{window.subscribeCalls++;window.expiry=null;storage.device='yes';return device}};
   Object.defineProperty(navigator,'serviceWorker',{value:Object.assign(new EventTarget(),{ready:Promise.resolve({pushManager}),register:async()=>{}})});
   const fetchReal=window.fetch.bind(window);
   window.fetch=async(url,args)=>{
@@ -46,7 +48,7 @@ try{
  },{endpoint:'https://fcm.googleapis.com/fcm/send/isolated-test',keys:{auth:randomBytes(16).toString('base64url'),p256dh:createECDH('prime256v1').generateKeys().toString('base64url')}});
  const bell=g=>page.locator('[data-bell="'+g+'"]');
  const wait=(g,v)=>page.waitForFunction(([g,v])=>document.querySelector('[data-bell="'+g+'"]')?.getAttribute('aria-pressed')===v,[g,String(v)]);
- const open=()=>page.click('#groupToggle');
+ const open=async()=>{await page.waitForFunction(()=>document.querySelector('#activeGroup')?.textContent.trim().length>0);await page.click('#groupToggle')};
  const device=()=>page.evaluate(()=>!!localStorage.device);
  await page.goto(url);await open();
  assert.equal(await page.locator('[data-bell]').count(),3);
@@ -102,6 +104,47 @@ try{
  await page.evaluate(g=>navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'open',group:g,date:'2026-12-15',stamp:Date.now()}})),a);
  await page.waitForFunction(()=>document.querySelector('#activeGroup')?.textContent==='ИОЗ-231'&&sessionStorage['ioz231:selectedDate']==='2026-12-15');
  assert.deepEqual(groups(),[a]);
+ // Recover a lost local subscription even if the server still knows its URL.
+ await page.goto(url);await open();await wait(a,true);
+ const saved=()=>JSON.parse(db.prepare('SELECT subscription FROM subs').get().subscription);
+ const auth=randomBytes(16).toString('base64url');
+ await page.evaluate(value=>{
+  localStorage.removeItem('device');window.sub.keys.auth=value;
+  window.pushPermission='prompt';
+  dispatchEvent(new Event('online'));
+ },auth);
+ await page.waitForFunction(()=>document.querySelector('#groupStatus').textContent.includes('Повторим'));
+ assert.equal(await page.evaluate(()=>window.subscribeCalls),0);
+ await page.evaluate(()=>{window.pushPermission='granted';dispatchEvent(new Event('online'))});
+ await wait(a,true);
+ assert.equal(saved().keys.auth,auth);
+ assert.equal(await page.evaluate(()=>window.subscribeCalls),1);
+ // Rotation without changing endpoint, followed by expiration on a cached page.
+ const version=()=>page.evaluate(()=>JSON.parse(localStorage['mgpu:push:v2']).seq);
+ const synced=seq=>page.waitForFunction(previous=>{
+  const state=JSON.parse(localStorage['mgpu:push:v2']);
+  return state.seq>previous&&!state.dirty;
+ },seq);
+ const beforeRotation=await version();
+ const rotated=randomBytes(16).toString('base64url');
+ await page.evaluate(value=>{
+  window.sub.keys.auth=value;
+  navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'renew'}}));
+ },rotated);
+ await synced(beforeRotation);
+ assert.equal(saved().keys.auth,rotated);
+ await page.evaluate(()=>{window.expiry=Date.now()-1;dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))});
+ await page.waitForFunction(()=>window.subscribeCalls===2);
+ await wait(a,true);
+ assert.equal(await page.evaluate(()=>window.prompts),0);
+ // A rotated subscription must survive loss of the server record.
+ const beforeLoss=await version();
+ db.exec('DELETE FROM subs');
+ await page.evaluate(()=>{window.sub.keys.auth='A'.repeat(22);dispatchEvent(new Event('online'))});
+ await synced(beforeLoss);
+ assert.deepEqual(groups(),[a]);
+ assert.equal(saved().keys.auth,'A'.repeat(22));
+ assert.equal(await page.evaluate(()=>window.subscribeCalls),2);
  // A missing endpoint (provider 410) must be registered again without changing groups.
  db.exec('DELETE FROM subs');
  await page.goto(url);await open();await wait(a,true);
