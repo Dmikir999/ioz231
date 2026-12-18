@@ -28,7 +28,7 @@ function lesson({before:o,after:r,repeat},group){
  const changed=k=>!!o&&norm(o[k])!==norm(r[k]);
  const moved=changed('date'),time=changed('time'),room=changed('room'),format=changed('format')||!!o&&online(o)!==online(r);
  const test=type||exam(o||{}),who=scope(r);
- const first=day(r.date)+' в '+r.time+(who?' ('+who+')':'');
+ const first=day(r.date)+' в '+r.time;
  let title,info,rank=4;
  const details=[];
  if(r.cancelled){
@@ -40,10 +40,10 @@ function lesson({before:o,after:r,repeat},group){
  }else{
   if(moved){
    title='📅 '+(test?test+' перенесён':'Занятие перенесено');rank=1;
-   details.push('Перенесено с '+day(o.date)+' ('+o.time+')');
+   details.push((test||'Занятие')+' '+(test?'перенесён':'перенесено'));
   }else if(time||changed('end')){
    title=test?'⏰ '+test+' — новое время':'⏰ Изменилось время занятия';rank=1;
-   if(time)details.push('Начало перенесли с '+o.time+' на '+r.time);
+   if(time)details.push('Начало в '+r.time+' вместо '+o.time);
   }
   if(changed('end')&&(!time||!r.end||!o.end||duration(r)!==duration(o))){
    details.push(r.end?prior('Окончание в '+r.end,o.end):'Окончание уточняется');
@@ -65,11 +65,12 @@ function lesson({before:o,after:r,repeat},group){
   }
   if(changed('subject')){
    title??='🔄 Замена предмета';
-   details.push('Заменили предмет «'+compact(o.subject,48)+'»');
+   details.push('Вместо «'+compact(o.subject,48)+'»');
   }
   if(changed('teacher')){
    title??='👤 Замена преподавателя';
-   details.push(r.teacher?'Теперь ведёт '+compact(r.teacher,36)+(o.teacher?'\nРаньше — '+compact(o.teacher,36):''):'Преподаватель уточняется');
+   details.push(r.teacher?'Занятие ведёт '+compact(r.teacher,36):'Преподаватель уточняется');
+   if(o.teacher&&r.teacher)details.push('Раньше — '+compact(o.teacher,36));
   }
   if(changed('kind')){
    title??=test?'📝 Изменение аттестации':'🔄 Изменился вид занятия';
@@ -83,8 +84,17 @@ function lesson({before:o,after:r,repeat},group){
  const icon=title.split(' ')[0];
  if(r.cancelled)details.push(test?test+' отменён':'Занятие отменено');
  if(!details.length)details.push(online(r)?place(r):'Проверьте изменения в расписании');
- if(title.startsWith('⚠️'))details.unshift('Аудитория снова изменилась');
- const body=icon+' '+first+' — '+heading+'\n'+details.map(line=>/[.!?…]$/.test(line)?line:line+'.').join(' ');
+ let action=details.shift();
+ let context=first+' — '+heading;
+ if(title.startsWith('⚠️'))action='Снова смена аудитории: '+action.replace(/^Аудитория /,'');
+ if(title==='🔄 Замена предмета'){
+  action='Замена предмета';
+  details.unshift('Вместо «'+compact(o.subject,48)+'»');
+ }
+ if(moved&&!r.cancelled&&o&&!o.cancelled)details.unshift('Раньше — '+day(o.date)+' в '+o.time);
+ if(time&&!moved&&!r.cancelled&&!o.cancelled)context=day(r.date)+' — '+heading;
+ if(who)action=r.parallel&&!r.subgroup&&action.startsWith('Занятие ')?action.replace(/^Занятие /,'Параллельное занятие '):who+'. '+action;
+ const body=[icon+' '+action,context,...details].join('\n');
  const brief=r.cancelled?'отмена: '+name:!o||o.cancelled?info:changed('subject')&&!moved&&!time?name+' (замена)':info+', '+name;
  return {title,body,rank,summary:shortTime(r)+' — '+compact(brief,60)};
 }
@@ -102,18 +112,18 @@ function impact(records,rows,group){
   const r=records[0].after;
   if(records.length===1&&first&&!exam(r)){
    if(r.time<first.time&&r.time===all[0].time)
-    return {title:'❌ Первая пара отменена',body:'❌ '+header+' в '+r.time+' — '+compact(r.subject)+'\nПервая пара отменена. Начало занятий в '+first.time+'.'};
+    return {title:'❌ Первая пара отменена',body:'❌ Первая пара отменена\n'+header+' в '+r.time+' — '+compact(r.subject)+'\nНачало занятий в '+first.time+'.'};
    if(r.time>last.time&&last.end&&last.end<=r.time&&r.time===all.at(-1).time)
-    return {title:'❌ Последняя пара отменена',body:'❌ '+header+' в '+r.time+' — '+compact(r.subject)+'\nПоследняя пара отменена. Занятия до '+last.end+'.'};
+    return {title:'❌ Последняя пара отменена',body:'❌ Последняя пара отменена\n'+header+' в '+r.time+' — '+compact(r.subject)+'\nЗанятия до '+last.end+'.'};
    const prev=live.filter(v=>v.time<r.time).at(-1),next=live.find(v=>v.time>r.time);
    if(prev?.end&&next&&prev.end<=r.time&&prev.end<next.time)
-    return {title:'❌ Пара отменена',body:'❌ '+header+' в '+r.time+' — '+compact(r.subject)+'\nПара отменена. Окно с '+prev.end+' до '+next.time+'.'};
+    return {title:'❌ Пара отменена',body:'❌ Пара отменена\n'+header+' в '+r.time+' — '+compact(r.subject)+'\nОкно с '+prev.end+' до '+next.time+'.'};
   }
  }
  if(live.length>1&&live.every(online)&&all.length===live.length&&records.every(({before:o,after:r})=>o&&!online(o)&&online(r)&&!r.cancelled&&o.time===r.time&&o.date===r.date&&o.subject===r.subject&&o.teacher===r.teacher&&o.end===r.end&&!exam(r)))
   return {title:'💻 Все занятия онлайн',body:'💻 '+header+' все занятия онлайн.\nНачало в '+first.time+(last.end?', окончание в '+last.end:'')+'.'};
  if(records.length===1&&!records[0].before&&first?.id===records[0].after.id&&live.length>1&&!exam(first)&&first.time<live[1].time)
-  return {title:'➕ Занятия начнутся раньше',body:'➕ '+header+' в '+first.time+' — '+compact(first.subject)+'\nЗанятия начнутся раньше. '+place(first)+'.'};
+  return {title:'➕ Занятия начнутся раньше',body:'➕ Занятия начнутся раньше\n'+header+' в '+first.time+' — '+compact(first.subject)+'\n'+place(first)};
 }
 export function render(records,group,rows){
  const details=records.map(record=>lesson(record,group));

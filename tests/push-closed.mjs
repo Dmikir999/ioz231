@@ -58,7 +58,7 @@ try{
  await send({...change.packet,event:change.id});
  for(let i=0;i<40&&(await shown()).length<2;i++)await observer.waitForTimeout(100);
  assert.deepEqual(await sw.evaluate(()=>self.last),{
-  title:'ИОЗ-231',body:'📍 Завтра в 14:10 — Педагогика\nАудитория 412 вместо 305.'
+  title:'ИОЗ-231',body:'📍 Аудитория 412 вместо 305\nЗавтра в 14:10 — Педагогика'
  });
  console.log('Chromium closed tab: local synthetic push, duplicate and foreign group passed');
 }finally{await ctx.close()}

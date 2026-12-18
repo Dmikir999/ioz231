@@ -121,7 +121,9 @@ self.addEventListener('push',event=>{
   }
  }
  // Moscow civil day at delivery, not when the provider accepted the packet.
- const prefix=p.layout===2?p.body.split(' ')[0]+' ':'';
+ const firstBreak=p.body.indexOf('\n');
+ const prefix=p.layout!==2?'':p.body.startsWith(p.body.split(' ')[0]+' '+p.dayLabel)?
+  p.body.split(' ')[0]+' ':p.body.slice(0,firstBreak+1);
  if(p.dayLabel&&p.body.startsWith(prefix+p.dayLabel)){
   const localDay=offset=>new Date(now+10800000+offset*86400000).toISOString().slice(0,10);
   const label=p.date===localDay(0)?'Сегодня':p.date===localDay(1)?'Завтра':null;
