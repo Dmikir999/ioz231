@@ -94,6 +94,15 @@ self.addEventListener('push',event=>{
  if(!p||!['ИОЗ-231','ИОЗ-232','ИЯЗ-231'].includes(p.group)||p.review||!await subscribed(p.group,p)||
     !Number.isFinite(p.expiry)||p.expiry<=Date.now()||typeof p.title!=='string'||typeof p.body!=='string'||
     !p.test&&!/^20\d\d-\d\d-\d\d$/.test(p.date))return;
+ if(Array.isArray(p.parts)){
+  const now=Date.now(),live=p.parts.filter(part=>Array.isArray(part)&&part[0]>now);
+  if(!live.length)return;
+  if(live.length<p.parts.length){
+   const [,title,body]=live[0];
+   p.title=(live.length===1?title:'Изменений в расписании: '+live.length)+' · '+p.group;
+   p.body=live.length===1?body:title+'. '+body+' Остальные изменения — в расписании.';
+  }
+ }
  const dedup=p.event&&Number.isSafeInteger(p.stamp)&&/^[\w-]{43}$/.test(p.tag);
  const slot='receipt/'+p.tag;
  if(dedup&&await pushState(slot)>=p.stamp)return;
