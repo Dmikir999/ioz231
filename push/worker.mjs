@@ -83,7 +83,7 @@ async function api(req,env){
   if(!row)return reply(429);
   const target=(await sql(env,'SELECT grp FROM memberships WHERE owner=? ORDER BY grp LIMIT 1',owner).first())?.grp;
   if(!target)return reply(404);
-  const packet={title:'Проверка уведомлений · '+target,body:'Это тест. Расписание не изменилось.',
+  const packet={title:'🔔 Проверка уведомлений · '+target,body:'Это тест. Расписание не изменилось.',
    tag:'mgpu-test',test:true,group:target,expiry:now+5*minute};
   const result=await send(env,JSON.parse(row.subscription),packet,300);
   if([404,410].includes(result.status))await sql(env,'DELETE FROM subs WHERE id=?',row.id).run();
@@ -101,7 +101,17 @@ export async function ingest(env,group,doc,now=Date.now()){
  // Keep the last confirmed baseline until a fresh publication arrives.
  if(now-next.stamp>3600000)throw Error('snapshot');
  const revision=await hash(JSON.stringify([next.semester,next.rows,next.reviews]));
- const diff=old&&old.revision!==revision?changes(JSON.parse(old.payload),next,now):[];
+ // Keep room history outside the revision so an unchanged poll cannot generate an event.
+ const prev=old&&JSON.parse(old.payload);
+ const diff=prev&&old.revision!==revision?changes(prev,next,now):[];
+ if(prev?.semester===next.semester){
+  const prior=new Map(prev.rows.map(r=>[r.id,r]));
+  const known=new Set(prev.rooms);
+  next.rooms=next.rows.filter(r=>{
+   const o=prior.get(r.id);
+   return o&&o.subject===r.subject&&o.date===r.date&&(known.has(r.id)||o.room!==r.room);
+  }).map(r=>r.id);
+ }
  const statements=[sql(env,`INSERT INTO snapshots(grp,stamp,revision,payload) VALUES(?,?,?,?)
   ON CONFLICT(grp) DO UPDATE SET stamp=excluded.stamp,revision=excluded.revision,payload=excluded.payload
   WHERE snapshots.stamp=? AND snapshots.stamp<excluded.stamp`,group,next.stamp,revision,JSON.stringify(next),old?.stamp??-1)];
