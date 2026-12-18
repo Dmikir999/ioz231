@@ -325,10 +325,7 @@ setInterval(()=>{if(!document.hidden){updateCalendarToday();backgroundCheck()}},
 const initialBuild=document.querySelector('meta[name="app-build"]')?.content;
 const refresh=createRefresh({ $, load, saveSelectedDate, initialBuild });
 $('refresh').onclick=()=>refresh.startRefresh(window.scrollY<=1,true);
-// Temporarily pause the public push feature; isolated loopback tests stay enabled.
-const PUBLIC_PUSH_ENABLED=false;
-const pushEnabled=PUBLIC_PUSH_ENABLED||(location.hostname==='127.0.0.1'&&deepLink.get('push-test')==='1');
-const push=pushEnabled?setupPush(()=>activeGroup,openPushDate,checkPublication):null;
+const push=setupPush(()=>activeGroup,openPushDate,checkPublication);
 const groupPicker=createGroupPicker({$,push,getGroup:()=>activeGroup,onOpen:()=>{push?.onOpen();setViewMenu(false);setSubjectStripOpen(false);},choose:async group=>{
  if(group===activeGroup&&usableSchedule(schedule,group)){saveGroup(group);return}
  if(refresh.isBusy())throw Error('Refresh in progress');
@@ -349,17 +346,6 @@ const groupPicker=createGroupPicker({$,push,getGroup:()=>activeGroup,onOpen:()=>
  $('refresh').disabled=false;$('refresh').removeAttribute('aria-busy');$('refreshLabel').textContent='Обновить';
  $('refreshStatus').textContent='Выбрана группа '+group;
 }});
-// Preserve navigation from already delivered notifications while push sync is paused.
-if(!pushEnabled)navigator.serviceWorker?.addEventListener('message',event=>{
- const p=event.data;
- if(p?.type!=='open'||!groupInfo(p.group)||!/^20\d{2}-\d{2}-\d{2}$/.test(p.date)||iso(date(p.date))!==p.date)return;
- if(p.group!==activeGroup||groupPicker.isOpen()){
-  const url=new URL('./',location.href);
-  url.search=new URLSearchParams({group:p.group,day:p.date,published:p.stamp});
-  location.assign(url);return;
- }
- openPushDate(p.date);checkPublication(p.stamp);
-});
 function openPushDate(value){
  if(/^20\d{2}-\d{2}-\d{2}$/.test(value)&&iso(date(value))===value){
   calendarSubject=null;selectDate(value);render();

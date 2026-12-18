@@ -38,8 +38,8 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
   assert.equal(await page.locator('#groupBack').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
  };
  await assertOpeningFocus();
- assert.equal(await page.locator('[data-bell]').count(),0);
- assert.equal(await page.locator('#groupList > button[data-group]').count(),3);
+ assert.equal(await page.locator('#groupList [data-bell]:visible').count(),3);
+ assert.equal(await page.locator('#groupList .group-row > button[data-group]').count(),3);
  assert.equal(await page.locator('#groupBack').isVisible(),false);
  assert.equal(await page.locator('.group-selected-label').count(),0);
  if(capture)await page.screenshot({path:capture+'/'+name+'-group-picker.png',animations:'disabled'});
@@ -66,6 +66,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
  assert.equal(await hint.isVisible(),false);
  await page.locator('#groupToggle').click();
  await dialog.waitFor({state:'visible'});
+ assert.deepEqual(await page.locator('#groupList [data-bell]:visible').evaluateAll(nodes=>nodes.map(b=>b.dataset.bell)),groups);
  const selected=page.locator('#groupList [aria-current=true]');
  assert.equal(await selected.getAttribute('data-group'),groups[1]);
  assert.equal(await selected.locator('.group-selected-label').textContent(),'Выбрано');
@@ -147,7 +148,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n]
  if(capture)await page.screenshot({path:capture+'/'+name+'-desktop-group.png',animations:'disabled'});
  await page.locator('#groupBack').click();await dialog.waitFor({state:'hidden'});
  console.log(name+' desktop filter and return alignment passed at '+desktopWidths.join(', '));
- assert.deepEqual(pushRequests,[],'Paused push must not contact the push API');
+ assert.deepEqual(pushRequests,[],'Local preview must not contact the push API');
  assert.deepEqual(analyticsRequests,[],'Yandex Metrika must not be loaded');
  assert.deepEqual(errors,[]);
  console.log(name+' group switching passed ('+(real?'real':'synthetic')+' snapshots)');
