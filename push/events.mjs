@@ -68,7 +68,7 @@ export function changes(prev,next,now){
  if(missing.length||bulk&&!dayWide){
   const relevant=[...missing,...added,...pairs.flat()].filter(r=>active(r,now)).sort((a,b)=>at(a)-at(b));
   if(!relevant.length)return [];
-  return [{title:'📋 Расписание обновлено',body:day(relevant[0].date)+' · '+next.group+'\nПроверьте изменения с этой даты.',
+  return [{title:'📋 Расписание обновлено',body:'📋 '+day(relevant[0].date)+' — расписание изменилось.\nПроверьте занятия в приложении.',
    date:relevant[0].date,urgent:at(relevant[0])-now<86400000,expiry:Math.min(Math.max(...relevant.map(end)),now+86400000),
    guards:[],key:'summary'}];
  }
@@ -106,17 +106,16 @@ export async function currentPacket(guard,snap,packet,now){
  return message(item,packet.group,packet.stamp);
 }
 async function message(item,group,stamp){
- const {title,body,date,urgent,expiry,review,key,parts}=item;
+ const {body,date,urgent,expiry,review,key,parts}=item;
  const tag=await hash(group+'|'+key);
- const packet={stamp,title,body,group,date,urgent,expiry,tag,review,dayLabel:day(date)};
+ const packet={stamp,title:group,layout:2,body,group,date,urgent,expiry,tag,review,dayLabel:day(date)};
  // Leave room for event id and encryption. Older SWs still understand the first three fields.
  const size=()=>new TextEncoder().encode(JSON.stringify(packet)).length;
  if(parts?.length>1){
-  packet.parts=parts;
-  if(size()>3400)packet.parts=parts.map(([until,label,text,line,rank])=>[until,label,text.split('\n')[0]+'\n'+line,line,rank]);
-  if(size()>3400)packet.parts=parts.map(([until,label,,line,rank])=>[until,label,line,line,rank]);
-  if(size()>3400)packet.parts=parts.map(([until,label,,line])=>[until,label,line]);
-  if(size()>3400)packet.parts=parts.map(([until,label,,line])=>[until,label,line.slice(0,5)+' — см. расписание']);
+  packet.parts=parts.map(([until,,text,line,rank])=>[until,group,text,line,rank]);
+  if(size()>3400)packet.parts=parts.map(([until,,text,line,rank])=>[until,group,text.split(' ')[0]+' '+day(date)+'\n'+line,line,rank]);
+  if(size()>3400)packet.parts=packet.parts.map(([until,,text])=>[until,group,text]);
+  if(size()>3400)packet.parts=parts.map(([until,,,line])=>[until,group,'📋 '+day(date)+' в '+line.slice(0,5)+' — проверьте расписание.']);
  }
  return packet;
 }

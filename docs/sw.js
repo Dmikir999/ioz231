@@ -100,7 +100,14 @@ self.addEventListener('push',event=>{
   if(!live.length)return;
   if(live.length<p.parts.length){
    const [,title,body]=live[0];
-   if(!p.dayLabel){
+   if(p.layout===2){
+    if(live.length===1)p.body=body;
+    else{
+     const lines=live.sort((a,b)=>a[4]-b[4]).slice(0,3).map(v=>v[3]||v[2]).sort();
+     if(live.length>3)lines.push('Ещё '+(live.length-3)+' в расписании');
+     p.body=['📋 '+p.dayLabel+'. Изменений: '+live.length,...lines].join('\n');
+    }
+   }else if(!p.dayLabel){
     p.title=(live.length===1?title:'Изменений в расписании: '+live.length)+' · '+p.group;
     p.body=live.length===1?body:title+'. '+body+' Остальные изменения — в расписании.';
    }else if(live.length===1){
@@ -114,15 +121,19 @@ self.addEventListener('push',event=>{
   }
  }
  // Moscow civil day at delivery, not when the provider accepted the packet.
- if(p.dayLabel&&p.body.startsWith(p.dayLabel)){
+ const prefix=p.layout===2?p.body.split(' ')[0]+' ':'';
+ if(p.dayLabel&&p.body.startsWith(prefix+p.dayLabel)){
   const localDay=offset=>new Date(now+10800000+offset*86400000).toISOString().slice(0,10);
   const label=p.date===localDay(0)?'Сегодня':p.date===localDay(1)?'Завтра':null;
-  if(label)p.body=label+p.body.slice(p.dayLabel.length);
+  if(label)p.body=prefix+label+p.body.slice(prefix.length+p.dayLabel.length);
  }
  const dedup=p.event&&Number.isSafeInteger(p.stamp)&&/^[\w-]{43}$/.test(p.tag);
  const slot='receipt/'+p.tag;
  if(dedup&&await pushState(slot)>=p.stamp)return;
- await self.registration.showNotification(p.title,{body:p.body,tag:p.tag,data:{group:p.group,date:p.date,stamp:p.stamp,expiry:p.expiry,review:p.review}});
+ if(p.title!==p.group){
+  p.body=p.title.replace(' · '+p.group,'')+'\n'+p.body.replace(' · '+p.group,'');
+ }
+ await self.registration.showNotification(p.group,{body:p.body,tag:p.tag,data:{group:p.group,date:p.date,stamp:p.stamp,expiry:p.expiry,review:p.review}});
  if(dedup)await pushState(slot,p.stamp);
  for(const c of await scheduleWindows())c.postMessage({type:'refresh',group:p.group,stamp:p.stamp});
  });

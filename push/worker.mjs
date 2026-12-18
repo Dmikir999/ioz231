@@ -83,7 +83,7 @@ async function api(req,env){
   if(!row)return reply(429);
   const target=(await sql(env,'SELECT grp FROM memberships WHERE owner=? ORDER BY grp LIMIT 1',owner).first())?.grp;
   if(!target)return reply(404);
-  const packet={title:'🔔 Проверка уведомлений · '+target,body:'Это тест. Расписание не изменилось.',
+  const packet={title:target,body:'🔔 Проверка уведомлений. Расписание не изменилось.',
    tag:'mgpu-test',test:true,group:target,expiry:now+5*minute};
   const result=await send(env,JSON.parse(row.subscription),packet,300);
   if([404,410].includes(result.status))await sql(env,'DELETE FROM subs WHERE id=?',row.id).run();
