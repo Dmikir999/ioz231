@@ -258,7 +258,7 @@ for(const index of [0,1])test('pending batch keeps the other change after correc
  await publish(now+1000);
  for(const job of queue.reverse())await send(job,now+1000);
  assert.equal(sent.length,2);
- assert.equal(sent[0].title,'⚠️ Повторная смена аудитории');
+ assert.equal(sent[0].title,group);assert.match(sent[0].body,/^⚠️ Снова смена аудитории/);
  assert.match(sent[0].body,/303 вместо/);
  assert.match(sent[1].body,index===0?/202 вместо 201/:/102 вместо 101/);
  assert.notEqual(sent[0].tag,sent[1].tag);
@@ -298,7 +298,8 @@ test('offline SW displays only the surviving lesson from a provider-held packet'
  const push=()=>listeners.push({data:{json:()=>({...sent[0],event:null})},waitUntil:x=>x});
  await push();clock+=1800000;await push();clock=sent[0].expiry;await push();
  assert.equal(shown.length,2);
- assert.match(shown[0][0],/: 2/);assert.match(shown[1][0],/Смена аудитории/);
+ assert.deepEqual(shown.map(x=>x[0]),[group,group]);
+ assert.match(shown[0][1],/^📋 Сегодня.*: 2/);assert.match(shown[1][1],/^📍 Аудитория 202 вместо 201\nСегодня/);
  assert.match(shown[1][1],/202 вместо 201/);
 });
 
@@ -315,13 +316,13 @@ for(const [field,value,emoji] of [
  ['cancelled',true,'❌'],['time','14:20','⏰'],['date','2026-01-03','📅'],
  ['room','412','📍'],['subject','Психология','🔄'],['teacher','Иванова А. В.','👤'],
  ['format','онлайн','💻'],['kind','Экзамен','📝']
-])test('one leading symbol and group on line one: '+field,async()=>{
+])test('group only in title and leading emoji in body: '+field,async()=>{
  const [item]=delta({[field]:value});
  const {packet}=await pack(item,{group,stamp:now},'rev');
- assert.ok(packet.title.startsWith(emoji+' '));
+ assert.ok(packet.body.startsWith(emoji+' '));
  assert.equal((packet.title+packet.body).match(/\p{Extended_Pictographic}/gu).length,1);
- assert.ok(packet.title.length<=32);
- assert.ok(packet.body.split('\n')[0].includes(group));
+ assert.equal(packet.title,group);
+ assert.ok(!packet.body.includes(group));
  assert.ok(packet.body.length<=120);
 });
 test('explicit campus only, unknown location and repeat labels',()=>{
@@ -381,7 +382,37 @@ test('Moscow midnight changes the displayed day without changing navigation or o
  const {packet}=await pack(delta({room:'412'})[0],{group,stamp:now},'rev');
  const emit=p=>listeners.push({data:{json:()=>({...p})},waitUntil:x=>x});
  await emit(packet);clock+=1000;await emit(packet);await emit({...packet,dayLabel:null});
- assert.match(shown[0].body,/^Завтра в 14:10/);assert.match(shown[1].body,/^Сегодня в 14:10/);
+ assert.match(shown[0].body,/^📍 Аудитория 412 вместо 101\nЗавтра в 14:10/);assert.match(shown[1].body,/^📍 Аудитория 412 вместо 101\nСегодня в 14:10/);
  assert.equal(shown[2].body,packet.body);
  assert.ok(shown.every(x=>x.data.date==='2026-01-02'));
+});
+test('home screen and tab use the same app name',()=>{
+ for(const file of ['manifest.webmanifest','manifest.json']){
+  const manifest=JSON.parse(readFileSync('docs/'+file));
+  assert.equal(manifest.name,'Расписание МГПУ');
+  assert.equal(manifest.short_name,manifest.name);
+  assert.equal(manifest.start_url,'./index.html');
+ }
+ const html=readFileSync('docs/index.html','utf8');
+ assert.match(html,/<title>Расписание МГПУ<\/title>/);
+ assert.match(html,/apple-mobile-web-app-title" content="Расписание МГПУ"/);
+});
+test('all groups use the event group as the sole title even in summaries',async()=>{
+ for(const grp of paths.keys()){
+  const rows=lessons();
+  const a={group:grp,semester:'s',stamp:now-1,rows};
+  const b={...a,stamp:now,rows:rows.map(r=>({...r,room:'412'}))};
+  const {packet}=await pack(changes(a,b,now)[0],b,'rev');
+  assert.equal(packet.title,grp);
+  assert.ok(packet.parts.every(([,title,body])=>title===grp&&!body.includes(grp)));
+  assert.doesNotMatch(packet.body,/ИОЗ-|ИЯЗ-|from /);
+ }
+});
+test('the first line answers what changed even when the subject is long',async()=>{
+ const [r]=lessons(),before={...r,subject:'Методика преподавания истории и обществознания в средней школе'};
+ for(const [patch,lead] of [[{room:'412'},'📍 Аудитория 412 вместо 101'],[{cancelled:true},'❌ Занятие отменено'],[{format:'онлайн'},'💻 Занятие пройдёт онлайн'],[{time:'09:10'},'⏰ Начало в 09:10 вместо 09:00']]){
+  const {packet}=await pack(edits([before],[{...before,...patch}])[0],{group,stamp:now},'rev');
+  const [action,context]=packet.body.split('\n');
+  assert.equal(action,lead);assert.match(context,/2 января.*Методика/);
+ }
 });

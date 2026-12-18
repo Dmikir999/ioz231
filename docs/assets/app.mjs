@@ -28,7 +28,7 @@ const linkedGroup=groupInfo(deepLink.get('group'))?.id;
 if(linkedGroup&&/^20\d{2}-\d{2}-\d{2}$/.test(deepLink.get('day')))saveGroup(linkedGroup);
 const savedGroup=readGroup();
 let activeGroup=savedGroup||DEFAULT_GROUP;
-function setGroupLabel(){ $('activeGroup').textContent=activeGroup;document.title='Расписание '+activeGroup+' · МГПУ';$('groupToggle').setAttribute('aria-label','Сменить группу. Текущая группа: '+activeGroup); }
+function setGroupLabel(){ $('activeGroup').textContent=activeGroup;$('groupToggle').setAttribute('aria-label','Сменить группу. Текущая группа: '+activeGroup); }
 setGroupLabel();
 let selected=readSavedDate(),schedule=null,expanded=false,viewMonth=selected.slice(0,7)+'-01',calendarSubject=null;
 let index = indexSchedule(schedule);
