@@ -1,6 +1,7 @@
 // DevTools injects a synthetic push locally. No provider, keys or subscribers.
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
+import {day} from '../push/copy.mjs';
 import {changes,pack} from '../push/events.mjs';
 if(process.env.BROWSER_ENGINE==='webkit')process.exit(0);
 const ctx=await chromium.launchPersistentContext('',{permissions:['notifications']});
@@ -58,7 +59,7 @@ try{
  await send({...change.packet,event:change.id});
  for(let i=0;i<40&&(await shown()).length<2;i++)await observer.waitForTimeout(100);
  assert.deepEqual(await sw.evaluate(()=>self.last),{
-  title:'ИОЗ-231',body:'📍 Аудитория 412 вместо 305\nЗавтра в 14:10 — Педагогика'
+  title:'ИОЗ-231',body:'📍 Смена аудитории\n'+day(date)+', IV пара, 14:10\nПедагогика\nАуд. 305 → 412'
  });
  console.log('Chromium closed tab: local synthetic push, duplicate and foreign group passed');
 }finally{await ctx.close()}

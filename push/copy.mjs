@@ -1,4 +1,4 @@
-// Absolute dates remain readable on older clients. The SW localizes at display time.
+// Use the scheduled calendar date even when the device receives a delayed push.
 const calendar=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'});
 export function day(date){
  const label=calendar.format(new Date(date+'T12:00Z'));
@@ -18,87 +18,49 @@ const compact=(value,limit=52)=>{
 const online=r=>/^(онлайн|дистанционно|дистанционный|дистант|online|дот)$/i.test(r.format||r.room);
 const scope=r=>r.subgroup?'Подгруппа '+compact(r.subgroup.replace(/^подгруппа\s*/i,''),18):r.parallel?'Параллельное занятие':'';
 const campus=r=>r.building||r.room.match(/(?:корпус|корп\.)\s*([\dа-яa-z-]+)/i)?.[1];
-const place=r=>online(r)?'Занятие пройдёт онлайн':r.room?(/^(ауд|корп)/i.test(r.room)?'':'Аудитория ')+compact(r.room,35):'Аудитория уточняется';
+const names={'14:10':'IV','14:20':'IV','15:40':'V','17:10':'VI','18:40':'VII','20:10':'VIII'};
+const when=r=>day(r.date)+', '+(names[r.time]?names[r.time]+' пара, ':'')+r.time;
+const subject=r=>(/экзамен|зач[ёе]т|консультаци/i.test(r.kind)?r.kind+'. ':'')+compact(r.subject,100);
 const exam=r=>/экзамен/i.test(r.kind)?'Экзамен':/зач[её]т/i.test(r.kind)?'Зачёт':'';
-
-const shortTime=r=>r.time+(scope(r)?' · '+scope(r):'');
-const prior=(a,b)=>a+(b?' вместо '+compact(b,35):'');
-function lesson({before:o,after:r,repeat},group){
- const name=compact(r.subject),type=exam(r);
+const place=r=>online(r)?'Онлайн':r.room?'Ауд. '+compact(r.room,35):'Аудитория уточняется';
+function lesson({before:o,after:r,repeat}){
  const changed=k=>!!o&&norm(o[k])!==norm(r[k]);
- const moved=changed('date'),time=changed('time'),room=changed('room'),format=changed('format')||!!o&&online(o)!==online(r);
- const test=type||exam(o||{}),who=scope(r);
- const first=day(r.date)+' в '+r.time;
- let title,info,rank=4;
- const details=[];
- if(r.cancelled){
-  title=test?'❌ '+test+' отменён':'❌ Занятие отменено';info=name+' — отмена';rank=0;
- }else if(!o||o.cancelled){
-  title=o?(type?'✅ '+type+' состоится':'✅ Отменённая пара состоится'):type?'📝 '+type+' добавлен':'➕ Добавлена новая пара';
-  info=(o?'Состоится: ':'Добавлено: ')+name;
-  details.push(o?'Отменённое занятие состоится':'Добавлено занятие',place(r));if(r.teacher)details.push('Ведёт '+compact(r.teacher,32));rank=2;
+ const moved=changed('date')||changed('time');
+ const type=exam(r)||exam(o||{}),who=scope(r);
+ const details=[],labels=[];
+ let rank=4;
+ const add=(label,n)=>{labels.push(label);rank=Math.min(rank,n)};
+ if(r.cancelled)add(type?'❌ '+type+' отменён':'❌ Занятие отменено',0);
+ else if(!o){
+  add(type?'📝 '+type+' добавлен':'➕ Дополнительное занятие',2);
+  if(r.room||online(r))details.push(place(r));
  }else{
-  if(moved){
-   title='📅 '+(test?test+' перенесён':'Занятие перенесено');rank=1;
-   details.push((test||'Занятие')+' '+(test?'перенесён':'перенесено'));
-  }else if(time||changed('end')){
-   title=test?'⏰ '+test+' — новое время':'⏰ Изменилось время занятия';rank=1;
-   if(time)details.push('Начало в '+r.time+' вместо '+o.time);
+  if(o.cancelled)add(o.change&&!r.change?'✅ Уточнение расписания':'✅ Занятие восстановлено',2);
+  if(moved)add(o.previous_date===r.date&&o.previous_time===r.time?'⚠️ Уточнение переноса':
+   changed('date')?(type?'📅 '+type+' перенесён':'📅 Перенос занятия'):'⏰ Изменение времени',1);
+  if(changed('format')&&online(r))add('💻 Смена формата',2);
+  for(const [key,label,prefix] of [
+   ['building','🏫 Смена корпуса','Корпус '],
+   ['room',campus(o)&&campus(r)&&norm(campus(o))!==norm(campus(r))?'🏫 Смена корпуса':
+    !r.room?'📍 Аудитория уточняется':repeat?'⚠️ Повторная смена аудитории':'📍 Смена аудитории','Ауд. '],
+   ['teacher','👤 Замена преподавателя',''],['subject','🔄 Замена дисциплины',''],
+   ['format','💻 Смена формата',''],['kind',type?'📝 Изменение занятия':'🔄 Изменение занятия',''],
+   ['end','⏰ Изменение времени','Окончание ']
+  ]){
+   if(!changed(key)||(key==='end'&&moved)||(key==='room'&&online(r)&&changed('format')))continue;
+   add(label,['room','building','format'].includes(key)?2:3);
+   if(key!=='subject')details.push(prefix+(compact(o[key],42)||'—')+' → '+(compact(r[key],42)||'уточняется'));
   }
-  if(changed('end')&&(!time||!r.end||!o.end||duration(r)!==duration(o))){
-   details.push(r.end?prior('Окончание в '+r.end,o.end):'Окончание уточняется');
-  }
-  if(format){
-   title??=online(r)?'💻 Занятие онлайн':/^(очно|очный)$/i.test(r.format)?'🏫 Очное занятие':'🔄 Смена формата';
-   details.push(online(r)?'Занятие пройдёт онлайн':r.format?'Формат занятия — '+compact(r.format,25):'Формат уточняется');
-   rank=Math.min(rank,2);
-  }
-  if(changed('building')&&!online(r)){
-   title??=campus(o)&&campus(r)?'🏫 Смена корпуса':'🏫 Корпус уточнён';
-   details.push(r.building?prior('Корпус '+compact(r.building,24),o.building):'Корпус уточняется');
-  }
-  if(room&&!online(r)){
-   const building=campus(o)&&campus(r)&&norm(campus(o))!==norm(campus(r));
-   title??=building?'🏫 Смена корпуса':!r.room?'📍 Аудитория уточняется':!o.room?'📍 Назначена аудитория':repeat?'⚠️ Повторная смена аудитории':'📍 Смена аудитории';
-   details.push(r.room?prior(place(r),online(o)?'':o.room):'Аудитория уточняется');
-   rank=Math.min(rank,2);
-  }
-  if(changed('subject')){
-   title??='🔄 Замена предмета';
-   details.push('Вместо «'+compact(o.subject,48)+'»');
-  }
-  if(changed('teacher')){
-   title??='👤 Замена преподавателя';
-   details.push(r.teacher?'Занятие ведёт '+compact(r.teacher,36):'Преподаватель уточняется');
-   if(o.teacher&&r.teacher)details.push('Раньше — '+compact(o.teacher,36));
-  }
-  if(changed('kind')){
-   title??=test?'📝 Изменение аттестации':'🔄 Изменился вид занятия';
-   details.push(r.kind?'Новый вид занятия — '+compact(r.kind,25):'Вид занятия уточняется');
-  }
-  if(!room&&!online(r)&&(moved||changed('subject')||format||changed('building')))details.push(place(r));
-  info=moved?'перенос с '+day(o.date).toLowerCase():!r.room&&room&&!online(r)?'аудитория уточняется':details[0]||(online(r)?'онлайн':'изменение');
+  if((moved||changed('subject'))&&r.room&&r.room===o.room)details.push(place(r));
  }
- title??=online(r)?'💻 Занятие онлайн':'🔄 Изменение занятия';
- const heading=type?type+' «'+name+'»':name;
- const icon=title.split(' ')[0];
- if(r.cancelled)details.push(test?test+' отменён':'Занятие отменено');
- if(!details.length)details.push(online(r)?place(r):'Проверьте изменения в расписании');
- let action=details.shift();
- let context=first+' — '+heading;
- if(title.startsWith('⚠️'))action='Снова смена аудитории: '+action.replace(/^Аудитория /,'');
- if(title==='🔄 Замена предмета'){
-  action='Замена предмета';
-  details.unshift('Вместо «'+compact(o.subject,48)+'»');
- }
- if(moved&&!r.cancelled&&o&&!o.cancelled)details.unshift('Раньше — '+day(o.date)+' в '+o.time);
- if(time&&!moved&&!r.cancelled&&!o.cancelled)context=day(r.date)+' — '+heading;
- if(who)action=r.parallel&&!r.subgroup&&action.startsWith('Занятие ')?action.replace(/^Занятие /,'Параллельное занятие '):who+'. '+action;
- const body=[icon+' '+action,context,...details].join('\n');
- const brief=r.cancelled?'отмена: '+name:!o||o.cancelled?info:changed('subject')&&!moved&&!time?name+' (замена)':info+', '+name;
- return {title,body,rank,summary:shortTime(r)+' — '+compact(brief,60)};
+ const title=labels[0]||'🔄 Изменение занятия';
+ const heading=title+(who?' · '+who:'');
+ const time=moved&&!r.cancelled?when(o)+' → '+when(r):when(r);
+ const line=(changed('subject')&&!r.cancelled?compact(o.subject,60)+' → ':'')+subject(r);
+ const body=[heading,time,line,...details].join('\n');
+ const brief=r.cancelled?'отмена: '+r.subject:moved?time:details[0]||title.slice(title.indexOf(' ')+1)+' — '+line;
+ return {title,body,rank,summary:r.time+(who?' · '+who:'')+' — '+compact(brief,60)};
 }
-function duration(r){const minutes=s=>Number(s.slice(0,2))*60+Number(s.slice(3));return minutes(r.end)-minutes(r.time)}
 function impact(records,rows,group){
  if(!rows)return;
  const date=records[0].after.date;
