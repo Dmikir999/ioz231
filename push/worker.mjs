@@ -1,5 +1,5 @@
 import {syncGroups,status} from './groups.mjs';
-import {paths,site,snapshot,changes,pack,stillCurrent,quietUntil} from './events.mjs';
+import {paths,site,snapshot,changes,pack,currentPacket,quietUntil} from './events.mjs';
 import {hash,subscription,send} from './crypto.mjs';
 import {tick} from './probe.mjs';
 const minute=60000,day=86400000;
@@ -152,9 +152,12 @@ export async function deliver(env,{event,device},transport=send,now=Date.now()){
  const pause=await sql(env,"SELECT val FROM monitor WHERE name='pause'").first();
  if(Number(pause?.val)>now)return done('ready',Number(pause.val));
  if(mode(env)!=='live'||row.grp!==row.target||row.since>=row.stamp||row.review||
-    row.expiry<=now||row.payload&&!stillCurrent(JSON.parse(row.guard),JSON.parse(row.payload),row.revision))return done('obsolete');
+    row.expiry<=now)return done('obsolete');
  if(now-row.verifiedAt>3600000)return done('ready',now+5*minute);
- const packet={...JSON.parse(row.packet),event};
+ const snap=row.payload?{...JSON.parse(row.payload),revision:row.revision}:null;
+ const packet=await currentPacket(JSON.parse(row.guard),snap,JSON.parse(row.packet),now);
+ if(!packet)return done('obsolete');
+ packet.event=event;
  if(row.quiet&&!packet.urgent&&quietUntil(now)>now)return done('ready',quietUntil(now));
  const lock=await sql(env,`UPDATE jobs SET state='sending',attempts=attempts+1,due=?
   WHERE event=? AND device=? AND state='queued' AND EXISTS(
@@ -162,10 +165,10 @@ export async function deliver(env,{event,device},transport=send,now=Date.now()){
    WHERE s.id=? AND s.pilot=0 AND m.grp=? AND m.since<? AND p.revision=?)`,now+2*minute,event,device,device,row.grp,row.stamp,row.revision).run();
  if(!lock.meta.changes)return;
  let result;
- try{result=await transport(env,JSON.parse(row.subscription),packet,(row.expiry-now)/1000)}
+ try{result=await transport(env,JSON.parse(row.subscription),packet,(packet.expiry-now)/1000)}
  catch{result={status:0}}
  let [state,due]=outcome(result.status,row.attempts,result.retry,now);
- if(state==='ready'&&(row.attempts>=5||due>=row.expiry))state='exhausted';
+ if(state==='ready'&&(row.attempts>=5||due>=packet.expiry))state='exhausted';
  if(state==='gone')await sql(env,'DELETE FROM subs WHERE id=? AND subscription=?',device,row.subscription).run();
  if(result.status===401||result.status===403||result.status===429)await log(env,'pause',due);
  await sql(env,"UPDATE jobs SET state=?,due=? WHERE event=? AND device=? AND state='sending'",state,due,event,device).run();

@@ -84,7 +84,7 @@ export function changes(prev,next,now){
   if(!active(r,now))return;
   if(r.cancelled&&old?.cancelled)return;
   const times=[r,old].filter(v=>v&&active(v,now));
-  const deadline=Math.min(...times.map(end));
+  const deadline=end(r);
   items.push({title:info[0],body:info[1],date:r.date,expiry:Math.min(deadline,now+86400000),
    urgent:times.some(v=>at(v)-now<86400000||/экзамен|зач[ёе]т/i.test(v.kind)),key:old?.id||r.id,guard:signature(r),before:old,after:r});
  }
@@ -95,25 +95,68 @@ export function changes(prev,next,now){
   const relevant=[...missing,...added,...pairs.flat()].filter(r=>active(r,now)).sort((a,b)=>at(a)-at(b));
   if(!relevant.length)return [];
   return [{title:'Расписание обновлено',body:'Проверьте актуальные занятия начиная с '+day(relevant[0].date)+'.',
-   date:relevant[0].date,urgent:at(relevant[0])-now<86400000,expiry:Math.min(end(relevant[0]),now+86400000),
+   date:relevant[0].date,urgent:at(relevant[0])-now<86400000,expiry:Math.min(Math.max(...relevant.map(end)),now+86400000),
    guards:[],key:'summary'}];
  }
- for(const r of added)if(!r.cancelled)add(r,null,['Дополнительное занятие',when(r)+'\n'+subject(r)+(r.room?'. Ауд. '+r.room:'')]);
+ for(const r of added)if(!r.cancelled)add(r,null,detail({after:r}));
  items.sort((a,b)=>a.expiry-b.expiry||a.date.localeCompare(b.date));
  const results=[];
  for(const date of new Set(items.map(x=>x.date))){
   const sameDay=items.filter(x=>x.date===date);
-  const first=sameDay[0];
-  results.push({...first,records:sameDay.map(({before,after})=>({before,after})),guards:sameDay.map(x=>x.guard),urgent:sameDay.some(x=>x.urgent),
-   ...(sameDay.length>1?{title:'Изменений в расписании: '+sameDay.length,body:first.title+'. '+first.body+' Остальные изменения — в расписании.'}:{})});
+  results.push(bundle(sameDay));
  }
  return results;
 }
+function bundle(items){
+ const first=items[0];
+ const guards=items.map(x=>x.guard),records=items.map(({before,after,expiry})=>({before,after,expiry}));
+ if(items.length===1)return {...first,guards,records};
+ // A correction of the first lesson must not replace the rest via Web Push Topic or SW tag.
+ return {...first,key:'batch:'+JSON.stringify(items.map(x=>x.key).sort()),
+  expiry:Math.max(...items.map(x=>x.expiry)),urgent:items.some(x=>x.urgent),
+  title:'Изменений в расписании: '+items.length,
+  body:first.title+'. '+first.body+' Остальные изменения — в расписании.',
+  guards,records};
+}
+function detail({before,after}){
+ return before?describe(before,after):['Дополнительное занятие',when(after)+'\n'+subject(after)+(after.room?'. Ауд. '+after.room:'')];
+}
+// Recheck each lesson on every attempt, including retries with the same revision.
+export async function currentPacket(guard,snap,packet,now){
+ if(!snap&&!packet.parts?.some(([expiry])=>expiry<=now))return packet;
+ if(!guard.records?.length)return stillCurrent(guard,snap,snap.revision)?packet:null;
+ const values=snap&&new Set(snap.rows.map(signature));
+ const items=[];
+ for(const record of guard.records){
+  const {before,after,expiry=packet.expiry}=record;
+  if(expiry<=now||values&&!values.has(signature(after)))continue;
+  const [title,body]=detail(record);
+  items.push({before,after,expiry,title,body,date:after.date,key:before?.id||after.id,guard:signature(after),
+   urgent:[before,after].some(r=>r&&active(r,now)&&(at(r)-now<86400000||/экзамен|зач[ёе]т/i.test(r.kind)))});
+ }
+ if(!items.length)return null;
+ const item=bundle(items);
+ return message(item,packet.group,packet.stamp);
+}
+async function message(item,group,stamp){
+ const {title,body,date,urgent,expiry,review,key,records}=item;
+ const tag=await hash(group+'|'+key);
+ const packet={stamp,title:title+' · '+group,body:body.slice(0,390),group,date,urgent,expiry,tag,review};
+ // The provider may retain the encrypted message until the last lesson ends.
+ if(records?.length>1){
+  packet.parts=records.map(r=>{
+   const [label,text]=detail(r);
+   return [r.expiry,label,text.slice(0,130)];
+  });
+  if(new TextEncoder().encode(JSON.stringify(packet)).length>3400)
+   packet.parts=records.map(r=>[r.expiry,'Изменение занятия',when(r.after)]);
+ }
+ return packet;
+}
 export async function pack(item,next,revision){
- const {title,body,date,urgent,expiry,review,version,guards,key}=item;
- const tag=await hash(next.group+'|'+key);
- return {id:await hash(JSON.stringify([tag,revision,next.stamp])),guard:{revision,guards,review,version,records:item.records},
-  packet:{stamp:next.stamp,title:title+' · '+next.group,body:body.slice(0,390),group:next.group,date,urgent,expiry,tag,review}};
+ const packet=await message(item,next.group,next.stamp);
+ return {id:await hash(JSON.stringify([packet.tag,revision,next.stamp])),
+  guard:{revision,guards:item.guards,review:item.review,version:item.version,records:item.records},packet};
 }
 export function stillCurrent(guard,snap,revision){
  if(guard.review)return false;

@@ -231,3 +231,72 @@ test('Apple Web Push omits Topic for diagnostics and changes, other providers re
   }
  }
 });
+
+async function pendingPair(){
+ const {db,env,api,queue}=setup();
+ await api('sync',{groups:[group],seq:1});
+ db.exec('UPDATE memberships SET since=1');
+ const d=doc();
+ Object.assign(d.entries[0],{date:'2026-01-01',time:'13:00',end:'13:30'});
+ d.entries.push({...d.entries[0],id:'b',time:'16:00',end:'17:30',room:'201'});
+ await ingest(env,group,d,now);
+ async function publish(t){
+  d.checked_at=new Date(t).toISOString();
+  await ingest(env,group,d,t);await drain(env,t);
+ }
+ d.entries[0].room='102';d.entries[1].room='202';
+ await publish(now);
+ const sent=[];
+ const send=(job,t,status=201)=>deliver(env,job,(_env,_sub,p,ttl)=>{
+  sent.push({...p,ttl});return {status};
+ },t);
+ return {d,queue,publish,send,sent};
+}
+for(const index of [0,1])test('pending batch keeps the other change after correction '+index,async()=>{
+ const {d,queue,publish,send,sent}=await pendingPair();
+ d.entries[index].room='303';
+ await publish(now+1000);
+ for(const job of queue.reverse())await send(job,now+1000);
+ assert.equal(sent.length,2);
+ assert.match(sent[0].body,/→ 303/);
+ assert.match(sent[1].body,index===0?/201 → 202/:/101 → 102/);
+ assert.notEqual(sent[0].tag,sent[1].tag);
+ assert.equal(sent[1].ttl,index===0?16199:1799);
+});
+test('retry at the first deadline keeps only the afternoon lesson',async()=>{
+ const {queue,send,sent,publish}=await pendingPair();
+ await send(queue[0],now,503);
+ assert.equal(sent[0].ttl,16200);
+ assert.equal(sent[0].parts.length,2);
+ await publish(now+1800000);
+ await send(queue[1],now+1800000);
+ assert.equal(sent[1].ttl,14400);
+ assert.match(sent[1].body,/201 → 202/);
+ assert.doesNotMatch(sent[1].body,/102/);
+ assert.equal(sent[1].parts,undefined);
+});
+test('no delivery after last deadline or full replacement',async()=>{
+ for(const expired of [true,false]){
+  const {queue,send,sent,publish,d}=await pendingPair();
+  const t=now+(expired?16200000:1000);
+  if(!expired)for(const r of d.entries)r.room='404';
+  await publish(t);await send(queue[0],t);
+  assert.equal(sent.length,0);
+ }
+});
+test('offline SW displays only the surviving lesson from a provider-held packet',async()=>{
+ const {queue,send,sent}=await pendingPair();
+ await send(queue[0],now);
+ const {runInNewContext}=await import('node:vm');
+ const listeners={},shown=[];
+ const self={registration:{scope:'https://dmikir999.github.io/ioz231/',showNotification:(title,args)=>shown.push([title,args.body])},
+  clients:{matchAll:()=>[]},addEventListener:(type,fn)=>listeners[type]=fn};
+ const caches={open:()=>({match:()=>new Response(group)})};
+ let clock=now;
+ runInNewContext(readFileSync('docs/sw.js','utf8'),{self,caches,URL,__SHELL__:[],Date:{now:()=>clock}});
+ const push=()=>listeners.push({data:{json:()=>({...sent[0],event:null})},waitUntil:x=>x});
+ await push();clock+=1800000;await push();clock=sent[0].expiry;await push();
+ assert.equal(shown.length,2);
+ assert.match(shown[0][0],/: 2/);assert.match(shown[1][0],/Смена аудитории/);
+ assert.match(shown[1][1],/201 → 202/);
+});
