@@ -120,15 +120,6 @@ self.addEventListener('push',event=>{
    }
   }
  }
- // Moscow civil day at delivery, not when the provider accepted the packet.
- const firstBreak=p.body.indexOf('\n');
- const prefix=p.layout!==2?'':p.body.startsWith(p.body.split(' ')[0]+' '+p.dayLabel)?
-  p.body.split(' ')[0]+' ':p.body.slice(0,firstBreak+1);
- if(p.dayLabel&&p.body.startsWith(prefix+p.dayLabel)){
-  const localDay=offset=>new Date(now+10800000+offset*86400000).toISOString().slice(0,10);
-  const label=p.date===localDay(0)?'Сегодня':p.date===localDay(1)?'Завтра':null;
-  if(label)p.body=prefix+label+p.body.slice(prefix.length+p.dayLabel.length);
- }
  const dedup=p.event&&Number.isSafeInteger(p.stamp)&&/^[\w-]{43}$/.test(p.tag);
  const slot='receipt/'+p.tag;
  if(dedup&&await pushState(slot)>=p.stamp)return;

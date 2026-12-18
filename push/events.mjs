@@ -108,10 +108,11 @@ export async function currentPacket(guard,snap,packet,now){
 async function message(item,group,stamp){
  const {body,date,urgent,expiry,review,key,parts}=item;
  const tag=await hash(group+'|'+key);
- const packet={stamp,title:group,layout:2,body,group,date,urgent,expiry,tag,review,dayLabel:day(date)};
+ const packet={stamp,title:group,layout:2,body,group,date,urgent,expiry,tag,review};
  // Leave room for event id and encryption. Older SWs still understand the first three fields.
  const size=()=>new TextEncoder().encode(JSON.stringify(packet)).length;
  if(parts?.length>1){
+  packet.dayLabel=day(date);
   packet.parts=parts.map(([until,,text,line,rank])=>[until,group,text,line,rank]);
   if(size()>3400)packet.parts=parts.map(([until,,text,line,rank])=>[until,group,text.split(' ')[0]+' '+day(date)+'\n'+line,line,rank]);
   if(size()>3400)packet.parts=packet.parts.map(([until,,text])=>[until,group,text]);
