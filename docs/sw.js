@@ -94,14 +94,30 @@ self.addEventListener('push',event=>{
  if(!p||!['ИОЗ-231','ИОЗ-232','ИЯЗ-231'].includes(p.group)||p.review||!await subscribed(p.group,p)||
     !Number.isFinite(p.expiry)||p.expiry<=Date.now()||typeof p.title!=='string'||typeof p.body!=='string'||
     !p.test&&!/^20\d\d-\d\d-\d\d$/.test(p.date))return;
+ const now=Date.now();
  if(Array.isArray(p.parts)){
-  const now=Date.now(),live=p.parts.filter(part=>Array.isArray(part)&&part[0]>now);
+  const live=p.parts.filter(part=>Array.isArray(part)&&part[0]>now);
   if(!live.length)return;
   if(live.length<p.parts.length){
    const [,title,body]=live[0];
-   p.title=(live.length===1?title:'Изменений в расписании: '+live.length)+' · '+p.group;
-   p.body=live.length===1?body:title+'. '+body+' Остальные изменения — в расписании.';
+   if(!p.dayLabel){
+    p.title=(live.length===1?title:'Изменений в расписании: '+live.length)+' · '+p.group;
+    p.body=live.length===1?body:title+'. '+body+' Остальные изменения — в расписании.';
+   }else if(live.length===1){
+    p.title=title;p.body=body.startsWith(p.dayLabel)?body:p.dayLabel+' · '+p.group+'\n'+body;
+   }else{
+    const lines=live.sort((a,b)=>a[4]-b[4]).slice(0,3).map(v=>v[3]||v[2]).sort();
+    if(live.length>3)lines.push('Ещё '+(live.length-3)+' в расписании');
+    p.title='📋 Изменений в расписании: '+live.length;
+    p.body=[p.dayLabel+' · '+p.group,...lines].join('\n');
+   }
   }
+ }
+ // Moscow civil day at delivery, not when the provider accepted the packet.
+ if(p.dayLabel&&p.body.startsWith(p.dayLabel)){
+  const localDay=offset=>new Date(now+10800000+offset*86400000).toISOString().slice(0,10);
+  const label=p.date===localDay(0)?'Сегодня':p.date===localDay(1)?'Завтра':null;
+  if(label)p.body=label+p.body.slice(p.dayLabel.length);
  }
  const dedup=p.event&&Number.isSafeInteger(p.stamp)&&/^[\w-]{43}$/.test(p.tag);
  const slot='receipt/'+p.tag;

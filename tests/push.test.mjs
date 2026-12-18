@@ -18,9 +18,9 @@ function delta(patch,grp=group){
  return changes(old,snapshot(d,grp,now),now);
 }
 for(const grp of paths.keys())for(const [field,value,label] of [
- ['cancelled',true,'отменено'],['date','2026-01-03','Перенос'],['time','14:20','времени'],
- ['room','102','аудитории'],['subject','Язык','дисциплины'],['teacher','Б','преподавателя'],
- ['format','онлайн','формата'],['end','15:25','времени']]){
+ ['cancelled',true,'отменено'],['date','2026-01-03','перенесено'],['time','14:20','время'],
+ ['room','102','аудитории'],['subject','Язык','предмета'],['teacher','Б','преподавателя'],
+ ['format','онлайн','онлайн'],['end','15:25','время']]){
  test(grp+' '+field,()=>assert.ok(delta({[field]:value},grp)[0].title.includes(label)));
 }
 test('semantic changes, merged fields and no technical churn',()=>{
@@ -40,7 +40,7 @@ test('baseline, partial, wrong group, expired, bulk, semester, stale queue',asyn
  assert.equal(stillCurrent(guard,b,'v'),true);
  const extra={...b.rows[0],subgroup:'2',id:'y'};
  assert.match(changes(a,{...a,stamp:now,rows:[...a.rows,extra]},now)[0].body,/Подгруппа 2/);
- for(const rows of [[],Array(7).fill(extra)])assert.equal(changes(a,{...b,rows},now)[0].title,'Расписание обновлено');
+ for(const rows of [[],Array(7).fill(extra)])assert.equal(changes(a,{...b,rows},now)[0].title,'📋 Расписание обновлено');
 });
 test('night boundary Moscow, retry and expiry',()=>{
  assert.equal(quietUntil(Date.parse('2026-12-31T20:00Z')),Date.parse('2027-01-01T05:00Z'));
@@ -181,7 +181,7 @@ test('fresh corrections after a long outage preserve the baseline and supersede 
  await ingest(env,group,d,later+1000);await drain(env,later+1000);
  const sent=[];
  for(const job of queue)await deliver(env,job,(_env,_sub,p)=>{sent.push(p.body);return {status:201}},later+1000);
- assert.equal(sent.length,1);assert.match(sent[0],/222 → 333/);
+ assert.equal(sent.length,1);assert.match(sent[0],/333 вместо 222/);
 });
 test('distinct dates open distinct days and same-day changes are grouped',()=>{
  const d=doc(),a=snapshot(d,group,now);
@@ -258,8 +258,9 @@ for(const index of [0,1])test('pending batch keeps the other change after correc
  await publish(now+1000);
  for(const job of queue.reverse())await send(job,now+1000);
  assert.equal(sent.length,2);
- assert.match(sent[0].body,/→ 303/);
- assert.match(sent[1].body,index===0?/201 → 202/:/101 → 102/);
+ assert.equal(sent[0].title,'⚠️ Повторная смена аудитории');
+ assert.match(sent[0].body,/303 вместо/);
+ assert.match(sent[1].body,index===0?/202 вместо 201/:/102 вместо 101/);
  assert.notEqual(sent[0].tag,sent[1].tag);
  assert.equal(sent[1].ttl,index===0?16199:1799);
 });
@@ -271,7 +272,7 @@ test('retry at the first deadline keeps only the afternoon lesson',async()=>{
  await publish(now+1800000);
  await send(queue[1],now+1800000);
  assert.equal(sent[1].ttl,14400);
- assert.match(sent[1].body,/201 → 202/);
+ assert.match(sent[1].body,/202 вместо 201/);
  assert.doesNotMatch(sent[1].body,/102/);
  assert.equal(sent[1].parts,undefined);
 });
@@ -293,10 +294,94 @@ test('offline SW displays only the surviving lesson from a provider-held packet'
   clients:{matchAll:()=>[]},addEventListener:(type,fn)=>listeners[type]=fn};
  const caches={open:()=>({match:()=>new Response(group)})};
  let clock=now;
- runInNewContext(readFileSync('docs/sw.js','utf8'),{self,caches,URL,__SHELL__:[],Date:{now:()=>clock}});
+ runInNewContext(readFileSync('docs/sw.js','utf8'),{self,caches,URL,__SHELL__:[],Date:class extends Date{static now(){return clock}}});
  const push=()=>listeners.push({data:{json:()=>({...sent[0],event:null})},waitUntil:x=>x});
  await push();clock+=1800000;await push();clock=sent[0].expiry;await push();
  assert.equal(shown.length,2);
  assert.match(shown[0][0],/: 2/);assert.match(shown[1][0],/Смена аудитории/);
- assert.match(shown[1][1],/201 → 202/);
+ assert.match(shown[1][1],/202 вместо 201/);
+});
+
+function lessons(count=3){
+ const r=snapshot(doc(),group,now).rows[0];
+ return Array.from({length:count},(_,i)=>({...r,id:'lesson'+i,subject:'Предмет '+(i+1),
+  time:String(i+9).padStart(2,'0')+':00',end:String(i+9).padStart(2,'0')+':50'}));
+}
+function edits(rows,updated){
+ const a={group,semester:'s',stamp:now-1,rows};
+ return changes(a,{...a,stamp:now,rows:updated},now);
+}
+for(const [field,value,emoji] of [
+ ['cancelled',true,'❌'],['time','14:20','⏰'],['date','2026-01-03','📅'],
+ ['room','412','📍'],['subject','Психология','🔄'],['teacher','Иванова А. В.','👤'],
+ ['format','онлайн','💻'],['kind','Экзамен','📝']
+])test('one leading symbol and group on line one: '+field,async()=>{
+ const [item]=delta({[field]:value});
+ const {packet}=await pack(item,{group,stamp:now},'rev');
+ assert.ok(packet.title.startsWith(emoji+' '));
+ assert.equal((packet.title+packet.body).match(/\p{Extended_Pictographic}/gu).length,1);
+ assert.ok(packet.title.length<=32);
+ assert.ok(packet.body.split('\n')[0].includes(group));
+ assert.ok(packet.body.length<=120);
+});
+test('explicit campus only, unknown location and repeat labels',()=>{
+ const [r]=lessons();
+ assert.equal(edits([{...r,building:'1'}],[{...r,building:'2'}])[0].title,'🏫 Смена корпуса');
+ assert.equal(delta({room:'3410'})[0].title,'📍 Смена аудитории');
+ assert.match(delta({room:''})[0].title,/аудитория уточняется/i);
+ assert.match(edits([{...r,previous_room:'001'}],[{...r,room:'202'}])[0].title,/^⚠️/);
+});
+test('exam, restoration, new first lesson and cancellation take priority',()=>{
+ const [a,b,c]=lessons(),e={...a,kind:'Экзамен'};
+ assert.equal(edits([e],[{...e,room:'405',cancelled:true}])[0].title,'❌ Экзамен отменён');
+ assert.equal(edits([e],[{...e,date:'2026-01-05'}])[0].title,'📅 Экзамен перенесён');
+ assert.match(edits([{...a,cancelled:true}],[a])[0].title,/^✅/);
+ assert.equal(edits([b,c],[a,b,c])[0].title,'➕ Занятия начнутся раньше');
+ assert.equal(edits([a],[a,b])[0].title,'➕ Добавлена новая пара');
+});
+test('first, last, window, whole day and remote transitions use verified rows',()=>{
+ const rows=lessons();
+ for(const [index,text] of [[0,'Начало занятий в 10:00'],[1,'Окно с 09:50 до 11:00'],[2,'Занятия до 10:50']]){
+  const [item]=edits(rows,rows.map((r,i)=>i===index?{...r,cancelled:true}:r));
+  assert.ok(item.body.includes(text));
+ }
+ assert.equal(edits(rows,rows.map(r=>({...r,cancelled:true})))[0].title,'❌ Все занятия отменены');
+ assert.equal(edits(rows,rows.map(r=>({...r,format:'онлайн'})))[0].title,'💻 Все занятия онлайн');
+ for(const patch of [{parallel:true},{subgroup:'2'},{uncertain:true}]){
+  const before=rows.map(r=>({...r,...patch}));
+  const [item]=edits(before,before.map((r,i)=>i?r:{...r,cancelled:true}));
+  assert.doesNotMatch(item.body,/Начало занятий/);
+  if(patch.subgroup)assert.match(item.body.split('\n')[0],/Подгруппа 2/);
+ }
+});
+test('summary prioritizes cancellation, limits lines and retains group and dates',()=>{
+ const rows=lessons(5);
+ const [item]=edits(rows,rows.map((r,i)=>i===4?{...r,cancelled:true}:{...r,room:'202'}));
+ assert.match(item.title,/^📋.*5/);assert.match(item.body,/13:00 — отмена/);
+ assert.match(item.body,/Ещё 2/);assert.equal(item.body.split('\n').length,5);
+});
+test('long words, merged edits and large packets stay readable and fit encrypted limit',async()=>{
+ const rows=lessons(5).map(r=>({...r,subject:'Методика преподавания истории и обществознания в средней школе',teacher:'А'.repeat(90)}));
+ const [single]=edits(rows,[{...rows[0],room:'305',teacher:'Иванова А. В.'},...rows.slice(1)]);
+ assert.match(single.body,/305 вместо 101/);assert.match(single.body,/Иванова/);
+ assert.doesNotMatch(single.body,/средн…|ААА…/);
+ const [item]=edits(rows,rows.map(r=>({...r,room:'202',teacher:'Б'.repeat(100),format:'очно',end:r.end.slice(0,3)+'55'})));
+ const {packet}=await pack(item,{group,stamp:now},'rev');
+ assert.ok(Buffer.byteLength(JSON.stringify({...packet,event:'a'.repeat(43)}))<=3600);
+ assert.equal(packet.parts.length,5);
+});
+test('Moscow midnight changes the displayed day without changing navigation or old packets',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const listeners={},shown=[];
+ const self={registration:{scope:'https://dmikir999.github.io/ioz231/',showNotification:(title,args)=>shown.push(args)},
+  clients:{matchAll:()=>[]},addEventListener:(type,fn)=>listeners[type]=fn};
+ const caches={open:()=>({match:()=>new Response(group)})};
+ let clock=Date.parse('2026-01-01T20:59:59Z');
+ runInNewContext(readFileSync('docs/sw.js','utf8'),{self,caches,URL,__SHELL__:[],Date:class extends Date{static now(){return clock}}});
+ const {packet}=await pack(delta({room:'412'})[0],{group,stamp:now},'rev');
+ const emit=p=>listeners.push({data:{json:()=>({...p})},waitUntil:x=>x});
+ await emit(packet);clock+=1000;await emit(packet);await emit({...packet,dayLabel:null});
+ assert.match(shown[0].body,/^Завтра в 14:10/);assert.match(shown[1].body,/^Сегодня в 14:10/);
+ assert.equal(shown[2].body,packet.body);
+ assert.ok(shown.every(x=>x.data.date==='2026-01-02'));
 });

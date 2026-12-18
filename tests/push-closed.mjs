@@ -1,6 +1,7 @@
 // DevTools injects a synthetic push locally. No provider, keys or subscribers.
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
+import {changes,pack} from '../push/events.mjs';
 if(process.env.BROWSER_ENGINE==='webkit')process.exit(0);
 const ctx=await chromium.launchPersistentContext('',{permissions:['notifications']});
 const origin='http://127.0.0.1:8000';
@@ -33,7 +34,7 @@ try{
   // The headless browser has no OS tray. Capture calls at the notification boundary.
   self.registration.showNotification=async(title,opts)=>{
    if(!title||!opts.body)throw Error('empty notification');
-   self.calls.push(opts.data.group);
+   self.calls.push(opts.data.group);self.last={title,body:opts.body};
   };
  });
  await app.close();
@@ -49,5 +50,15 @@ try{
  await send(packet);
  await send({...packet,group:'ИОЗ-232',tag:'b'.repeat(43)});
  await observer.waitForTimeout(600);assert.deepEqual(await shown(),[packet.group]);assert.equal(await sw.evaluate(()=>self.received.length),3);
+ const t=Date.now();
+ const date=new Date(t+10800000+86400000).toISOString().slice(0,10);
+ const row={id:'a',date,time:'14:10',end:'15:30',room:'305',subject:'Педагогика'};
+ const prev={group:packet.group,stamp:t-1,rows:[row]},next={...prev,stamp:t,rows:[{...row,room:'412'}]};
+ const change=await pack(changes(prev,next,t)[0],next,'v');
+ await send({...change.packet,event:change.id});
+ for(let i=0;i<40&&(await shown()).length<2;i++)await observer.waitForTimeout(100);
+ assert.deepEqual(await sw.evaluate(()=>self.last),{
+  title:'📍 Смена аудитории',body:'Завтра в 14:10 · ИОЗ-231\nПедагогика — ауд. 412 вместо 305'
+ });
  console.log('Chromium closed tab: local synthetic push, duplicate and foreign group passed');
 }finally{await ctx.close()}
