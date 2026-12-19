@@ -19,11 +19,14 @@ function save(s){
  const value=JSON.stringify(s);
  if(localStorage.getItem(key)!==value)localStorage.setItem(key,value);
 }
-async function request(path,data){
- const r=await fetch(base+'/'+path,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',
-  signal:AbortSignal.timeout(10000),...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
- if(!r.ok)throw Error('push');
- return r.json();
+async function request(path,data,controller=new AbortController()){
+ const timeout=setTimeout(()=>controller.abort(),10000);
+ try{
+  const r=await fetch(base+'/'+path,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',
+   signal:controller.signal,...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
+  if(!r.ok)throw Object.assign(Error('push'),{status:r.status});
+  return await r.json();
+ }finally{clearTimeout(timeout)}
 }
 function migrate(){
  if(read())return;
@@ -58,7 +61,18 @@ export function setupPush(current,onOpen,refresh){
  let lastCheck=0,lastTap=0,lastGroup,checking=false,changing=false,retry,delay=5000,verified=false,again=false;
  // UI feedback is immediate. Only confirmed groups reach the background filter.
  const optimistic=new Set();
- let configPromise,loadedAt=0;
+ let configPromise,loadedAt=0,statusCheck,quickRetry=false;
+ const superseded=Error('superseded');
+ // A bell change supersedes a background read, even in another tab.
+ function interruptCheck(){
+  statusCheck?.abort(superseded);
+ }
+ async function readStatus(owner){
+  statusCheck=new AbortController();
+  try{return await request('status',{owner},statusCheck)}
+  catch(error){throw statusCheck.signal.reason===superseded?superseded:error}
+  finally{statusCheck=undefined}
+ }
  function configuration(){
   if(!configPromise||Date.now()-loadedAt>30000){
    loadedAt=Date.now();
@@ -97,12 +111,34 @@ export function setupPush(current,onOpen,refresh){
    b.setAttribute('aria-label','Уведомления о заменах для '+g+(wanted&&!active?' — ожидают проверки. Нажмите, чтобы отключить':''));
   }
  }
- async function commit(seq,patch){
+ async function commit(seq,patch,filter=true){
   return lock('intent',async()=>{
    const s=read();
    if(s?.seq!==seq)return false;
-   save({...s,...patch});await mark();return true;
+   save({...s,...patch});
+   if(filter)await mark();
+   return true;
   });
+ }
+ // Reserve a monotonically increasing revision before sending. If the device
+ // was restored from an older snapshot, reconcile once with the server.
+ async function write(s,subscription,revision,patch={}){
+  const {owner,groups,reset=[]}=s;
+  let previous=s.seq;
+  for(;;){
+   if(!await commit(previous,{...patch,seq:revision,dirty:true},false))return;
+   try{
+    const ack=await request('sync',{owner,groups,seq:revision,reset,subscription});
+    if(ack.seq!==revision||ack.groups.length!==groups.length||!groups.every(g=>ack.groups.includes(g)))throw Error('ack');
+    return ack;
+   }catch(error){
+    if(read()?.seq!==revision)throw superseded;
+    if(error.status!==409||previous!==s.seq)throw error;
+    previous=revision;
+    const server=await readStatus(owner);
+    revision=Math.max(previous,server.seq)+1;
+   }
+  }
  }
  async function sync(){
   const s=read();
@@ -125,10 +161,8 @@ export function setupPush(current,onOpen,refresh){
     if(sub&&!await sub.unsubscribe()&&await reg.pushManager.getSubscription())throw Error('unsubscribe');
    });
    if(read()?.seq!==seq)return;
-   if(!await commit(seq,{seq:seq+1}))return;
-   const ack=await request('sync',{owner,groups,seq:seq+1});
-   if(ack.seq!==seq+1||ack.groups.length)throw Error('ack');
-   await lock('intent',()=>{if(read()?.seq===seq+1)localStorage.removeItem(key)});
+   const ack=await write(s,undefined,seq+1);
+   if(ack)await lock('intent',()=>{if(read()?.seq===ack.seq)localStorage.removeItem(key)});
    return;
   }
   if(!sub){verified=false;paint()}
@@ -138,15 +172,17 @@ export function setupPush(current,onOpen,refresh){
    await commit(seq,{groups:[],confirmed:[],dirty:true,seq:seq+1});again=true;return;
   }
   if(read()?.seq!==seq)return;
-  // A freshly generated device capability cannot have any prior memberships.
-  const server=s.fresh&&seq===1?{seq:0,groups:[]}:await request('status',{owner});
+  // /sync returns the authoritative memberships. A pending edit needs no
+  // preliminary /status. Keep the read for renewal and legacy migration.
+  const direct=s.dirty&&(s.registered||s.fresh);
+  const server=direct?null:await readStatus(owner);
   if(read()?.seq!==seq)return;
   // The provider may have rotated the subscription while the app was closed.
   // Only discard a missing server record's endpoint if it is the one we last synced.
   let subscription=sub?.toJSON();
   let stamp=sub&&await fingerprint(subscription);
   const expired=sub?.expirationTime!=null&&sub.expirationTime<=Date.now();
-  const gone=sub&&!server.id&&s.registered&&!s.dirty&&s.fingerprint===stamp;
+  const gone=sub&&server&&!server.id&&s.registered&&!s.dirty&&s.fingerprint===stamp;
   const recovering=!sub||expired||gone;
   if(recovering){
    verified=false;paint();
@@ -163,18 +199,19 @@ export function setupPush(current,onOpen,refresh){
   }
   if(read()?.seq!==seq||Notification.permission!=='granted')return;
   const id=await digest(subscription.endpoint);
-  const matches=server.id===id&&server.groups.length===groups.length&&groups.every(g=>server.groups.includes(g));
-  if(!matches){
+  const matches=server&&server.id===id&&server.groups.length===groups.length&&groups.every(g=>server.groups.includes(g));
+  if(server&&!matches){
    await commit(seq,{confirmed:server.id===id?groups.filter(g=>server.groups.includes(g)):[]});
    paint();
   }
-  const next=Math.max(seq,server.seq)+1;
+  const next=Math.max(seq,server?.seq||0)+1;
   if(recovering||!matches||s.fingerprint!==stamp||s.dirty||!server.seq||Date.now()-server.renewed>=7*86400000||!!server.pilot!==(config.mode==='pilot')){
-   if(!await commit(seq,{seq:next,fresh:false,dirty:true,pilot:config.mode==='pilot'}))return;
-   const ack=await request('sync',{owner,groups,seq:next,reset:s.reset||[],subscription});
-   if(ack.id!==id||ack.seq!==next||ack.groups.length!==groups.length||!groups.every(g=>ack.groups.includes(g)))throw Error('ack');
-   if(!await commit(next,{registered:true,fingerprint:stamp,dirty:false,confirmed:groups,reset:[],since:ack.since}))return;
+   const ack=await write(s,subscription,next,{fresh:false,pilot:config.mode==='pilot'});
+   if(!ack)return;
+   if(ack.id!==id||!!ack.pilot!==(config.mode==='pilot'))throw Error('ack');
+   if(!await commit(ack.seq,{registered:true,fingerprint:stamp,dirty:false,confirmed:groups,reset:[],since:ack.since}))return;
   }else if(!await commit(seq,{registered:true,confirmed:groups,dirty:false,since:server.since}))return;
+  quickRetry=false;
   for(const g of groups)optimistic.delete(g);
   lastCheck=Date.now();verified=true;
   if(config.mode==='pilot')say('Тестовый режим. Рассылки нет.');
@@ -190,7 +227,16 @@ export function setupPush(current,onOpen,refresh){
    await lock('network',sync);
    delay=5000;
    if(status.dataset.pending===status.textContent)say('');
-  }catch{
+  }catch(error){
+   if(error===superseded)return;
+   // One short retry for an interrupted connection or temporary server error.
+   // Keep the bell pending and never bypass a rate limit or permission denial.
+   if(quickRetry&&optimistic.size&&navigator.onLine!==false&&
+      (error instanceof TypeError||error.name==='AbortError'||error.status>=500)){
+    quickRetry=false;
+    retry=setTimeout(update,400);
+    return;
+   }
    optimistic.clear();configPromise=null;
    let waiting=[];
    try{const s=read();waiting=s?.groups.filter(g=>!s.confirmed.includes(g))||[]}catch{}
@@ -226,8 +272,12 @@ export function setupPush(current,onOpen,refresh){
     const groups=remove?s.groups.filter(g=>g!==group):[...new Set([...s.groups,group])];
     const reset=remove?[...new Set([...(s.reset||[]),group])]:s.reset;
     save({...s,groups,reset,confirmed:s.confirmed.filter(g=>groups.includes(g)),seq:s.seq+1,dirty:true});
-    paint();await mark();
+    paint();
+    if(remove)await mark();
    });
+   quickRetry=!remove;
+   delay=5000;
+   interruptCheck();
    void update();
   }catch{optimistic.delete(group);say('Не удалось сохранить настройку. Проверьте разрешения и повторите.');void update()}
   finally{changing=false;paint()}
@@ -251,7 +301,12 @@ export function setupPush(current,onOpen,refresh){
  window.addEventListener('focus',()=>{
   if(!document.hidden&&!checking&&Date.now()-lastCheck>30000)void update();
  });
- window.addEventListener('storage',e=>{if(e.key===key){verified=false;paint();if(!e.newValue||!JSON.parse(e.newValue).dirty)void update()}});
+ window.addEventListener('storage',e=>{
+  if(e.key!==key)return;
+  verified=false;paint();
+  if(e.newValue&&JSON.parse(e.newValue).dirty)interruptCheck();
+  else void update();
+ });
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void update()});
  if(allowed)void update();
  function onOpen(){
