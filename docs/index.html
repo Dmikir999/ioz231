@@ -19,6 +19,12 @@
 <meta name="apple-mobile-web-app-title" content="Расписание МГПУ">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>
+// Start installing the offline shell before the module graph and styles finish loading.
+if('serviceWorker' in navigator&&window.isSecureContext){
+ navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(error=>console.warn('Offline shell unavailable',error.name));
+}
+</script>
 <link rel="stylesheet" href="./assets/styles.css?v=soft-ui-v2-safe-top-fix">
 <meta name="app-build" content="dev">
 <style>/* External styles: compatibility marker for legacy refresh. */</style>
