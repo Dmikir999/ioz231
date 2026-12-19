@@ -33,6 +33,7 @@ try{
   Object.defineProperty(window,'Notification',{value:n});
   if(!window.PushManager)window.PushManager=class{};
   window.sub=sub;
+  window.requests=[];
   window.subscribeCalls=0;
   const device={get expirationTime(){return window.expiry},endpoint:sub.endpoint,toJSON:()=>sub,unsubscribe:async()=>{storage.removeItem('device');return true}};
   const pushManager={permissionState:async()=>window.pushPermission||n.permission,getSubscription:async()=>storage.device?device:null,subscribe:async()=>{window.subscribeCalls++;window.expiry=null;storage.device='yes';return device}};
@@ -40,9 +41,19 @@ try{
   const fetchReal=window.fetch.bind(window);
   window.fetch=async(url,args)=>{
    if(!String(url).startsWith('/__isolated_push/'))return fetchReal(url,args);
+   const path=url.split('/').pop();
+   window.requests.push(path);
+   if(path==='status'&&window.holdStatus){
+    await new Promise((_,reject)=>args.signal.addEventListener('abort',()=>reject(args.signal.reason),{once:true}));
+   }
+   if(path==='sync'&&window.failOnce){
+    window.failOnce=false;
+    throw new TypeError('connection reset');
+   }
+   if(path==='status'&&window.failStatus)throw Error('status unavailable');
    while(window.hold)await new Promise(r=>setTimeout(r,20));
    if(window.fail)throw Error('offline');
-   const {json,status}=await window.localApi(url.split('/').pop(),args.body);
+   const {json,status}=await window.localApi(path,args.body);
    return new Response(JSON.stringify(json),{status,headers:{'Content-Type':'application/json'}});
   };
  },{endpoint:'https://fcm.googleapis.com/fcm/send/isolated-test',keys:{auth:randomBytes(16).toString('base64url'),p256dh:createECDH('prime256v1').generateKeys().toString('base64url')}});
@@ -68,7 +79,37 @@ try{
  assert.equal(await page.evaluate(()=>window.prompts),2);
  assert.equal(await page.locator('#activeGroup').textContent(),b);
  assert.deepEqual(groups(),[a]);
- await bell(c).click();await wait(c,true);assert.deepEqual(groups(),[a,c]);
+ await bell(b).click();await wait(b,true);assert.deepEqual(groups(),[a,b]);
+ // Adding ИЯЗ-231 must write even if the status service is unavailable.
+ await page.evaluate(()=>{window.requests=[];window.failStatus=true});
+ await bell(c).click();await wait(c,true);
+ assert.deepEqual(await page.evaluate(()=>window.requests),['sync']);
+ assert.deepEqual(groups(),[a,b,c]);
+ assert.equal(await page.evaluate(()=>window.subscribeCalls),1);
+ // A stalled background read must yield to the next change.
+ await page.evaluate(()=>{window.failStatus=false;window.holdStatus=true;dispatchEvent(new Event('online'))});
+ await page.waitForFunction(()=>window.requests.includes('status'));
+ await bell(b).click();await wait(b,false);
+ await page.waitForFunction(()=>!JSON.parse(localStorage['mgpu:push:v2']).dirty);
+ assert.deepEqual(groups(),[a,c]);
+ assert.equal(await page.locator('#groupStatus').textContent(),'');
+ await page.evaluate(()=>{window.holdStatus=false;window.requests=[]});
+ // A newer server revision requires reconciliation, without a retry timer.
+ db.exec('UPDATE push_versions SET seq=seq+100');
+ await bell(a).click();await wait(a,false);
+ await page.waitForFunction(()=>!JSON.parse(localStorage['mgpu:push:v2']).dirty);
+ assert.deepEqual(await page.evaluate(()=>window.requests),['sync','status','sync']);
+ assert.deepEqual(groups(),[c]);
+ // A single transport failure recovers before the normal 5-second backoff.
+ await page.waitForTimeout(330);
+ await page.evaluate(()=>{window.requests=[];window.failOnce=true});
+ await bell(a).click();await wait(a,'mixed');
+ assert.deepEqual(groups(),[c]);
+ await page.waitForFunction(()=>!JSON.parse(localStorage['mgpu:push:v2']).dirty,null,{timeout:2500});
+ await wait(a,true);
+ assert.deepEqual(await page.evaluate(()=>window.requests),['sync','sync']);
+ assert.equal(await page.locator('#groupStatus').textContent(),'');
+ assert.deepEqual(groups(),[a,c]);
  for(const [width,height,colorScheme] of [[320,680,'light'],[390,844,'light'],[412,915,'dark'],[1280,860,'light']]){
   await page.setViewportSize({width,height});await page.emulateMedia({colorScheme});
   for(const selector of ['#groupPicker','.group-row','.group-search']){
