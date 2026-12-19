@@ -55,13 +55,28 @@ async function mark(){
  });
 }
 async function registration(){
- return Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('sw')),12000))]);
+ let timer;
+ try{
+  return await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('sw')),12000)})]);
+ }finally{clearTimeout(timer)}
 }
 export function setupPush(current,onOpen,refresh){
  let lastCheck=0,lastTap=0,lastGroup,checking=false,changing=false,retry,delay=5000,verified=false,again=false;
  // UI feedback is immediate. Only confirmed groups reach the background filter.
  const optimistic=new Set();
  let configPromise,loadedAt=0,statusCheck,quickRetry=false;
+ let emptyManager,checkedAt=0;
+ // Only remember an empty result. Never reuse an endpoint across launches.
+ function prepareFirstUse(){
+  if(Notification.permission==='denied')return;
+  try{if(read()||localStorage.getItem(legacy))return}catch{return}
+  registration().then(async reg=>{
+   const manager=reg.pushManager;
+   if(!await manager.getSubscription()&&!read()){
+    emptyManager=manager;checkedAt=Date.now();
+   }
+  }).catch(()=>{}); // Fall back to the normal check on tap.
+ }
  const superseded=Error('superseded');
  // A bell change supersedes a background read, even in another tab.
  function interruptCheck(){
@@ -151,8 +166,11 @@ export function setupPush(current,onOpen,refresh){
    }
    return;
   }
-  const reg=await registration();
-  let sub=await reg.pushManager.getSubscription();
+  const first=s.fresh&&seq===1&&groups.length>0&&optimistic.size>0;
+  const [reg,config]=await Promise.all([registration(),groups.length?configuration():null]);
+  const prepared=first&&reg.pushManager===emptyManager&&Date.now()-checkedAt<30000;
+  emptyManager=undefined;
+  let sub=prepared?null:await reg.pushManager.getSubscription();
   if(!groups.length){
    // Local delivery stops even when removal at the server must wait.
    await lock('intent',async()=>{
@@ -166,7 +184,6 @@ export function setupPush(current,onOpen,refresh){
    return;
   }
   if(!sub){verified=false;paint()}
-  const config=await configuration();
   if(config.protocol!==2||!(config.mode==='live'||pilot&&config.mode==='pilot'))throw Error('mode');
   if(s.pilot&&config.mode==='live'){
    await commit(seq,{groups:[],confirmed:[],dirty:true,seq:seq+1});again=true;return;
@@ -189,11 +206,21 @@ export function setupPush(current,onOpen,refresh){
    const bytes=Uint8Array.from(atob(config.key.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
    const options={userVisibleOnly:true,applicationServerKey:bytes};
    const manager=reg.pushManager;
-   if(manager.permissionState&&await manager.permissionState(options)!=='granted')throw Error('permission');
+   // An explicit first tap already obtained permission. Background repairs
+   // still require a non-interactive check before contacting the provider.
+   if(!first&&manager.permissionState&&await manager.permissionState(options)!=='granted')throw Error('permission');
    if(read()?.seq!==seq||Notification.permission!=='granted')return;
    if(sub&&!await sub.unsubscribe()&&await manager.getSubscription())throw Error('unsubscribe');
    if(read()?.seq!==seq||Notification.permission!=='granted')return;
-   sub=await manager.subscribe(options);
+   const progress='Подключаем уведомления на устройстве…';
+   const timer=first?setTimeout(()=>{
+    if(read()?.seq===seq&&picker.open&&!status.textContent)say(progress);
+   },1000):undefined;
+   try{sub=await manager.subscribe(options)}
+   finally{
+    clearTimeout(timer);
+    if(status.textContent===progress)say('');
+   }
    subscription=sub.toJSON();
    stamp=await fingerprint(subscription);
   }
@@ -303,6 +330,7 @@ export function setupPush(current,onOpen,refresh){
  });
  window.addEventListener('storage',e=>{
   if(e.key!==key)return;
+  emptyManager=undefined;
   verified=false;paint();
   if(e.newValue&&JSON.parse(e.newValue).dirty)interruptCheck();
   else void update();
@@ -310,7 +338,10 @@ export function setupPush(current,onOpen,refresh){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void update()});
  if(allowed)void update();
  function onOpen(){
-  if(allowed&&supported)void configuration().catch(()=>{});
+  if(allowed&&supported){
+   void configuration().catch(()=>{});
+   prepareFirstUse();
+  }
   if(!checking&&(!verified||Date.now()-lastCheck>30000||Notification.permission!=='granted'))void update();
  }
  return {paint,toggle,onOpen};

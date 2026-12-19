@@ -34,9 +34,13 @@ try{
   if(!window.PushManager)window.PushManager=class{};
   window.sub=sub;
   window.requests=[];
-  window.subscribeCalls=0;
+  window.subscribeCalls=0;window.lookups=0;window.permissionChecks=0;
   const device={get expirationTime(){return window.expiry},endpoint:sub.endpoint,toJSON:()=>sub,unsubscribe:async()=>{storage.removeItem('device');return true}};
-  const pushManager={permissionState:async()=>window.pushPermission||n.permission,getSubscription:async()=>storage.device?device:null,subscribe:async()=>{window.subscribeCalls++;window.expiry=null;storage.device='yes';return device}};
+  const pushManager={permissionState:async()=>{window.permissionChecks++;return window.pushPermission||n.permission},
+   getSubscription:async()=>{window.lookups++;return storage.device?device:null},
+   subscribe:async()=>{window.subscribeCalls++;
+    while(window.slowProvider)await new Promise(r=>setTimeout(r,20));
+    window.expiry=null;storage.device='yes';return device}};
   Object.defineProperty(navigator,'serviceWorker',{value:Object.assign(new EventTarget(),{ready:Promise.resolve({pushManager}),register:async()=>{}})});
   const fetchReal=window.fetch.bind(window);
   window.fetch=async(url,args)=>{
@@ -64,9 +68,12 @@ try{
  await page.goto(url);await open();
  assert.equal(await page.locator('[data-bell]').count(),3);
  assert.equal(await page.evaluate(()=>window.prompts),0);
+ await page.waitForFunction(()=>window.lookups===1);
+ assert.equal(await page.evaluate(()=>window.subscribeCalls),0);
+ assert.deepEqual(groups(),[]);
  await page.evaluate(()=>window.deny=true);await bell(c).click();
  await page.getByText(/Разрешите уведомления/).waitFor();assert.deepEqual(groups(),[]);
- await page.evaluate(()=>{window.deny=false;Notification.permission='default';window.hold=true});
+ await page.evaluate(()=>{window.deny=false;Notification.permission='default';window.slowProvider=true;window.hold=true});
  await bell(a).evaluate(b=>{b.click();b.click()});
  await wait(a,'mixed');assert.deepEqual(groups(),[]);
  const appearance=async g=>bell(g).locator('path').first().evaluate(path=>{
@@ -75,7 +82,11 @@ try{
  });
  assert.deepEqual(await appearance(a),[true,'none']);
  assert.deepEqual(await appearance(b),[false,'none']);
- await page.evaluate(()=>window.hold=false);await wait(a,true);
+ await page.getByText('Подключаем уведомления на устройстве…').waitFor();
+ assert.deepEqual(await page.evaluate(()=>[window.lookups,window.permissionChecks,window.subscribeCalls]),[1,0,1]);
+ assert.deepEqual(groups(),[]);
+ await page.evaluate(()=>{window.slowProvider=false;window.hold=false});await wait(a,true);
+ assert.equal(await page.locator('#groupStatus').textContent(),'');
  assert.equal(await page.evaluate(()=>window.prompts),2);
  assert.equal(await page.locator('#activeGroup').textContent(),b);
  assert.deepEqual(groups(),[a]);

@@ -358,11 +358,6 @@ if(!savedGroup)groupPicker.open(true);
 else load();
 
 
-// A network-first shell cache enables repeat offline visits; JSON always stays network-only.
-if(initialBuild&&initialBuild!=='dev'&&'serviceWorker' in navigator&&window.isSecureContext){
- navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(error=>console.warn('Offline shell unavailable',error.name));
-}
-
 subjectFilter.bindOutsideDismiss();
 
 if(savedGroup&&deepLink.get('group')===savedGroup){
