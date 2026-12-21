@@ -2,10 +2,10 @@
   "schema_version": 1,
   "group": "ИЯЗ-231",
   "updated_at": "2026-12-21T00:25:09.079204+03:00",
-  "checked_at": "2026-12-21T17:49:03.157169+03:00",
-  "excel_checked_at": "2026-12-21T17:49:03.157169+03:00",
-  "vk_checked_at": "2026-12-21T17:49:03.157169+03:00",
-  "sources_checked_at": "2026-12-21T17:49:03.157169+03:00",
+  "checked_at": "2026-12-21T18:09:52.186807+03:00",
+  "excel_checked_at": "2026-12-21T18:09:52.186807+03:00",
+  "vk_checked_at": "2026-12-21T18:09:52.186807+03:00",
+  "sources_checked_at": "2026-12-21T18:09:52.186807+03:00",
   "source": "https://cloud.mail.ru/public/TKBt/bHWaZqMQA",
   "vk": "https://vk.com/dekanat_ign",
   "semester_start": "2026-09-01",
@@ -2345,6 +2345,17 @@
       "lesson_dates": [
         "2026-12-01"
       ]
+    },
+    {
+      "post_id": 20565,
+      "post_owner": -70091881,
+      "text": "✅ #ИОЗ_241, #ИОЗ_242, #ИЯЗ_241, #ИОЗ_231, #ИОЗ_232, #ИЯЗ_231 — опубликовано расписание сессии по ссылке в закреплённом посте.",
+      "timestamp": 1797865716,
+      "edited": 0,
+      "url": "https://vk.com/wall-70091881_20565",
+      "status": "review",
+      "reason": "Нет однозначной операции для ИЯЗ-231",
+      "lesson_dates": []
     }
   ],
   "applied_change_links": [
@@ -2988,6 +2999,17 @@
       "lesson_ids": [],
       "reason": "Вложение или репост без подтверждённой группы",
       "retained": false
+    },
+    {
+      "post_id": 20565,
+      "url": "https://vk.com/wall-70091881_20565",
+      "published_at": 1797865716,
+      "edited_at": 0,
+      "source_state": "active",
+      "status": "review",
+      "lesson_ids": [],
+      "reason": "Нет однозначной операции для ИЯЗ-231",
+      "retained": false
     }
   ],
   "vk_retry_queue": [
@@ -3017,6 +3039,20 @@
         "post_revision": "651a89ef9ea4d795f04c3861b006b8bff36801767b5742f901762d3c5d661c46",
         "excel_revision": "e5ccfca50c9e061c0ee5ee4441ec179d7bd85eb7a6f062fda2faf904b4edf6ae",
         "at": "2026-12-15T16:48:59.217073+03:00"
+      }
+    },
+    {
+      "post_id": 20565,
+      "url": "https://vk.com/wall-70091881_20565",
+      "edited_at": 0,
+      "post_revision": "42224588d185f138f89cf8c12481639d9037dbad5846a715652e87f14d7ab53c",
+      "status": "review",
+      "reason": "Нет однозначной операции для ИЯЗ-231",
+      "first_seen_at": "2026-12-21T18:09:52.186807+03:00",
+      "last_examined": {
+        "post_revision": "42224588d185f138f89cf8c12481639d9037dbad5846a715652e87f14d7ab53c",
+        "excel_revision": "e5ccfca50c9e061c0ee5ee4441ec179d7bd85eb7a6f062fda2faf904b4edf6ae",
+        "at": "2026-12-21T18:09:52.186807+03:00"
       }
     }
   ],
@@ -3066,7 +3102,7 @@
     "vk_freshness": "fresh",
     "excel_live": true,
     "vk_verified": true,
-    "review_count": 40,
+    "review_count": 41,
     "applied_count": 2,
     "warning_count": 38,
     "error_count": 0

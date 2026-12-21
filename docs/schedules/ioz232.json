@@ -2,10 +2,10 @@
   "schema_version": 1,
   "group": "ИОЗ-232",
   "updated_at": "2026-12-21T00:25:08.752018+03:00",
-  "checked_at": "2026-12-21T17:49:02.704188+03:00",
-  "excel_checked_at": "2026-12-21T17:49:02.704188+03:00",
-  "vk_checked_at": "2026-12-21T17:49:02.704188+03:00",
-  "sources_checked_at": "2026-12-21T17:49:02.704188+03:00",
+  "checked_at": "2026-12-21T18:09:51.819670+03:00",
+  "excel_checked_at": "2026-12-21T18:09:51.819670+03:00",
+  "vk_checked_at": "2026-12-21T18:09:51.819670+03:00",
+  "sources_checked_at": "2026-12-21T18:09:51.819670+03:00",
   "source": "https://cloud.mail.ru/public/TKBt/bHWaZqMQA",
   "vk": "https://vk.com/dekanat_ign",
   "semester_start": "2026-09-01",
@@ -2559,6 +2559,17 @@
         "2026-12-11",
         "2026-11-27"
       ]
+    },
+    {
+      "post_id": 20565,
+      "post_owner": -70091881,
+      "text": "✅ #ИОЗ_241, #ИОЗ_242, #ИЯЗ_241, #ИОЗ_231, #ИОЗ_232, #ИЯЗ_231 — опубликовано расписание сессии по ссылке в закреплённом посте.",
+      "timestamp": 1797865716,
+      "edited": 0,
+      "url": "https://vk.com/wall-70091881_20565",
+      "status": "review",
+      "reason": "Нет однозначной операции для ИОЗ-232",
+      "lesson_dates": []
     }
   ],
   "applied_change_links": [
@@ -3255,6 +3266,17 @@
       "lesson_ids": [],
       "reason": "Вложение или репост без подтверждённой группы",
       "retained": false
+    },
+    {
+      "post_id": 20565,
+      "url": "https://vk.com/wall-70091881_20565",
+      "published_at": 1797865716,
+      "edited_at": 0,
+      "source_state": "active",
+      "status": "review",
+      "lesson_ids": [],
+      "reason": "Нет однозначной операции для ИОЗ-232",
+      "retained": false
     }
   ],
   "vk_retry_queue": [
@@ -3298,6 +3320,20 @@
         "post_revision": "9854791b4fa3e0f9d7b2fba6594b632167166b9f4cab13df6bc06817d340431a",
         "excel_revision": "f9464e63d65c4b740e320b42206b32f7ab5b5dc1f6a263007abb670723fb2135",
         "at": "2026-12-12T21:43:32.312658+03:00"
+      }
+    },
+    {
+      "post_id": 20565,
+      "url": "https://vk.com/wall-70091881_20565",
+      "edited_at": 0,
+      "post_revision": "42224588d185f138f89cf8c12481639d9037dbad5846a715652e87f14d7ab53c",
+      "status": "review",
+      "reason": "Нет однозначной операции для ИОЗ-232",
+      "first_seen_at": "2026-12-21T18:09:51.819670+03:00",
+      "last_examined": {
+        "post_revision": "42224588d185f138f89cf8c12481639d9037dbad5846a715652e87f14d7ab53c",
+        "excel_revision": "f9464e63d65c4b740e320b42206b32f7ab5b5dc1f6a263007abb670723fb2135",
+        "at": "2026-12-21T18:09:51.819670+03:00"
       }
     }
   ],
@@ -3347,7 +3383,7 @@
     "vk_freshness": "fresh",
     "excel_live": true,
     "vk_verified": true,
-    "review_count": 41,
+    "review_count": 42,
     "applied_count": 3,
     "warning_count": 38,
     "error_count": 0
