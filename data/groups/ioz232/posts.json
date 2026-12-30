@@ -703,6 +703,19 @@
         }
       ],
       "state": "attachment_review"
+    },
+    {
+      "id": 20577,
+      "owner_id": -70091881,
+      "date": 1798615778,
+      "edited": 0,
+      "text": "📃 Список подгрупп для сессии #СОИСТ_261м.",
+      "attachments": [
+        {
+          "type": "doc"
+        }
+      ],
+      "state": "attachment_review"
     }
   ]
 }
